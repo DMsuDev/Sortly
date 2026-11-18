@@ -4,7 +4,7 @@
 #include "Sortly/Gui/Widgets/ArrayPlot.hpp"
 #include "Sortly/Gui/Scaling.hpp"
 #include "Sortly/Gui/Theme/Palette.hpp"
-#include "Sortly/Gui/BarMotion.hpp"
+#include "Sortly/Gui/Animation/BarMotion.hpp"
 #include "Sortly/Gui/Theme/UiTheme.hpp"
 
 #include <imgui.h>

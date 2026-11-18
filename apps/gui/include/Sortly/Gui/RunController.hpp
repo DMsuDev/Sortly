@@ -5,7 +5,7 @@
 
 #include "Sortly/Gui/RunSettings.hpp"
 #include "Sortly/Gui/SessionManager.hpp"
-#include "Sortly/Gui/BarMotion.hpp"
+#include "Sortly/Gui/Animation/BarMotion.hpp"
 
 #include <algorithm>
 #include <cstddef>

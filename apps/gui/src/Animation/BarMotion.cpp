@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Dayron Mustelier (@DMsuDev)
 // SPDX-License-Identifier: MIT
 
-#include "Sortly/Gui/BarMotion.hpp"
+#include "Sortly/Gui/Animation/BarMotion.hpp"
 
 #include <cmath>
 #include <utility>
