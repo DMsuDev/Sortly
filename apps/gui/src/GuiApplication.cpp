@@ -15,9 +15,12 @@
 #include <imgui.h>
 
 #include <foundry/memory/scope_guard.h>
+#include <vigil/crash_guard.h>
 #include <vigil/logging/log_system.h>
 
 #include <algorithm>
+#include <exception>
+#include <utility>
 #include <chrono>
 
 namespace Sortly {
@@ -85,17 +88,47 @@ void applyEdgeCursor(Window::Edges edges)
 } // namespace
 
 GuiApplication::GuiApplication()
-    : Application({ .name = "Sortly", .verboseLogging = true })
+    : m_Config { .name = "Sortly", .verboseLogging = true }
     , m_Run([this](SortAlgorithmType type, const RunSettings& settings) {
           // Same seed for every algorithm, so they all sort the same dataset.
-          sessions().setSeedProvider(SeedProvider::globalSeed(settings.seed));
+          m_Sessions.setSeedProvider(SeedProvider::globalSeed(settings.seed));
           // The range is pinned to the requested count so the builder never clamps it.
-          return sessions().createSession(
+          return m_Sessions.createSession(
               type, DataSetConfig{ .count = settings.elementCount, .minCount = 1, .maxCount = settings.elementCount });
       })
 {}
 
-bool GuiApplication::onInit()
+int GuiApplication::Run()
+{
+    vigil::LogSystem::Init({
+        .Name         = m_Config.name,
+        .LogDir       = m_Config.logDir,
+        .LogFile      = m_Config.logFile,
+        .ConsoleLevel = m_Config.verboseLogging ? vigil::LogLevel::Trace
+                                                : vigil::LogLevel::Info
+    });
+
+    vigil::CrashHandler::Install();
+
+    VIGIL_LOG_INFO("{} version {}", m_Config.name, System::getSortlyVersion().to_string());
+
+    try
+    {
+        if (!init())
+            return 1;
+
+        FOUNDRY_SCOPE_EXIT {teardown(); };
+
+        return loop();
+    }
+    catch (const std::exception& e)
+    {
+        VIGIL_LOG_ERROR("Unhandled exception: {}", e.what());
+        return 1;
+    }
+}
+
+bool GuiApplication::init()
 {
     // Any failure below (return false or exception) releases what was built.
     FOUNDRY_SCOPE_EXIT_NAMED(rollback) { teardown(); };
@@ -130,7 +163,7 @@ bool GuiApplication::onInit()
     }
 }
 
-int GuiApplication::onRun()
+int GuiApplication::loop()
 {
     FrameClock clock;
 
@@ -168,15 +201,10 @@ int GuiApplication::onRun()
     return 0;
 }
 
-void GuiApplication::onShutdown()
-{
-    teardown();
-}
-
 void GuiApplication::teardown() noexcept
 {
     // Newest first. Every step is safe to repeat, so this can run from
-    // a failed onInit() and again from onShutdown().
+    // a failed init() and again after loop().
     m_Panels.clear();
     m_Gui.shutdown();
     m_Window.destroy();
