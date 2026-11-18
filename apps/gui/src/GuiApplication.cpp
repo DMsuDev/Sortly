@@ -154,11 +154,13 @@ int GuiApplication::onRun()
             continue;
         }
 
+        const float deltaTime = clock.tick();
+
         ui::ThemeManager::update();
 
         m_Run.setDelayMs(m_Settings.stepDelayMs());
-        m_Run.setSmooth(m_Settings.smoothMotion);
-        m_Run.update(clock.tick());
+        m_Run.update(deltaTime);
+        m_Visuals.update(m_Run.runs(), deltaTime, m_Settings.stepDelayMs(), m_Settings.smoothMotion);
 
         renderFrame();
     }
@@ -207,7 +209,7 @@ void GuiApplication::drawUi()
     if (ImGui::IsKeyPressed(ImGuiKey_F11, false))
         m_Window.toggleFullscreen();
 
-    UiContext ctx{ .settings = m_Settings, .run = m_Run };
+    UiContext ctx{ .settings = m_Settings, .run = m_Run, .visuals = m_Visuals };
     layoutPanels(ctx);
 
     ImGui::End();

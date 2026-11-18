@@ -52,9 +52,9 @@ struct StateTag
     ImVec4      color = ImVec4(0.0f, 0.0f, 0.0f, 1.0f);
 };
 
-StateTag stateOf(const Run& run)
+StateTag stateOf(const Run& run, const RunVisual* visual)
 {
-    if (!run.error.empty())
+    if (run.error != RunError::None)
         return { .label = "ERROR", .color = palette::getColor(palette::Color::Danger) };
     if (run.computing || !run.session)
         return { .label = "BUILDING", .color = palette::getColor(palette::Color::Warning) };
@@ -62,9 +62,26 @@ StateTag stateOf(const Run& run)
     const SortPlayback& playback = run.playback;
     if (playback.isPlaying())  return { .label = "RUNNING", .color = palette::getColor(palette::Color::Info) };
     if (playback.isPaused())   return { .label = "PAUSED",  .color = palette::getColor(palette::Color::Warning) };
-    if (playback.isFinished()) return run.sweepDone() ? StateTag{ .label = "SORTED",  .color = palette::getColor(palette::Color::Success) }
+    if (playback.isFinished()) return visual && visual->sweepDone() ?
+                                                        StateTag{ .label = "SORTED",  .color = palette::getColor(palette::Color::Success) }
                                                       : StateTag{ .label = "RUNNING", .color = palette::getColor(palette::Color::Info) };
     return { .label = "READY", .color = palette::getColor(palette::Color::Muted) };
+}
+
+const char* runErrorText(RunError error)
+{
+    switch (error)
+    {
+        case RunError::NoAlgorithm:     return "That algorithm is not available.";
+        case RunError::NoData:          return "The dataset is empty.";
+        case RunError::TooLarge:        return "The dataset is too large for this algorithm.";
+        case RunError::AlgorithmFailed: return "The algorithm failed unexpectedly.";
+        case RunError::PlaybackFailed:  return "Could not prepare playback.";
+
+        case RunError::Unknown:
+        case RunError::None: break;
+    }
+    return "Could not create this run.";
 }
 
 // Dark card background with a faint tint of the slot's identity color.
@@ -99,9 +116,9 @@ void drawStatRow(const char* label, std::string_view value)
     rightAlignedOnLine(value, palette::getColor(palette::Color::TextBright));
 }
 
-void drawHeader(std::size_t slot, const Run& run, const ImVec4& color)
+void drawHeader(std::size_t slot, const Run& run, const RunVisual* visual, const ImVec4& color)
 {
-    const StateTag         state = stateOf(run);
+    const StateTag         state = stateOf(run, visual);
     const std::string_view name  = sortrace::toString(run.type);
 
     char title[64];
@@ -124,16 +141,16 @@ void drawHeader(std::size_t slot, const Run& run, const ImVec4& color)
 
 // What the plot emphasizes. Nothing is emphasized until the run has started, so a fresh
 // (Stopped) run shows every bar as idle instead of the first operation or chance matches.
-ArrayHighlight makeHighlight(const Run& run)
+ArrayHighlight makeHighlight(const Run& run, const RunVisual* visual)
 {
     ArrayHighlight highlight;
     if (!run.ready())
         return highlight;
 
     const SortPlayback& playback = run.playback;
-    highlight.motion = &run.motion;
+    highlight.motion = visual ? &visual->motion : nullptr;
     highlight.sorted = playback.isFinished();
-    highlight.sweep  = run.sweepProgress();
+    if (visual) highlight.sweep = visual->sweepProgress();
 
     if (playback.isStopped())
         return highlight;
@@ -141,7 +158,8 @@ ArrayHighlight makeHighlight(const Run& run)
     highlight.operation  = playback.getCurrentOperation();
     highlight.pivotIndex = playback.getMarkIndex(sortrace::MarkRole::Pivot);
     highlight.playback   = &playback;
-    highlight.settledAt  = run.settledAt;
+    highlight.settledAt = visual ? std::span<const std::size_t>(visual->settledAt)
+                                 : std::span<const std::size_t>{};
     return highlight;
 }
 
@@ -346,12 +364,12 @@ void drawFooter(const Run& run, const ImVec4& color, bool compact)
     ImGui::PopFont();
 }
 
-void drawBody(const Run& run, const ImVec4& color)
+void drawBody(const Run& run, const RunVisual* visual, const ImVec4& color)
 {
     const BodyLayout layout = chooseLayout(ImGui::GetContentRegionAvail());
 
     const ArrayPlotStyle style{ color };
-    drawArrayPlot("##Plot", run.visualData(), makeHighlight(run), style, layout.plot);
+    drawArrayPlot("##Plot", run.currentData(), makeHighlight(run, visual), style, layout.plot);
 
     switch (layout.stats)
     {
@@ -378,7 +396,7 @@ void drawError(const std::string& message)
 
 } // namespace
 
-void drawRunCard(std::size_t slot, const Run& run, const ImVec2& size)
+void drawRunCard(std::size_t slot, const Run& run, const RunVisual* visual, const ImVec2& size)
 {
     const ImVec4 color = palette::getSlotColor(slot);
 
@@ -393,13 +411,13 @@ void drawRunCard(std::size_t slot, const Run& run, const ImVec2& size)
     // Soft accent glow in the top-left corner, drawn first so everything else sits on top.
     cornerGlow(ImGui::GetWindowPos(), std::min(size.x, size.y) * 0.9f, ImGui::GetStyle().ChildRounding, color, 0.16f);
 
-    drawHeader(slot, run, color);
+    drawHeader(slot, run, visual, color);
     ImGui::Spacing();
 
-    if (!run.error.empty())
-        drawError(run.error);
+    if (run.error != RunError::None)
+        drawError(runErrorText(run.error));
     else if (run.session)
-        drawBody(run, color);
+        drawBody(run, visual, color);
 
     ImGui::EndChild();
     ImGui::PopStyleColor(2);

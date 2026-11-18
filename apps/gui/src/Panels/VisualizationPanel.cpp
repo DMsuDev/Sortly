@@ -35,19 +35,19 @@ void drawHeader(const RunController& run)
     ImGui::TextUnformatted(title.c_str());
     ImGui::PopFont();
 
-    std::size_t values = 0;
-    for (const Run& r : runs)
+    std::size_t dataAmount = 0;
+    for (const Run& entry : runs)
     {
-        if (r.session)
+        if (entry.session)
         {
-            values = r.visualData().size();
+            dataAmount = entry.currentData().size();
             break;
         }
     }
 
     ImGui::PushFont(ui::fonts::Label);
-    if (compare && values > 0)
-        ImGui::TextDisabled("Every algorithm sorts the same %zu values.", values);
+    if (compare && dataAmount > 0)
+        ImGui::TextDisabled("Every algorithm sorts the same %zu values.", dataAmount);
     else
         ImGui::TextDisabled("Watch how values move as the algorithm processes the dataset.");
     ImGui::PopFont();
@@ -135,7 +135,7 @@ float layoutScore(const RowLayout& rows, const ImVec2& area, float gapX, float g
     return worst;
 }
 
-void drawGrid(const RunController& run, const ImVec2& area)
+void drawGrid(const RunController& run, const RunVisuals& visuals, const ImVec2& area)
 {
     const auto runs = run.runs();
 
@@ -168,7 +168,7 @@ void drawGrid(const RunController& run, const ImVec2& area)
         {
             if (column > 0)
                 ImGui::SameLine(0.0f, gapX);
-            ui::drawRunCard(slot, runs[slot], ImVec2(cardW, cardH));
+            ui::drawRunCard(slot, runs[slot], visuals.visualFor(runs[slot]), ImVec2(cardW, cardH));
         }
     }
 }
@@ -194,7 +194,7 @@ void VisualizationPanel::draw(UiContext& ctx)
     {
         const float legendH = ui::scaled(34.0f);
         const ImVec2 avail  = ImGui::GetContentRegionAvail();
-        drawGrid(ctx.run, ImVec2(avail.x, std::max(ui::scaled(120.0f), avail.y - legendH)));
+        drawGrid(ctx.run, ctx.visuals, ImVec2(avail.x, std::max(ui::scaled(120.0f), avail.y - legendH)));
 
         ImGui::Spacing();
         drawLegend();

@@ -4,16 +4,16 @@
 #pragma once
 
 #include "Sortly/Gui/RunController.hpp"
+#include "Sortly/Gui/Animation/RunVisuals.hpp"
 
 #include <imgui.h>
-
-#include <cstddef>
 
 namespace Sortly::ui {
 
 /// @brief One algorithm's panel: title and state, array plot, statistics and progress footer.
 /// @param slot Position in the comparison; picks the identity color and the "N." prefix.
-void drawRunCard(std::size_t slot, const Run& run, const ImVec2& size);
+/// @param visual Optional visual data for the run; may be nullptr.
+void drawRunCard(std::size_t slot, const Run& run, const RunVisual* visual, const ImVec2& size);
 
 /// @brief Tallest height a card of this width can use before its plot would grow taller than wide.
 /// VisualizationPanel uses it to cap the card instead of leaving empty space below it.

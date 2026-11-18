@@ -15,27 +15,27 @@ namespace {
 constexpr float kMotionSettle = 0.45f; // Fraction of a step delay the bars take to settle.
 constexpr std::chrono::microseconds kComputeBudget{2500};
 
-const char* describe(SessionError error)
+RunError toRunError(SessionError error)
 {
     switch (error)
     {
-        case SessionError::NoAlgorithm: return "That algorithm is not available.";
-        case SessionError::NoData:      return "The dataset is empty.";
+        case SessionError::NoAlgorithm: return RunError::NoAlgorithm;
+        case SessionError::NoData:      return RunError::NoData;
         case SessionError::None:        break;
     }
-    return "Could not create this run.";
+    return RunError::Unknown;
 }
 
-const char* describe(sortrace::ComputeError error)
+RunError toRunError(sortrace::ComputeError error)
 {
     switch (error)
     {
-        case sortrace::ComputeError::NoAlgorithm:         return "Choose an algorithm first.";
-        case sortrace::ComputeError::NoData:              return "The dataset is empty.";
-        case sortrace::ComputeError::TooLargeForBlocking: return "The dataset is too large for this algorithm.";
-        case sortrace::ComputeError::AlgorithmThrew:      return "The algorithm failed unexpectedly.";
+        case sortrace::ComputeError::NoAlgorithm:         return RunError::NoAlgorithm;
+        case sortrace::ComputeError::NoData:              return RunError::NoData;
+        case sortrace::ComputeError::TooLargeForBlocking: return RunError::TooLarge;
+        case sortrace::ComputeError::AlgorithmThrew:      return RunError::AlgorithmFailed;
     }
-    return "Could not build this run.";
+    return RunError::Unknown;
 }
 
 } // namespace
@@ -44,7 +44,6 @@ void RunController::start(const RunSettings& settings)
 {
     m_Runs.clear();
     m_Applied = settings;
-    m_Smooth  = settings.smoothMotion;
     m_Runs.reserve(settings.algorithms.size());
 
     for (const SortAlgorithmType type : settings.algorithms)
@@ -62,8 +61,8 @@ void RunController::start(const RunSettings& settings)
         }
         else
         {
-            VIGIL_LOG_ERROR("Could not create a sorting session: {}", describe(result.error));
-            run.error = describe(result.error);
+            run.error = toRunError(result.error);
+            VIGIL_LOG_ERROR("Could not create a sorting session: {}", toString(run.error));
         }
         m_Runs.push_back(std::move(run));
     }
@@ -91,7 +90,7 @@ void RunController::updateComputation()
             const auto error = result.error();
             VIGIL_LOG_ERROR("Computing the operations failed: {}", sortrace::toString(error));
             run.computing = false;
-            run.error     = describe(error);
+            run.error = toRunError(error);
         }
         else if (*result == sortrace::Progress::Complete)
         {
@@ -100,27 +99,7 @@ void RunController::updateComputation()
             if (!loaded)
             {
                 VIGIL_LOG_ERROR("Could not prepare playback for the completed sorting session");
-                run.error = "Could not prepare playback.";
-            }
-            else // Build the settled animation timeline for this run.
-            {
-                const auto recording = run.session->getRecording();
-                run.settledAt.assign(recording->initial.size(), 0);
-
-                for (std::size_t i = 0; i < recording->operations.size(); ++i)
-                {
-                    const auto& operation = recording->operations[i];
-                    const auto settledAt = i + 1;
-                    if (operation.type == sortrace::OperationType::Swap)
-                    {
-                        run.settledAt[static_cast<std::size_t>(operation.indexA)] = settledAt;
-                        run.settledAt[static_cast<std::size_t>(operation.indexB)] = settledAt;
-                    }
-                    else if (operation.type == sortrace::OperationType::Overwrite)
-                    {
-                        run.settledAt[static_cast<std::size_t>(operation.indexA)] = settledAt;
-                    }
-                }
+                run.error = RunError::PlaybackFailed;
             }
         }
     }
@@ -144,20 +123,8 @@ void RunController::update(float deltaTime)
 
     updateComputation();
 
-    // Time constant follows the step delay, so motion stays proportional at any speed.
-    const float easeSeconds = m_DelayMs * 0.001f * kMotionSettle;
-
     for (Run& run : m_Runs)
-    {
-        if (!run.ready())
-            continue;
-
-        run.playback.update(deltaTime);
-        run.motion.update(run.playback, deltaTime, easeSeconds, m_Smooth);
-
-        // Stepping back, Stop or a restart leave Finished, which rewinds the sweep.
-        run.sweepSeconds = run.playback.isFinished() ? run.sweepSeconds + deltaTime : 0.0f;
-    }
+        if (run.ready()) run.playback.update(deltaTime);
 }
 
 void RunController::setDelayMs(float delayMs)

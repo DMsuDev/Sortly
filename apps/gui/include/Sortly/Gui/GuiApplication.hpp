@@ -10,6 +10,8 @@
 #include "Sortly/Gui/RunController.hpp"
 #include "Sortly/Gui/RunSettings.hpp"
 
+#include "Sortly/Gui/Animation/RunVisuals.hpp"
+
 #include <memory>
 #include <vector>
 
@@ -36,6 +38,7 @@ private:
     ImGuiLayer    m_Gui;
     RunSettings   m_Settings;
     RunController m_Run;
+    RunVisuals    m_Visuals;
     std::vector<std::unique_ptr<IPanel>> m_Panels;
 };
 
