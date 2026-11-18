@@ -2,13 +2,16 @@
 // SPDX-License-Identifier: MIT
 
 #include "Sortly/Gui/Widgets/RunCard.hpp"
-#include "Sortly/Gui/Theme/Palette.hpp"
 #include "Sortly/Gui/Widgets/ArrayPlot.hpp"
-#include "Sortly/Gui/Widgets/RunMetrics.hpp"
 #include "Sortly/Gui/Widgets/UiKit.hpp"
+
+#include "Sortly/Gui/Theme/Palette.hpp"
+#include "Sortly/Gui/Theme/UiTheme.hpp"
+
 #include "Sortly/Gui/Scaling.hpp"
 #include "Sortly/Gui/Icons.hpp"
-#include "Sortly/Gui/Theme/UiTheme.hpp"
+
+#include "Sortly/Gui/Model/Metric.hpp"
 
 #include "Sortly/Gui/SortTypes.hpp"
 
@@ -72,12 +75,6 @@ ImVec4 cardBackground(const ImVec4& accent)
     return { base.x + (accent.x - base.x) * kTint,
              base.y + (accent.y - base.y) * kTint,
              base.z + (accent.z - base.z) * kTint, 1.0f};
-}
-
-// The statistics are narrow, so the longest label is shortened.
-const char* shortLabel(Metric metric)
-{
-    return metric == Metric::ComputeTime ? "Time" : metricLabel(metric);
 }
 
 // Formatted value of a metric, or "-" while the run has no final statistics.
@@ -204,7 +201,7 @@ void drawStatsColumn(const Run& run, float height)
         if (ImGui::GetCursorPosY() + ImGui::GetTextLineHeight() > height)
             break;
 
-        drawStatRow(shortLabel(metric), metricText(run, metric));
+        drawStatRow(metricShortLabel(metric), metricText(run, metric));
     }
     ImGui::PopStyleVar();
 
@@ -229,7 +226,7 @@ void drawStatsInline(const Run& run)
         const float       x      = origin.x + cellW * static_cast<float>(i);
 
         ImGui::PushFont(fonts::Label);
-        dl->AddText(ImVec2(x, origin.y), palette::getColorU32(palette::Color::Muted), shortLabel(metric));
+        dl->AddText(ImVec2(x, origin.y), palette::getColorU32(palette::Color::Muted), metricShortLabel(metric));
         const float captionH = ImGui::GetTextLineHeight();
         ImGui::PopFont();
 
@@ -251,7 +248,7 @@ void drawStatsContent(const Run& run)
 
     ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, scaled(6.0f, 5.0f));
     for (const Metric metric : kMetrics)
-        drawStatRow(shortLabel(metric), metricText(run, metric));
+        drawStatRow(metricShortLabel(metric), metricText(run, metric));
     drawStatRow("Complexity", run.session->getAlgorithmComplexity());
     ImGui::PopStyleVar();
 }

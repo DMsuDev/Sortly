@@ -2,11 +2,14 @@
 // SPDX-License-Identifier: MIT
 
 #include "SummaryPanel.hpp"
+
 #include "Sortly/Gui/Scaling.hpp"
-#include "Sortly/Gui/Theme/Palette.hpp"
 #include "Sortly/Gui/Icons.hpp"
+
+#include "Sortly/Gui/Theme/Palette.hpp"
 #include "Sortly/Gui/Theme/UiTheme.hpp"
-#include "Sortly/Gui/Widgets/RunMetrics.hpp"
+
+#include "Sortly/Gui/Model/RunComparison.hpp"
 #include "Sortly/Gui/Widgets/UiKit.hpp"
 
 #include <imgui.h>
@@ -35,26 +38,22 @@ std::string shortName(const Run& run)
     return name;
 }
 
-// Lowest value of a metric among the finished runs, used to mark the best cell of each row.
-double bestValue(std::span<const Run> runs, ui::Metric metric)
+std::vector<RunStats> collectStats(std::span<const Run> runs)
 {
-    double best = 0.0;
-    bool   found = false;
+    std::vector<RunStats> result;
+    result.reserve(runs.size());
+
     for (const Run& run : runs)
     {
-        if (!run.ready())
-            continue;
-        const double value = ui::metricValue(run.session->getStatistics(), metric);
-        if (!found || value < best)
-        {
-            best  = value;
-            found = true;
-        }
+        if (run.ready())
+            result.emplace_back(run.session->getStatistics());
+        else
+            result.emplace_back(std::nullopt);
     }
-    return best;
+    return result;
 }
 
-void drawSummaryTable(std::span<const Run> runs)
+void drawSummaryTable(std::span<const Run> runs, std::span<const RunStats> stats)
 {
     const int columns = static_cast<int>(runs.size()) + 1;
     const bool highlightBest = runs.size() > 1;
@@ -76,26 +75,23 @@ void drawSummaryTable(std::span<const Run> runs)
             ui::rightAlignedText(shortName(runs[i]), palette::getSlotColor(i));
         }
 
-        for (const ui::Metric metric : ui::kMetrics)
+        for (const Metric metric : kMetrics)
         {
-            const double best = bestValue(runs, metric);
-
             ImGui::TableNextRow();
             ImGui::TableNextColumn();
-            ImGui::TextColored(palette::getColor(palette::Color::Muted), "%s", metric == ui::Metric::ComputeTime ? "Time (ms)" : ui::metricLabel(metric));
+            ImGui::TextColored(palette::getColor(palette::Color::Muted), "%s", metricLabel(metric));
 
-            for (const Run& run : runs)
+            for (std::size_t i = 0; i < stats.size(); ++i)
             {
                 ImGui::TableNextColumn();
-                if (!run.ready())
+                if (!stats[i].has_value())
                 {
                     ui::rightAlignedText("-", palette::getColor(palette::Color::TextDim));
                     continue;
                 }
-                const sortrace::Statistics& stats = run.session->getStatistics();
-                const bool isBest = highlightBest && ui::metricValue(stats, metric) <= best;
-                ui::rightAlignedText(ui::formatMetric(stats, metric, false),
-                                     isBest ? palette::getColor(palette::Color::Success) : palette::getColor(palette::Color::TextBright));
+                const bool best = highlightBest && isBest(stats, i, metric);
+                ui::rightAlignedText(ui::formatMetric(*stats[i], metric, false),
+                                     best ? palette::getColor(palette::Color::Success) : palette::getColor(palette::Color::TextBright));
             }
         }
 
@@ -105,8 +101,9 @@ void drawSummaryTable(std::span<const Run> runs)
         for (const Run& run : runs)
         {
             ImGui::TableNextColumn();
-            ui::rightAlignedText(run.session ? std::string(run.session->getAlgorithmComplexity()) : std::string("-"),
-                                 palette::getColor(palette::Color::TextDim));
+            ui::rightAlignedText(
+                run.session ? run.session->getAlgorithmComplexity() : "-",
+                palette::getColor(palette::Color::TextDim));
         }
 
         ImGui::EndTable();
@@ -116,14 +113,14 @@ void drawSummaryTable(std::span<const Run> runs)
 void drawMetricCombo(int& selected)
 {
     ImGui::SetNextItemWidth(-1.0f);
-    if (!ImGui::BeginCombo("##ChartMetric", ui::metricLabel(ui::kMetrics[static_cast<std::size_t>(selected)])))
+    if (!ImGui::BeginCombo("##ChartMetric", metricLabel(kMetrics[static_cast<std::size_t>(selected)])))
         return;
 
-    for (int i = 0; i < static_cast<int>(ui::kMetrics.size()); ++i)
+    for (std::size_t i = 0; i < kMetrics.size(); ++i)
     {
-        const bool isSelected = selected == i;
-        if (ImGui::Selectable(ui::metricLabel(ui::kMetrics[i]), isSelected))
-            selected = i;
+        const bool isSelected = static_cast<int>(i) == selected;
+        if (ImGui::Selectable(metricLabel(kMetrics[i]), isSelected))
+            selected = static_cast<int>(i);
         if (isSelected)
             ImGui::SetItemDefaultFocus();
     }
@@ -131,7 +128,7 @@ void drawMetricCombo(int& selected)
 }
 
 // One column per algorithm, scaled to the largest value; value on top, name below.
-void drawBarChart(std::span<const Run> runs, ui::Metric metric, float height)
+void drawBarChart(std::span<const Run> runs, Metric metric, float height)
 {
     const ImVec2 pos   = ImGui::GetCursorScreenPos();
     const float  width = ImGui::GetContentRegionAvail().x;
@@ -156,7 +153,7 @@ void drawBarChart(std::span<const Run> runs, ui::Metric metric, float height)
     double maxValue = 0.0;
     for (const Run& run : runs)
         if (run.ready())
-            maxValue = std::max(maxValue, ui::metricValue(run.session->getStatistics(), metric));
+            maxValue = std::max(maxValue, metricValue(run.session->getStatistics(), metric));
 
     const float slotW = (width - padX * 2.0f) / static_cast<float>(runs.size());
     const float barW  = std::min(slotW * 0.62f, ui::scaled(46.0f));
@@ -173,8 +170,8 @@ void drawBarChart(std::span<const Run> runs, ui::Metric metric, float height)
         if (!run.ready())
             continue;
 
-        const sortrace::Statistics& stats = run.session->getStatistics();
-        const double value = ui::metricValue(stats, metric);
+        const SortStatistics& stats = run.session->getStatistics();
+        const double value = metricValue(stats, metric);
         const float  barH  = maxValue > 0.0 ? std::max(ui::scaled(2.0f), areaH * static_cast<float>(value / maxValue)) : ui::scaled(2.0f);
         const ImVec2 barMin(centerX - barW * 0.5f, bottom - barH);
 
@@ -189,48 +186,10 @@ void drawBarChart(std::span<const Run> runs, ui::Metric metric, float height)
     ImGui::Dummy(ImVec2(width, height));
 }
 
-struct Winner
+void drawWinner(std::span<const Run> runs, std::span<const RunStats> stats)
 {
-    std::size_t              index = 0;
-    std::vector<ui::Metric>  wins;
-    bool                     tie = false;
-};
-
-// The algorithm that is best in the most metrics. Equal values count for everyone who reached them.
-Winner findWinner(std::span<const Run> runs)
-{
-    std::vector<std::vector<ui::Metric>> wins(runs.size());
-    for (const ui::Metric metric : ui::kMetrics)
-    {
-        const double best = bestValue(runs, metric);
-        for (std::size_t i = 0; i < runs.size(); ++i)
-            if (ui::metricValue(runs[i].session->getStatistics(), metric) <= best)
-                wins[i].push_back(metric);
-    }
-
-    Winner winner;
-    std::size_t topCount = 0;
-    for (std::size_t i = 0; i < runs.size(); ++i)
-    {
-        if (wins[i].size() > topCount)
-        {
-            topCount      = wins[i].size();
-            winner.index  = i;
-            winner.tie    = false;
-        }
-        else if (wins[i].size() == topCount)
-        {
-            winner.tie = true;
-        }
-    }
-    winner.wins = std::move(wins[winner.index]);
-    return winner;
-}
-
-void drawWinner(std::span<const Run> runs)
-{
-    const bool comparable = runs.size() > 1;
-    const bool done = std::ranges::all_of(runs, [](const Run& run) { return run.ready(); });
+    const bool comparable = stats.size() > 1;
+    const bool done = std::ranges::all_of(stats, [](const RunStats& s) { return s.has_value(); });
 
     ImGui::PushStyleColor(ImGuiCol_ChildBg, palette::getColor(palette::Color::SurfaceHi));
     ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ui::scaled(14.0f, 12.0f));
@@ -249,7 +208,7 @@ void drawWinner(std::span<const Run> runs)
     }
     else
     {
-        const Winner winner = findWinner(runs);
+        const MetricWinner winner = *findWinner(stats);
 
         {
             const ui::ScopedFont font(ui::fonts::Heading);
@@ -265,17 +224,17 @@ void drawWinner(std::span<const Run> runs)
 
         {
             const ui::ScopedFont font(ui::fonts::Label);
-            ImGui::TextColored(palette::getColor(palette::Color::TextDim), "Best in %zu of %zu metrics", winner.wins.size(), ui::kMetrics.size());
+            ImGui::TextColored(palette::getColor(palette::Color::TextDim), "Best in %zu of %zu metrics", winner.wins.size(), kMetrics.size());
         }
 
         ImGui::Spacing();
         {
             const ui::ScopedFont font(ui::fonts::Label);
-            for (const ui::Metric metric : winner.wins)
+            for (const Metric metric : winner.wins)
             {
                 ImGui::TextColored(palette::getColor(palette::Color::Success), "%s", ICON_CHECK);
                 ImGui::SameLine(0.0f, ui::scaled(8.0f));
-                ImGui::TextColored(palette::getColor(palette::Color::Muted), "%s", ui::metricWinLabel(metric));
+                ImGui::TextColored(palette::getColor(palette::Color::Muted), "%s", metricWinLabel(metric));
             }
         }
     }
@@ -292,6 +251,7 @@ float SummaryPanel::width() const { return ui::scaled(330.0f); }
 void SummaryPanel::draw(UiContext& ctx)
 {
     const auto runs = ctx.run.runs();
+    const auto stats = collectStats(runs);
 
     ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ui::scaled(16.0f, 18.0f));
     ImGui::BeginChild("Summary", ImVec2(ctx.width, 0.0f),
@@ -303,7 +263,7 @@ void SummaryPanel::draw(UiContext& ctx)
     if (runs.empty())
         ImGui::TextDisabled("No active run.");
     else
-        drawSummaryTable(runs);
+        drawSummaryTable(runs, stats);
 
     ImGui::Spacing();
     ImGui::Separator();
@@ -315,7 +275,7 @@ void SummaryPanel::draw(UiContext& ctx)
     {
         drawMetricCombo(m_ChartMetric);
         ImGui::Spacing();
-        drawBarChart(runs, ui::kMetrics[static_cast<std::size_t>(m_ChartMetric)], ui::scaled(140.0f));
+        drawBarChart(runs, kMetrics[static_cast<std::size_t>(m_ChartMetric)], ui::scaled(140.0f));
     }
 
     ImGui::Spacing();
@@ -324,7 +284,7 @@ void SummaryPanel::draw(UiContext& ctx)
 
     ui::sectionLabel(ICON_TROPHY, "WINNER");
     ImGui::Spacing();
-    drawWinner(runs);
+    drawWinner(runs, stats);
 
     ImGui::EndChild();
 }
