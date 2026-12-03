@@ -7,9 +7,9 @@
 #include "Sortly/Gui/Theme/ThemeManager.hpp"
 
 #include "Sortly/Gui/Icons.hpp"
+#include "Sortly/Gui/Platform.hpp"
 #include "Sortly/Gui/Theme/UiTheme.hpp"
 #include "Sortly/Gui/Widgets/UiKit.hpp"
-#include "Sortly/Gui/Window.hpp"
 #include <sortrace/algorithms/registry.hpp>
 
 #include <imgui.h>
@@ -228,9 +228,9 @@ bool windowButton(const char* id, const char* tooltip, const char* icon, float h
 
 // [Fullscreen pill] | [minimize] [maximize] [close]
 // When the OS draws the frame (Wayland) only the fullscreen pill is shown: the frame has the rest.
-void drawWindowControls(Window& window)
+void drawWindowControls()
 {
-    const bool  osFrame = window.hasOsFrame();
+    const bool  osFrame = Platform::hasNativeFrame();
     const float height  = ui::compactButtonHeight();
     const float gap     = ui::scaled(kCtrlGap);
     const float divider = ui::scaled(kDividerGap);
@@ -242,11 +242,11 @@ void drawWindowControls(Window& window)
 
     ImGui::SetCursorPos(ImVec2(ImGui::GetWindowWidth() - ui::scaled(kCtrlMargin) - total, centeredY(height)));
 
-    const bool fullscreen = window.isFullscreen();
+    const bool fullscreen = Platform::isFullscreen();
     if (ui::pillButton("##Fullscreen", fullscreen ? kExitFullscreenLabel : kEnterFullscreenLabel,
                         fullscreen ? ICON_MINIMIZE_2 : ICON_FULLSCREEN,
                         palette::getColor(palette::Color::Accent), ImVec2(pillWidth, height)))
-        window.toggleFullscreen();
+        Platform::toggleFullscreen();
     if (ImGui::IsItemHovered(ImGuiHoveredFlags_ForTooltip))
         ui::setTooltip("%s (F11)", fullscreen ? "Leave fullscreen" : "Fill the whole screen");
 
@@ -258,17 +258,17 @@ void drawWindowControls(Window& window)
     ImGui::SameLine(0.0f, divider);
 
     if (windowButton("##Minimize", "Minimize", ICON_MINUS, height))
-        window.minimize();
+        Platform::minimize();
 
     ImGui::SameLine(0.0f, gap);
-    const bool maximized = window.isMaximized();
+    const bool maximized = Platform::isMaximized();
     if (windowButton("##Maximize", maximized ? "Restore" : "Maximize",
                      maximized ? ICON_RESTORE : ICON_MAXIMIZE, height))
-        window.toggleMaximize();
+        Platform::toggleMaximize();
 
     ImGui::SameLine(0.0f, gap);
     if (windowButton("##Close", "Close", ICON_X, height, true))
-        window.requestClose();
+        Platform::requestClose();
 }
 
 } // namespace
@@ -279,16 +279,16 @@ void TopBarPanel::draw(UiContext& ctx)
 
     drawLogo();
     drawViewSelector(ctx);
-    drawWindowControls(m_Window);
+    drawWindowControls();
 
     // Free space in the bar moves the window; double click maximizes it. With an OS frame, the OS does both.
-    if (!m_Window.hasOsFrame() && ImGui::IsWindowHovered() && !ImGui::IsAnyItemHovered() &&
+    if (!Platform::hasNativeFrame() && ImGui::IsWindowHovered() && !ImGui::IsAnyItemHovered() &&
         ImGui::IsMouseClicked(ImGuiMouseButton_Left))
     {
         if (ImGui::IsMouseDoubleClicked(ImGuiMouseButton_Left))
-            m_Window.toggleMaximize();
+            Platform::toggleMaximize();
         else
-            m_Window.beginDrag();
+            Platform::beginWindowDrag();
     }
 
     ImGui::EndChild();

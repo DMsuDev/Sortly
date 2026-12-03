@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Dayron Mustelier (@DMsuDev)
 // SPDX-License-Identifier: MIT
 
-#include "Sortly/Gui/Window.hpp"
+#include "Window.hpp"
 #include "Sortly/Gui/Scaling.hpp"
 #include "Sortly/Gui/System.hpp"
 

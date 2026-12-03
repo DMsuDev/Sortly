@@ -1,0 +1,43 @@
+// Copyright (c) 2026 Dayron Mustelier (@DMsuDev)
+// SPDX-License-Identifier: MIT
+
+#pragma once
+
+namespace Sortly::Platform {
+
+    /// @brief Initializes the window, graphics context, and UI backend.
+    [[nodiscard]] bool init(int width, int height, const char* title, int minWidth, int minHeight);
+
+    /// @brief Tears down the UI backend and destroys the window. Safe to call repeatedly.
+    void shutdown() noexcept;
+
+    void pollEvents() noexcept;
+    void waitEvents() noexcept;
+
+    /// @brief Clears the framebuffer and starts a new UI frame.
+    void beginFrame(float r, float g, float b, float a);
+
+    /// @brief Renders the UI draw data and swaps buffers.
+    void endFrame();
+
+    /// @brief Rebuilds fonts and theme after a display scale change. Call between frames.
+    void rescale();
+
+    [[nodiscard]] bool isCloseRequested() noexcept;
+    [[nodiscard]] bool isMinimized() noexcept;
+    [[nodiscard]] bool isMaximized() noexcept;
+    [[nodiscard]] bool isFullscreen() noexcept;
+
+    /// @brief True when the OS or browser manages the window frame (Wayland, Web).
+    [[nodiscard]] bool hasNativeFrame() noexcept;
+
+    /// @brief Returns true once after the display scale changed.
+    [[nodiscard]] bool consumeScaleChange() noexcept;
+
+    void requestClose() noexcept;
+    void minimize() noexcept;
+    void toggleMaximize() noexcept;
+    void toggleFullscreen() noexcept;
+    void beginWindowDrag() noexcept;
+
+} // namespace Sortly::Platform

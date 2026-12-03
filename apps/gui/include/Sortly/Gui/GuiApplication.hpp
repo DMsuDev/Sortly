@@ -3,13 +3,10 @@
 
 #pragma once
 
-#include "Sortly/Gui/Window.hpp"
-#include "Sortly/Gui/ImGuiLayer.hpp"
 #include "Sortly/Gui/Panels/IPanel.hpp"
 #include "Sortly/Gui/RunController.hpp"
 #include "Sortly/Gui/RunSettings.hpp"
 #include "Sortly/Gui/SessionManager.hpp"
-
 #include "Sortly/Gui/Animation/RunVisuals.hpp"
 
 #include <memory>
@@ -53,9 +50,6 @@ private:
 
     ApplicationConfig m_Config;
 
-    // Members are destroyed in reverse order: panels, then the UI layer, then the window.
-    Window         m_Window;
-    ImGuiLayer     m_Gui;
     RunSettings    m_Settings;
     SessionManager m_Sessions;
     RunController  m_Run;

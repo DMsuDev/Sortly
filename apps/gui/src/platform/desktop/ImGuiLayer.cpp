@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Dayron Mustelier (@DMsuDev)
 // SPDX-License-Identifier: MIT
 
-#include "Sortly/Gui/ImGuiLayer.hpp"
+#include "ImGuiLayer.hpp"
 #include "Sortly/Gui/Theme/FontManager.hpp"
 #include "Sortly/Gui/Theme/ThemeManager.hpp"
 #include "Sortly/Gui/Theme/UiTheme.hpp"
