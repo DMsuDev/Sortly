@@ -3,7 +3,7 @@
 
 #include "Sortly/Gui/Platform.hpp"
 #include "Sortly/Gui/System.hpp"
-#include "ImGuiLayer.hpp"
+#include "ImGuiBackend.hpp"
 #include "Window.hpp"
 
 #include <imgui.h>
@@ -31,8 +31,8 @@ namespace Platform {
 
 namespace {
 
-Window     s_window;
-ImGuiLayer s_gui;
+Window       s_window;
+ImGuiBackend s_gui;
 
 void updateEdgeCursor(Window::Edges edges) noexcept
 {

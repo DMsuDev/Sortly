@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Dayron Mustelier (@DMsuDev)
 // SPDX-License-Identifier: MIT
 
-#include "ImGuiLayer.hpp"
+#include "ImGuiBackend.hpp"
 #include "Sortly/Gui/Theme/FontManager.hpp"
 #include "Sortly/Gui/Theme/ThemeManager.hpp"
 #include "Sortly/Gui/Theme/UiTheme.hpp"
@@ -23,7 +23,7 @@ constexpr const char* kGlslVersion = "#version 330";
 
 } // namespace
 
-bool ImGuiLayer::init(GLFWwindow* window)
+bool ImGuiBackend::init(GLFWwindow* window)
 {
     shutdown();
     FOUNDRY_SCOPE_EXIT_NAMED(shutdownGuard) { shutdown(); };
@@ -66,12 +66,12 @@ bool ImGuiLayer::init(GLFWwindow* window)
     }
     catch (...)
     {
-        VIGIL_LOG_ERROR("UI layer initialization threw an exception");
+        VIGIL_LOG_ERROR("ImGui backend initialization threw an exception");
         return false;
     }
 }
 
-void ImGuiLayer::shutdown() noexcept
+void ImGuiBackend::shutdown() noexcept
 {
     switch (m_Stage)
     {
@@ -91,7 +91,7 @@ void ImGuiLayer::shutdown() noexcept
     m_Stage = Stage::None;
 }
 
-void ImGuiLayer::rescale()
+void ImGuiBackend::rescale()
 {
     if (!isReady())
         return;
@@ -109,16 +109,16 @@ void ImGuiLayer::rescale()
     }
 }
 
-void ImGuiLayer::beginFrame()
+void ImGuiBackend::beginFrame()
 {
-    VIGIL_ASSERT_MSG(m_Stage == Stage::OpenGlBackend, "ImGuiLayer::beginFrame called before initialization");
+    VIGIL_ASSERT_MSG(m_Stage == Stage::OpenGlBackend, "ImGuiBackend::beginFrame called before initialization");
 
     ImGui_ImplOpenGL3_NewFrame();
     ImGui_ImplGlfw_NewFrame();
     ImGui::NewFrame();
 }
 
-void ImGuiLayer::endFrame()
+void ImGuiBackend::endFrame()
 {
     ImGui::Render();
     ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());
