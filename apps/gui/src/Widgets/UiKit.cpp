@@ -30,10 +30,6 @@ constexpr int   kGlowRings    = 16;
 constexpr int   kGlowSegments = 16;
 constexpr float kQuarterTurn  = 1.5707964f;
 
-const ImVec4 kPrimary       { 0.18f, 0.74f, 0.65f, 1.0f };
-const ImVec4 kPrimaryHover  { 0.25f, 0.84f, 0.74f, 1.0f };
-const ImVec4 kPrimaryActive { 0.14f, 0.62f, 0.55f, 1.0f };
-
 void pushOverlayStyle()
 {
     ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding,    scaled(12.0f, 9.0f));
@@ -127,10 +123,10 @@ bool iconButton(const char* label, const ImVec2& size, ButtonKind kind, ImFont* 
 {
     const bool primary = kind == ButtonKind::Primary;
 
-    const ScopedColor base   (ImGuiCol_Button,        kPrimary,         primary);
-    const ScopedColor hovered(ImGuiCol_ButtonHovered, kPrimaryHover,    primary);
-    const ScopedColor active (ImGuiCol_ButtonActive,  kPrimaryActive,   primary);
-    const ScopedColor text   (ImGuiCol_Text,          palette::getColor(palette::Color::OnAccent), primary);
+    const ScopedColor base   (ImGuiCol_Button,        palette::getColor(palette::Color::ButtonPrimary),       primary);
+    const ScopedColor hovered(ImGuiCol_ButtonHovered, palette::getColor(palette::Color::ButtonPrimaryHover),  primary);
+    const ScopedColor active (ImGuiCol_ButtonActive,  palette::getColor(palette::Color::ButtonPrimaryActive), primary);
+    const ScopedColor text   (ImGuiCol_Text,          palette::getColor(palette::Color::OnAccent),            primary);
     const ScopedFont  scoped (font ? font : fonts::Heading);
 
     return ImGui::Button(label, size);

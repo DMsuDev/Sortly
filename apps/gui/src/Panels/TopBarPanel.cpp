@@ -195,8 +195,8 @@ void drawViewSelector(UiContext& ctx)
 bool windowButton(const char* id, const char* tooltip, const char* icon, float height, bool close = false)
 {
     const ui::ScopedColor idle (ImGuiCol_Button,        ImVec4(0.0f, 0.0f, 0.0f, 0.0f));
-    const ui::ScopedColor hover(ImGuiCol_ButtonHovered, ImVec4(0.75f, 0.16f, 0.20f, 1.0f), close);
-    const ui::ScopedColor press(ImGuiCol_ButtonActive,  ImVec4(0.60f, 0.12f, 0.16f, 1.0f), close);
+    const ui::ScopedColor hover(ImGuiCol_ButtonHovered, palette::getColor(palette::Color::CloseHover), close);
+    const ui::ScopedColor press(ImGuiCol_ButtonActive,  palette::getColor(palette::Color::CloseActive), close);
 
     const bool pressed = ImGui::Button(id, ImVec2(ui::scaled(kCtrlWidth), height));
 
@@ -236,7 +236,7 @@ void drawWindowControls(Window& window)
     const float divider = ui::scaled(kDividerGap);
 
     // Sized for the longer label, so the group never shifts when the label changes.
-    const float pillWidth     = ui::pillButtonWidth(kExitFullscreenLabel);
+    const float pillWidth     = ui::pillButtonWidth(kExitFullscreenLabel, ICON_MINIMIZE_2);
     const float controlsWidth = ui::scaled(kCtrlWidth) * 3.0f + gap * 2.0f;
     const float total         = osFrame ? pillWidth : pillWidth + divider * 2.0f + 1_scaled + controlsWidth;
 

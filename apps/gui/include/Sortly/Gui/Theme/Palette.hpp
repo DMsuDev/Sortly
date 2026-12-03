@@ -18,7 +18,8 @@ enum class Color : std::uint8_t
 {
     BarIdle, Accent, Warning, Danger, Info, Violet, Success, Muted, Bar,
     Surface, SurfaceHi, Clear, TextDim, Border, CardBorder, Track, TextBright,
-    OnAccent, Slot0, Slot1, Slot2, Slot3,
+    OnAccent, ButtonPrimary, ButtonPrimaryHover, ButtonPrimaryActive,
+    CloseHover, CloseActive, Slot0, Slot1, Slot2, Slot3,
 
     Count // Keep this as the last enumerator to track the number of colors.
 };
