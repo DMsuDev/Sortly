@@ -4,7 +4,7 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Conventional Commits](https://www.conventionalcommits.org/) and this project adheres to [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [0.5.0] - 2026-12-03
 
 ### 🚀 Features
 
@@ -38,9 +38,21 @@ The format is based on [Conventional Commits](https://www.conventionalcommits.or
 
 - **cmake**: Add CMake presets for Visual Studio and Ninja builds ([0f79f1b](https://github.com/DMsuDev/Sortly/commit/0f79f1b40b60a32f2545c807e29542fe79f94ed2))
 
+- **metrics**: Implement metrics and run comparison logic ([09e7f44](https://github.com/DMsuDev/Sortly/commit/09e7f44095dcb5da43d89099c78acc8bdb81661d))
+
+  - Move `ui::formatMetric` definition into `Metric.hpp` and removed `RunMetrics.hpp`
+
 ### 🐛 Bug Fixes
 
 - **gui**: Pin dataset size to the requested count ([80cafd0](https://github.com/DMsuDev/Sortly/commit/80cafd037701725640f2bffed97e7d24bcca3b6a))
+
+- **gui**: Resolve pill button width mismatch and guard empty text views ([e051d30](https://github.com/DMsuDev/Sortly/commit/e051d30bc75f0442080830ecb054bfa8d0b7928a))
+
+  Ensure pillButtonWidth measures the actual rendered icon glyph instead of relying on a hardcoded box size, preventing text clipping or misalignment. Additionally, guard text-drawing helpers against empty std::string_view instances whose null data pointers can trigger undefined behavior in ImGui.
+
+  - Pass icon glyph to `pillButtonWidth()` and update its caller in `TopBarPanel`
+  - Early-return on empty `std::string_view` in `rightAlignedText()` and `rightAlignedOnLine()`
+  - Switch `statCard()` value parameter to `std::string_view` to avoid per-frame allocations
 
 ### 🚜 Refactor
 
@@ -55,6 +67,66 @@ The format is based on [Conventional Commits](https://www.conventionalcommits.or
 - **theme**: Remove redundant theme handlers header ([9d323ae](https://github.com/DMsuDev/Sortly/commit/9d323aec8705ec9f0e61d5f983ac2ddf4a26e61b))
 
 - **gui**: Update include directives and replace vigil headers with logging system ([4368a63](https://github.com/DMsuDev/Sortly/commit/4368a63a08b0a61f66d33090f51778b0b9a8777d))
+
+- **gui**: Move `BarMotion` header into `Animation` folder ([1b7ca32](https://github.com/DMsuDev/Sortly/commit/1b7ca32e62cc8aa472c016a2375f78d2cd3f92d1))
+
+- **gui**: Separate run state from visualization logic ([96839e6](https://github.com/DMsuDev/Sortly/commit/96839e6172af58c134322bef9575bdcb0d2fec99))
+
+  - Extract run data and execution status into a dedicated `Run` model.
+  - Introduce `RunError` to replace string-based error handling with typed error states.
+  - Move bar motion, settled positions, and completion sweep into `RunVisuals`.
+  - Manage visual state independently for each session.
+  - Update `GuiApplication`, `UiContext`, and visualization widgets to use the new structure.
+  - Simplify `RunController` by keeping playback and computation responsibilities separate from rendering animations.
+
+- **app**: Simplify application lifecycle management ([76a22c5](https://github.com/DMsuDev/Sortly/commit/76a22c5d8ab4c1316237471a7f37e8b2f599b99a))
+
+  - Remove the generic `Application` base class and integrate its lifecycle management into `GuiApplication`.
+  - Move logging initialization and crash handler setup into `GuiApplication::Run()`.
+  - Replace inherited lifecycle callbacks with dedicated `init()`, `loop()`, and `teardown()` methods.
+  - Preserve exception handling and scope-based resource cleanup.
+
+- **gui**: Split system platform backend and modernize scaling utilities ([100f433](https://github.com/DMsuDev/Sortly/commit/100f433f7c2bde9de8ab708648502543f7be15e7))
+
+  - Separate platform-specific queries into `DesktopSystem.cpp` and shared state into `SystemCommon.cpp`
+  - Remove global `using namespace` from `System.hpp` and clamp scale values to prevent invalid states
+  - Add C++23 constrained `scaled`/`scaledPx` helpers and `_px` literal in `Scaling.hpp`
+
+- **gui**: Decouple theme from sortrace and modernize array plot widget ([405d7e9](https://github.com/DMsuDev/Sortly/commit/405d7e9cb64adc1bc3e5dd0ddb4376119ea27472))
+
+  Separate domain-specific operation coloring from the generic theme layer so UiTheme can be reused independently of the sorting engine. At the same time, simplify the ArrayPlot public API to resolve playback state internally instead of requiring callers to unpack highlight fields manually.
+
+  - Move `operationColor()` from `UiTheme` into `ArrayPlot`
+  - Rename `drawArrayPlot` to `arrayPlot` using `SortValue`, `ArrayPlotState`, and `ArrayPlotStyle`
+  - Update `RunCard` to pass `ArrayPlotState` directly and use RAII style guards
+
+- **gui**: Centralize hardcoded button colors in palette ([96921cc](https://github.com/DMsuDev/Sortly/commit/96921cc1350e856c03e5251271dd2c57c8effd02))
+
+  - Add `ButtonPrimary*` and `Close*` semantic tokens to `Palette`
+  - Replace hardcoded `ImVec4` colors in `UiKit` and `TopBarPanel` with palette lookups
+
+- **gui**: Adopt C++23 std::to_underlying and std::format, fix missing header ([7b63868](https://github.com/DMsuDev/Sortly/commit/7b63868f19ec475aa8edcdb3ec6602b716377dc9))
+
+  - Use `std::to_underlying` for enum indexing in `Metric.cpp`
+  - Replace string concatenation with `std::format` in `VisualizationPanel`
+  - Explicitly include and qualify `foundry::types::SemanticVersion` in `Window.cpp`
+
+- **gui**: Introduce platform abstraction layer and consolidate desktop backend ([be7b950](https://github.com/DMsuDev/Sortly/commit/be7b950f0e261b165d76cf19e9af807d777a56e1))
+
+  - Add `Platform.hpp` interface and unify GLFW/ImGui/OS queries into `platform/desktop/DesktopBackend.cpp`
+  - Move internal `Window` and `ImGuiLayer` headers/sources into `src/platform/desktop/`
+  - Decouple `GuiApplication` and `TopBarPanel` from direct `Window` and `ImGuiLayer` dependencies
+
+- **gui**: Rename ImGuiLayer to ImGuiBackend ([dfa5db5](https://github.com/DMsuDev/Sortly/commit/dfa5db55cc5a5ad23cb51d07030f0fa5b0cf72dc))
+
+### ⚡ Performance
+
+- **gui**: Eliminate per-frame allocations and clean up minor issues ([2d86e43](https://github.com/DMsuDev/Sortly/commit/2d86e431e9b53967f68d811f10eba8617e607591))
+
+  - Format algorithm checkbox labels into a stack buffer in `ControlsPanel`
+  - Defer `std::random_device` seed generation to `RunSettings` constructor
+  - Safely unwrap `findWinner()` optional in `SummaryPanel`
+  - Add missing `<string>` include in `Metric.hpp`, deduplicate icon codepoint, and remove unused constant
 
 ### 🛠️ Build System
 
@@ -74,6 +146,8 @@ The format is based on [Conventional Commits](https://www.conventionalcommits.or
 - **main**: Update Windows preprocessor directive to use OS_WINDOWS ([16598e2](https://github.com/DMsuDev/Sortly/commit/16598e29d1cc3095488a7be5925256cd4ac9819d))
 
 - **Application**: Update version logging to use System::getSortlyVersion ([2a49feb](https://github.com/DMsuDev/Sortly/commit/2a49feb58cff70d7adfdd20b8df821423adc6d99))
+
+- Update CHANGELOG ([1bbdb21](https://github.com/DMsuDev/Sortly/commit/1bbdb21a8e8b35e8ddbd1585f6d73b80d0f8e9fe))
 
 ### ◀️ Reverts
 
