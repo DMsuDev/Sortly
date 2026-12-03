@@ -5,6 +5,7 @@
 #include "Sortly/Gui/Widgets/UiKit.hpp"
 
 #include <iterator>
+#include <utility>
 
 namespace Sortly {
 
@@ -33,7 +34,7 @@ static_assert(std::size(kInfo) == kMetrics.size(), "one MetricInfo per Metric, i
 
 const MetricInfo& metricInfo(Metric metric)
 {
-    return kInfo[static_cast<std::size_t>(metric)];
+    return kInfo[std::to_underlying(metric)];
 }
 
 double metricValue(const SortStatistics& stats, Metric metric)

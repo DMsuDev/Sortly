@@ -15,6 +15,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <format>
 #include <string>
 #include <vector>
 
@@ -31,8 +32,8 @@ void drawHeader(const RunController& run)
 
     ImGui::PushFont(ui::fonts::Heading);
     const std::string title = compare
-        ? std::string(ICON_COMPARE "  Comparing ") + std::to_string(runs.size()) + " algorithms"
-        : std::string(ICON_CHART "  Sorting visualization");
+        ? std::format("{}  Comparing {} algorithms", ICON_COMPARE, runs.size())
+        : std::format("{}  Sorting visualization", ICON_CHART);
     ImGui::TextUnformatted(title.c_str());
     ImGui::PopFont();
 
