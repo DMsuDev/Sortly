@@ -6,6 +6,7 @@
 #include "Sortly/Gui/Theme/Palette.hpp"
 #include "Sortly/Gui/Icons.hpp"
 #include "Sortly/Gui/Theme/UiTheme.hpp"
+#include "Sortly/Gui/Widgets/ArrayPlot.hpp"
 #include "Sortly/Gui/Widgets/RunCard.hpp"
 #include "Sortly/Gui/Widgets/UiKit.hpp"
 

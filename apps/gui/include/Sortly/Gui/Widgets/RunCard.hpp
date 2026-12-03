@@ -7,6 +7,7 @@
 #include "Sortly/Gui/Animation/RunVisuals.hpp"
 
 #include <imgui.h>
+#include <cstddef>
 
 namespace Sortly::ui {
 

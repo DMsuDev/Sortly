@@ -7,31 +7,35 @@
 
 #include <imgui.h>
 
+#include <cstddef>
 #include <span>
 
 namespace Sortly { class BarMotion; }
 
 namespace Sortly::ui {
 
-/// @brief What the plot should emphasize on top of the plain bars.
-struct ArrayHighlight
+/// @brief Visual state of the array being plotted.
+struct ArrayPlotState
 {
-    const SortOperation* operation  = nullptr; // Next operation to be applied; its bars are tinted.
-    bool                 sorted     = false;   // Whole run finished: every bar is painted as done.
-    int                  pivotIndex = -1;      // Slot of the active pivot, or -1.
-    float                sweep      = 1.0f;    // Only used when `sorted`: fraction of bars (left to right) already painted as sorted.
-    const SortPlayback*  playback   = nullptr;
-    std::span<const std::size_t> settledAt; // Last data-changing operation for each slot.
-    const BarMotion* motion = nullptr; // Animated bar positions; null = each bar sits on its slot.
+    const SortPlayback*          playback  = nullptr; // Active playback; nullptr draws plain unsorted bars.
+    const BarMotion*             motion    = nullptr; // Animated bar positions; nullptr snaps to slots.
+    std::span<const std::size_t> settledAt = {};      // Last mutating operation index per slot.
+    float                        sweep     = 1.0f;    // 0..1 completion sweep fraction once sorted.
 };
 
+/// @brief Visual customization for the plot.
 struct ArrayPlotStyle
 {
-    ImVec4 color; // Bar color of the bars already in place (until the run is finished).
+    ImVec4 accentColor;         // Fill color for bars already in their final position.
+    double barWidth   = 0.78;   // Relative bar width in (0, 1].
+    int    guideLines = 5;      // Horizontal background reference lines.
 };
 
-/// @param id Unique within the current ImGui ID stack (several plots are on screen at once).
-void drawArrayPlot(const char* id, std::span<const int> data, const ArrayHighlight& highlight,
-                   const ArrayPlotStyle& style, const ImVec2& size);
+/// @brief Semantic color associated with a sorting operation.
+[[nodiscard]] ImVec4 operationColor(SortOperationType type);
+
+/// @brief Renders a bar chart of the array with operation highlights and smooth motion.
+void arrayPlot(const char* id, std::span<const SortValue> data, const ArrayPlotState& state,
+               const ArrayPlotStyle& style, const ImVec2& size);
 
 } // namespace Sortly::ui

@@ -3,13 +3,11 @@
 
 #pragma once
 
-#include <sortrace/core/operation.hpp>
-
 #include <imgui.h>
 
 namespace Sortly::ui {
 
-// Fonts are baked once in loadFonts(); every one of them also contains the Lucide icons.
+// Fonts are baked once in FontManager::load(); every one of them also contains the Lucide icons.
 namespace fonts
 {
     inline ImFont* Body    = nullptr; // regular text
@@ -19,10 +17,7 @@ namespace fonts
     inline ImFont* Value   = nullptr; // big statistic numbers
 }
 
-/// @brief Tint used for an operation type (plot highlight, operation pill).
-[[nodiscard]] ImVec4 operationColor(sortrace::OperationType type);
-
-/// @brief Applies colors and metrics; sizes are scaled by the value given to loadFonts().
+/// @brief Applies colors and metrics; sizes are scaled by the current global scale.
 void applyTheme();
 
 } // namespace Sortly::ui
