@@ -15,6 +15,8 @@
 
 #include <algorithm>
 #include <cstddef>
+#include <cstdio>
+#include <format>
 #include <string>
 
 namespace Sortly {
@@ -34,7 +36,7 @@ bool drawAlgorithmList(RunSettings& settings)
     ui::sectionLabel(ICON_LIST, "ALGORITHMS");
     {
         const ui::ScopedFont font(ui::fonts::Label);
-        ui::rightAlignedOnLine(std::to_string(settings.algorithms.size()) + " / " + std::to_string(settings.capacity()) + " selected",
+        ui::rightAlignedOnLine(std::format("{} / {} selected", settings.algorithms.size(), settings.capacity()),
                             settings.complete() ? ui::palette::getColor(ui::palette::Color::Muted) : ui::palette::getColor(ui::palette::Color::Warning));
     }
     ImGui::Spacing();
@@ -58,8 +60,12 @@ bool drawAlgorithmList(RunSettings& settings)
         }
 
         ImGui::BeginDisabled(locked);
+        char label[128];
+        const auto [out, _] = std::format_to_n(label, sizeof(label) - 1, "{}", info.meta.name);
+        *out = '\0';
+
         bool checked = selected;
-        if (ImGui::Checkbox(std::string(info.meta.name).c_str(), &checked))
+        if (ImGui::Checkbox(label, &checked))
             changed |= settings.toggle(info.type);
         ImGui::EndDisabled();
 

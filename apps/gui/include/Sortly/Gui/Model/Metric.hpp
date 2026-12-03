@@ -6,6 +6,7 @@
 #include "Sortly/Gui/SortTypes.hpp"
 
 #include <array>
+#include <string>
 
 namespace Sortly
 {
@@ -30,7 +31,7 @@ namespace Sortly
         const char* shortLabel; // For narrow places: "Time"
         const char* winLabel;   // Wording when an algorithm wins it: "Fewest comparisons"
         const char* unit;       // "ms" for durations; nullptr for plain counts
-        double (*value)(const SortStatistics &);
+        double (*value)(const SortStatistics&);
     };
 
     [[nodiscard]] const MetricInfo& metricInfo(Metric metric);
@@ -39,7 +40,7 @@ namespace Sortly
     [[nodiscard]] inline const char* metricShortLabel(Metric metric) { return metricInfo(metric).shortLabel; }
     [[nodiscard]] inline const char* metricWinLabel(Metric metric)   { return metricInfo(metric).winLabel; }
 
-    [[nodiscard]] double metricValue(const SortStatistics &stats, Metric metric);
+    [[nodiscard]] double metricValue(const SortStatistics& stats, Metric metric);
 
     namespace ui
     {

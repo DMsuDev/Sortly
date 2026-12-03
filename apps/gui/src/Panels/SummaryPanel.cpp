@@ -15,6 +15,7 @@
 #include <imgui.h>
 
 #include <algorithm>
+#include <ranges>
 #include <span>
 #include <string>
 #include <utility>
@@ -69,10 +70,11 @@ void drawSummaryTable(std::span<const Run> runs, std::span<const RunStats> stats
         ImGui::TableNextRow();
         ImGui::TableNextColumn();
         ImGui::TextColored(palette::getColor(palette::Color::TextDim), "Metric");
-        for (std::size_t i = 0; i < runs.size(); ++i)
+        // 0uz is the C++23 unsigned std::size_t literal, so indexes keep the range's natural type.
+        for (const auto& [i, run] : std::views::zip(std::views::iota(0uz), runs))
         {
             ImGui::TableNextColumn();
-            ui::rightAlignedText(shortName(runs[i]), palette::getSlotColor(i));
+            ui::rightAlignedText(shortName(run), palette::getSlotColor(i));
         }
 
         for (const Metric metric : kMetrics)
@@ -81,16 +83,16 @@ void drawSummaryTable(std::span<const Run> runs, std::span<const RunStats> stats
             ImGui::TableNextColumn();
             ImGui::TextColored(palette::getColor(palette::Color::Muted), "%s", metricLabel(metric));
 
-            for (std::size_t i = 0; i < stats.size(); ++i)
+            for (const auto& [i, stat] : std::views::zip(std::views::iota(0uz), stats))
             {
                 ImGui::TableNextColumn();
-                if (!stats[i].has_value())
+                if (!stat.has_value())
                 {
                     ui::rightAlignedText("-", palette::getColor(palette::Color::TextDim));
                     continue;
                 }
                 const bool best = highlightBest && isBest(stats, i, metric);
-                ui::rightAlignedText(ui::formatMetric(*stats[i], metric, false),
+                ui::rightAlignedText(ui::formatMetric(*stat, metric, false),
                                      best ? palette::getColor(palette::Color::Success) : palette::getColor(palette::Color::TextBright));
             }
         }
@@ -158,9 +160,8 @@ void drawBarChart(std::span<const Run> runs, Metric metric, float height)
     const float slotW = (width - padX * 2.0f) / static_cast<float>(runs.size());
     const float barW  = std::min(slotW * 0.62f, ui::scaled(46.0f));
 
-    for (std::size_t i = 0; i < runs.size(); ++i)
+    for (const auto& [i, run] : std::views::zip(std::views::iota(0uz), runs))
     {
-        const Run&  run     = runs[i];
         const float centerX = pos.x + padX + slotW * (static_cast<float>(i) + 0.5f);
 
         const std::string name = shortName(run);
@@ -189,9 +190,9 @@ void drawBarChart(std::span<const Run> runs, Metric metric, float height)
 void drawWinner(std::span<const Run> runs, std::span<const RunStats> stats)
 {
     const bool comparable = stats.size() > 1;
-    const bool done = std::ranges::all_of(stats, [](const RunStats& s) { return s.has_value(); });
+    const bool done       = std::ranges::all_of(stats, [](const RunStats& s) { return s.has_value(); });
 
-    ImGui::PushStyleColor(ImGuiCol_ChildBg, palette::getColor(palette::Color::SurfaceHi));
+    const ui::ScopedColor bg(ImGuiCol_ChildBg, palette::getColor(palette::Color::SurfaceHi));
     ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ui::scaled(14.0f, 12.0f));
     ImGui::BeginChild("Winner", ImVec2(0.0f, 0.0f),
                       ImGuiChildFlags_Borders | ImGuiChildFlags_AutoResizeY | ImGuiChildFlags_AlwaysUseWindowPadding);
@@ -200,37 +201,39 @@ void drawWinner(std::span<const Run> runs, std::span<const RunStats> stats)
     ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + ImGui::GetContentRegionAvail().x);
     if (!comparable)
     {
-        ImGui::TextColored(palette::getColor(palette::Color::TextDim), "Pick the Compare 2, 3 or 4 view to see which algorithm is the most efficient.");
+        ImGui::TextColored(palette::getColor(palette::Color::TextDim),
+                           "Pick the Compare 2, 3 or 4 view to see which algorithm is the most efficient.");
     }
     else if (!done)
     {
-        ImGui::TextColored(palette::getColor(palette::Color::TextDim), "Waiting for every algorithm to finish building...");
+        ImGui::TextColored(palette::getColor(palette::Color::TextDim),
+                           "Waiting for every algorithm to finish building...");
     }
-    else
+    else if (const auto winner = findWinner(stats))
     {
-        const MetricWinner winner = *findWinner(stats);
-
         {
             const ui::ScopedFont font(ui::fonts::Heading);
             ImGui::TextColored(palette::getColor(palette::Color::Warning), "%s", ICON_TROPHY);
             ImGui::SameLine(0.0f, ui::scaled(8.0f));
-            if (winner.tie)
+            if (winner->tie)
                 ImGui::TextUnformatted("Tie for first place");
             else
-                ImGui::TextColored(palette::getSlotColor(winner.index), "%s", fullName(runs[winner.index]).c_str());
+                ImGui::TextColored(palette::getSlotColor(winner->index), "%s", fullName(runs[winner->index]).c_str());
         }
 
-        if (!winner.tie) ImGui::TextColored(palette::getColor(palette::Color::Muted), "is the most efficient");
+        if (!winner->tie)
+            ImGui::TextColored(palette::getColor(palette::Color::Muted), "is the most efficient");
 
         {
             const ui::ScopedFont font(ui::fonts::Label);
-            ImGui::TextColored(palette::getColor(palette::Color::TextDim), "Best in %zu of %zu metrics", winner.wins.size(), kMetrics.size());
+            ImGui::TextColored(palette::getColor(palette::Color::TextDim),
+                               "Best in %zu of %zu metrics", winner->wins.size(), kMetrics.size());
         }
 
         ImGui::Spacing();
         {
             const ui::ScopedFont font(ui::fonts::Label);
-            for (const Metric metric : winner.wins)
+            for (const Metric metric : winner->wins)
             {
                 ImGui::TextColored(palette::getColor(palette::Color::Success), "%s", ICON_CHECK);
                 ImGui::SameLine(0.0f, ui::scaled(8.0f));
@@ -241,7 +244,6 @@ void drawWinner(std::span<const Run> runs, std::span<const RunStats> stats)
     ImGui::PopTextWrapPos();
 
     ImGui::EndChild();
-    ImGui::PopStyleColor();
 }
 
 } // namespace

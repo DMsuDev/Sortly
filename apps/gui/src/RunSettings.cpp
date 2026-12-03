@@ -9,6 +9,8 @@ namespace Sortly {
 
 RunSettings::RunSettings()
 {
+    reshuffle();
+
     // Widest available view that does not exceed the default one.
     for (const ViewMode mode : { ViewMode::Compare4, ViewMode::Compare3, ViewMode::Compare2, ViewMode::Single })
     {

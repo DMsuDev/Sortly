@@ -12,7 +12,6 @@ namespace Sortly {
 
 namespace {
 
-constexpr float kMotionSettle = 0.45f; // Fraction of a step delay the bars take to settle.
 constexpr std::chrono::microseconds kComputeBudget{2500};
 
 RunError toRunError(SessionError error)
@@ -230,3 +229,4 @@ bool RunController::allFinished() const
 }
 
 } // namespace Sortly
+
