@@ -19,7 +19,6 @@ constexpr float kPillPadX = 12.0f;
 constexpr float kPillPadY = 4.0f;
 
 // pillButton metrics.
-constexpr float kGlyphBox  = 14.0f;
 constexpr float kGlyphGap  = 8.0f;
 constexpr float kGlyphPadX = 14.0f;
 
@@ -27,13 +26,9 @@ constexpr float kGlyphPadX = 14.0f;
 constexpr float kCompactPadY = 12.0f;
 
 // cornerGlow mesh resolution.
-constexpr int   kGlowRings    = 35; // 12 OPTIMAL VALUES
-constexpr int   kGlowSegments = 16; // 16 OPTIMAL VALUES
+constexpr int   kGlowRings    = 16;
+constexpr int   kGlowSegments = 16;
 constexpr float kQuarterTurn  = 1.5707964f;
-
-const ImVec4 kPrimary       { 0.18f, 0.74f, 0.65f, 1.0f };
-const ImVec4 kPrimaryHover  { 0.25f, 0.84f, 0.74f, 1.0f };
-const ImVec4 kPrimaryActive { 0.14f, 0.62f, 0.55f, 1.0f };
 
 void pushOverlayStyle()
 {
@@ -62,6 +57,9 @@ std::string formatCount(std::uint64_t value)
 
 void centeredText(const char* text, const ImVec4& color, ImFont* font)
 {
+    if (!text || !*text)
+        return;
+
     const ScopedFont scopedFont(font);
     const float offset = (ImGui::GetContentRegionAvail().x - ImGui::CalcTextSize(text).x) * 0.5f;
     if (offset > 0.0f)
@@ -71,6 +69,9 @@ void centeredText(const char* text, const ImVec4& color, ImFont* font)
 
 void rightAlignedText(std::string_view text, const ImVec4& color)
 {
+    if (text.empty())
+        return;
+
     const char* begin = text.data();
     const char* end   = begin + text.size();
 
@@ -84,6 +85,9 @@ void rightAlignedText(std::string_view text, const ImVec4& color)
 
 void rightAlignedOnLine(std::string_view text, const ImVec4& color)
 {
+    if (text.empty())
+        return;
+
     const char* begin = text.data();
     const char* end   = begin + text.size();
 
@@ -119,19 +123,19 @@ bool iconButton(const char* label, const ImVec2& size, ButtonKind kind, ImFont* 
 {
     const bool primary = kind == ButtonKind::Primary;
 
-    const ScopedColor base   (ImGuiCol_Button,        kPrimary,         primary);
-    const ScopedColor hovered(ImGuiCol_ButtonHovered, kPrimaryHover,    primary);
-    const ScopedColor active (ImGuiCol_ButtonActive,  kPrimaryActive,   primary);
-    const ScopedColor text   (ImGuiCol_Text,          palette::getColor(palette::Color::OnAccent), primary);
+    const ScopedColor base   (ImGuiCol_Button,        palette::getColor(palette::Color::ButtonPrimary),       primary);
+    const ScopedColor hovered(ImGuiCol_ButtonHovered, palette::getColor(palette::Color::ButtonPrimaryHover),  primary);
+    const ScopedColor active (ImGuiCol_ButtonActive,  palette::getColor(palette::Color::ButtonPrimaryActive), primary);
+    const ScopedColor text   (ImGuiCol_Text,          palette::getColor(palette::Color::OnAccent),            primary);
     const ScopedFont  scoped (font ? font : fonts::Heading);
 
     return ImGui::Button(label, size);
 }
 
-float pillButtonWidth(const char* label)
+float pillButtonWidth(const char* label, const char* icon)
 {
     const ScopedFont font(fonts::Body);
-    return scaled(kGlyphPadX) * 2.0f + scaled(kGlyphBox) + scaled(kGlyphGap) + ImGui::CalcTextSize(label).x;
+    return scaled(kGlyphPadX) * 2.0f + ImGui::CalcTextSize(icon).x + scaled(kGlyphGap) + ImGui::CalcTextSize(label).x;
 }
 
 bool pillButton(const char* id, const char* label, const char* icon, const ImVec4& tint, const ImVec2& size)
@@ -206,7 +210,7 @@ void pill(const char* text, const ImVec4& color)
     ImGui::Dummy(size);
 }
 
-void statCard(const char* icon, const char* label, const std::string& value,
+void statCard(const char* icon, const char* label, std::string_view value,
               const char* unit, const ImVec4& color, const ImVec2& size)
 {
     const ImVec2 pos = ImGui::GetCursorScreenPos();
@@ -233,11 +237,14 @@ void statCard(const char* icon, const char* label, const std::string& value,
 
     ImVec2 valuePos;
     ImVec2 valueSize;
+    if (!value.empty())
     {
         const ScopedFont font(fonts::Value);
-        valueSize = ImGui::CalcTextSize(value.c_str());
+        const char* begin = value.data();
+        const char* endPtr = begin + value.size();
+        valueSize = ImGui::CalcTextSize(begin, endPtr);
         valuePos  = ImVec2(pos.x + padX, end.y - padY - valueSize.y);
-        dl->AddText(valuePos, palette::getColorU32(palette::Color::TextBright), value.c_str());
+        dl->AddText(valuePos, palette::getColorU32(palette::Color::TextBright), begin, endPtr);
     }
 
     if (unit && *unit)

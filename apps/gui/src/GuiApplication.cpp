@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 #include "Sortly/Gui/GuiApplication.hpp"
+#include "Sortly/Gui/Platform.hpp"
 #include "Sortly/Gui/Theme/Palette.hpp"
 #include "Sortly/Gui/Theme/ThemeManager.hpp"
 #include "Sortly/Gui/Scaling.hpp"
@@ -15,9 +16,12 @@
 #include <imgui.h>
 
 #include <foundry/memory/scope_guard.h>
+#include <vigil/crash_guard.h>
 #include <vigil/logging/log_system.h>
 
 #include <algorithm>
+#include <exception>
+#include <utility>
 #include <chrono>
 
 namespace Sortly {
@@ -60,59 +64,61 @@ private:
     std::chrono::steady_clock::time_point m_Previous = std::chrono::steady_clock::now();
 };
 
-// The window has no OS frame, so the resize cursor has to be set by hand.
-void applyEdgeCursor(Window::Edges edges)
-{
-    if (edges == Window::kEdgeNone)
-        return;
-
-    const bool horizontal = (edges & (Window::kEdgeLeft | Window::kEdgeRight)) != 0;
-    const bool vertical   = (edges & (Window::kEdgeTop | Window::kEdgeBottom)) != 0;
-    // Top-left and bottom-right share a diagonal; the other two corners share the other one.
-    const bool nwse = ((edges & Window::kEdgeLeft) != 0) == ((edges & Window::kEdgeTop) != 0);
-
-    ImGuiMouseCursor cursor = ImGuiMouseCursor_Arrow;
-    if (horizontal && vertical)
-        cursor = nwse ? ImGuiMouseCursor_ResizeNWSE : ImGuiMouseCursor_ResizeNESW;
-    else if (horizontal)
-        cursor = ImGuiMouseCursor_ResizeEW;
-    else
-        cursor = ImGuiMouseCursor_ResizeNS;
-
-    ImGui::SetMouseCursor(cursor);
-}
-
 } // namespace
 
 GuiApplication::GuiApplication()
-    : Application({ .name = "Sortly", .verboseLogging = true })
+    : m_Config { .name = "Sortly", .verboseLogging = true }
     , m_Run([this](SortAlgorithmType type, const RunSettings& settings) {
           // Same seed for every algorithm, so they all sort the same dataset.
-          sessions().setSeedProvider(SeedProvider::globalSeed(settings.seed));
+          m_Sessions.setSeedProvider(SeedProvider::globalSeed(settings.seed));
           // The range is pinned to the requested count so the builder never clamps it.
-          return sessions().createSession(
+          return m_Sessions.createSession(
               type, DataSetConfig{ .count = settings.elementCount, .minCount = 1, .maxCount = settings.elementCount });
       })
 {}
 
-bool GuiApplication::onInit()
+int GuiApplication::Run()
+{
+    vigil::LogSystem::Init({
+        .Name         = m_Config.name,
+        .LogDir       = m_Config.logDir,
+        .LogFile      = m_Config.logFile,
+        .ConsoleLevel = m_Config.verboseLogging ? vigil::LogLevel::Trace
+                                                : vigil::LogLevel::Info
+    });
+
+    vigil::CrashHandler::Install();
+
+    VIGIL_LOG_INFO("{} version {}", m_Config.name, System::getSortlyVersion().to_string());
+
+    try
+    {
+        if (!init())
+            return 1;
+
+        FOUNDRY_SCOPE_EXIT {teardown(); };
+
+        return loop();
+    }
+    catch (const std::exception& e)
+    {
+        VIGIL_LOG_ERROR("Unhandled exception: {}", e.what());
+        return 1;
+    }
+}
+
+bool GuiApplication::init()
 {
     // Any failure below (return false or exception) releases what was built.
     FOUNDRY_SCOPE_EXIT_NAMED(rollback) { teardown(); };
 
     try
     {
-        // The UI layer needs the window's GL context current, so the order is fixed.
-        if (!m_Window.create(kWindowWidth, kWindowHeight, kWindowTitle, kMinWidth, kMinHeight))
-            return false;
-
-        System::impl::setGlobalScale(m_Window.uiScale());
-
-        if (!m_Gui.init(m_Window.handle()))
+        if (!Platform::init(kWindowWidth, kWindowHeight, kWindowTitle, kMinWidth, kMinHeight))
             return false;
 
         // Adding a screen section = one new IPanel (with its dock) + one line here.
-        m_Panels.push_back(std::make_unique<TopBarPanel>(m_Window));
+        m_Panels.push_back(std::make_unique<TopBarPanel>());
         m_Panels.push_back(std::make_unique<ControlsPanel>());
         m_Panels.push_back(std::make_unique<VisualizationPanel>());
         m_Panels.push_back(std::make_unique<SummaryPanel>());
@@ -130,35 +136,34 @@ bool GuiApplication::onInit()
     }
 }
 
-int GuiApplication::onRun()
+int GuiApplication::loop()
 {
     FrameClock clock;
 
-    while (!m_Window.isCloseRequested())
+    while (!Platform::isCloseRequested())
     {
-        m_Window.pollEvents();
+        Platform::pollEvents();
 
         // Moved to a monitor with another resolution/DPI: rebuild fonts and theme before the next frame.
-        if (m_Window.consumeScaleChange())
-        {
-            System::impl::setGlobalScale(m_Window.uiScale());
-            m_Gui.rescale();
-        }
+        if (Platform::consumeScaleChange())
+            Platform::rescale();
 
         // A minimized window has a 0x0 framebuffer and may stop waiting for vsync.
         // Sleep until something happens instead of spinning, and pause playback.
-        if (m_Window.isMinimized())
+        if (Platform::isMinimized())
         {
-            m_Window.waitEvents();
+            Platform::waitEvents();
             clock.reset();
             continue;
         }
 
+        const float deltaTime = clock.tick();
+
         ui::ThemeManager::update();
 
         m_Run.setDelayMs(m_Settings.stepDelayMs());
-        m_Run.setSmooth(m_Settings.smoothMotion);
-        m_Run.update(clock.tick());
+        m_Run.update(deltaTime);
+        m_Visuals.update(m_Run.runs(), deltaTime, m_Settings.stepDelayMs(), m_Settings.smoothMotion);
 
         renderFrame();
     }
@@ -166,30 +171,20 @@ int GuiApplication::onRun()
     return 0;
 }
 
-void GuiApplication::onShutdown()
-{
-    teardown();
-}
-
 void GuiApplication::teardown() noexcept
 {
     // Newest first. Every step is safe to repeat, so this can run from
-    // a failed onInit() and again from onShutdown().
+    // a failed init() and again after loop().
     m_Panels.clear();
-    m_Gui.shutdown();
-    m_Window.destroy();
+    Platform::shutdown();
 }
 
 void GuiApplication::renderFrame()
 {
     const ImVec4& clear = ui::palette::getColor(ui::palette::Color::Clear);
-    m_Window.clear(clear.x, clear.y, clear.z, clear.w);
-
-    m_Gui.beginFrame();
+    Platform::beginFrame(clear.x, clear.y, clear.z, clear.w);
     drawUi();
-    m_Gui.endFrame();
-
-    m_Window.swapBuffers();
+    Platform::endFrame();
 }
 
 void GuiApplication::drawUi()
@@ -203,11 +198,10 @@ void GuiApplication::drawUi()
         ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove |
         ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoBringToFrontOnFocus);
 
-    applyEdgeCursor(m_Window.activeEdges());
     if (ImGui::IsKeyPressed(ImGuiKey_F11, false))
-        m_Window.toggleFullscreen();
+        Platform::toggleFullscreen();
 
-    UiContext ctx{ .settings = m_Settings, .run = m_Run };
+    UiContext ctx{ .settings = m_Settings, .run = m_Run, .visuals = m_Visuals };
     layoutPanels(ctx);
 
     ImGui::End();

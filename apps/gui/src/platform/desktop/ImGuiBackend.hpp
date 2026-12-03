@@ -9,14 +9,14 @@ namespace Sortly {
 
 /// @brief ImGui and ImPlot contexts plus their GLFW/OpenGL3 backends.
 /// Must be destroyed before the window whose GL context it uses.
-class ImGuiLayer
+class ImGuiBackend final
 {
 public:
-    ImGuiLayer() = default;
-    ~ImGuiLayer() { shutdown(); }
+    ImGuiBackend() = default;
+    ~ImGuiBackend() { shutdown(); }
 
-    ImGuiLayer(const ImGuiLayer&)            = delete;
-    ImGuiLayer& operator=(const ImGuiLayer&) = delete;
+    ImGuiBackend(const ImGuiBackend&)            = delete;
+    ImGuiBackend& operator=(const ImGuiBackend&) = delete;
 
     /// @brief The GL context of `window` must be current. On failure nothing stays alive.
     [[nodiscard]] bool init(GLFWwindow* window);

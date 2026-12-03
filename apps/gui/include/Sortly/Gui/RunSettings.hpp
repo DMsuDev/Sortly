@@ -59,7 +59,7 @@ struct RunSettings
 
     // Same seed + same element count = same dataset, so every algorithm of a run (and of
     // later runs) is compared on identical input. reshuffle() picks a new one.
-    std::uint32_t seed = std::random_device{}();
+    std::uint32_t seed = 0;
 
     /// @brief Starts in kDefaultView, or the widest view below it that the registered
     /// algorithms allow.

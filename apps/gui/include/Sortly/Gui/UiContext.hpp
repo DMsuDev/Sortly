@@ -5,17 +5,17 @@
 
 #include "Sortly/Gui/RunController.hpp"
 #include "Sortly/Gui/RunSettings.hpp"
+#include "Sortly/Gui/Animation/RunVisuals.hpp"
 
 namespace Sortly {
 
 struct UiContext
 {
-    RunSettings&   settings;
+    RunSettings& settings;
     RunController& run;
+    RunVisuals& visuals;
 
-    // Width the panel should give its root child, set by GuiApplication before each draw().
-    // Negative means "remaining space minus this much" (ImGui convention).
-    float          width = 0.0f;
+    float width = 0.0f;
 };
 
 } // namespace Sortly

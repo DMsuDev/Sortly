@@ -1,0 +1,200 @@
+// Copyright (c) 2026 Dayron Mustelier (@DMsuDev)
+// SPDX-License-Identifier: MIT
+
+#include "Sortly/Gui/Platform.hpp"
+#include "Sortly/Gui/System.hpp"
+#include "ImGuiBackend.hpp"
+#include "Window.hpp"
+
+#include <imgui.h>
+#include <foundry/memory/scope_guard.h>
+#include <foundry/platform/paths.h>
+#include <vigil/logging/log_system.h>
+
+#include <cerrno>
+#include <cstring>
+#include <format>
+
+#if defined(OS_WINDOWS)
+    #include <Windows.h>
+    extern "C" LONG WINAPI RtlGetVersion(OSVERSIONINFOW* version);
+#elif defined(OS_LINUX) || defined(OS_MACOS)
+    #include <sys/utsname.h>
+#endif
+
+namespace Sortly {
+
+// =============================================================================
+// Platform (Window & Render Loop)
+// =============================================================================
+namespace Platform {
+
+namespace {
+
+Window       s_window;
+ImGuiBackend s_gui;
+
+void updateEdgeCursor(Window::Edges edges) noexcept
+{
+    if (edges == Window::kEdgeNone)
+        return;
+
+    const bool horizontal = (edges & (Window::kEdgeLeft | Window::kEdgeRight)) != 0;
+    const bool vertical   = (edges & (Window::kEdgeTop | Window::kEdgeBottom)) != 0;
+    const bool nwse       = ((edges & Window::kEdgeLeft) != 0) == ((edges & Window::kEdgeTop) != 0);
+
+    ImGuiMouseCursor cursor = ImGuiMouseCursor_Arrow;
+    if (horizontal && vertical)
+        cursor = nwse ? ImGuiMouseCursor_ResizeNWSE : ImGuiMouseCursor_ResizeNESW;
+    else if (horizontal)
+        cursor = ImGuiMouseCursor_ResizeEW;
+    else
+        cursor = ImGuiMouseCursor_ResizeNS;
+
+    ImGui::SetMouseCursor(cursor);
+}
+
+} // namespace
+
+bool init(int width, int height, const char* title, int minWidth, int minHeight)
+{
+    FOUNDRY_SCOPE_EXIT_NAMED(rollback) { shutdown(); };
+
+    if (!s_window.create(width, height, title, minWidth, minHeight))
+        return false;
+
+    System::impl::setGlobalScale(s_window.uiScale());
+
+    if (!s_gui.init(s_window.handle()))
+        return false;
+
+    rollback.dismiss();
+    return true;
+}
+
+void shutdown() noexcept          { s_gui.shutdown(); s_window.destroy(); }
+void pollEvents() noexcept        { s_window.pollEvents(); }
+void waitEvents() noexcept        { s_window.waitEvents(); }
+void rescale()                    { System::impl::setGlobalScale(s_window.uiScale()); s_gui.rescale(); }
+
+void beginFrame(float r, float g, float b, float a)
+{
+    s_window.clear(r, g, b, a);
+    s_gui.beginFrame();
+    updateEdgeCursor(s_window.activeEdges());
+}
+
+void endFrame()
+{
+    s_gui.endFrame();
+    s_window.swapBuffers();
+}
+
+bool isCloseRequested() noexcept   { return s_window.isCloseRequested(); }
+bool isMinimized() noexcept        { return s_window.isMinimized(); }
+bool isMaximized() noexcept        { return s_window.isMaximized(); }
+bool isFullscreen() noexcept       { return s_window.isFullscreen(); }
+bool hasNativeFrame() noexcept     { return s_window.hasOsFrame(); }
+bool consumeScaleChange() noexcept { return s_window.consumeScaleChange(); }
+
+void requestClose() noexcept       { s_window.requestClose(); }
+void minimize() noexcept           { s_window.minimize(); }
+void toggleMaximize() noexcept     { s_window.toggleMaximize(); }
+void toggleFullscreen() noexcept   { s_window.toggleFullscreen(); }
+void beginWindowDrag() noexcept    { s_window.beginDrag(); }
+
+} // namespace Platform
+
+// =============================================================================
+// System (OS & Assets)
+// =============================================================================
+namespace System {
+
+std::string_view getOSName()
+{
+    #if defined(OS_WINDOWS)
+        return "Windows";
+    #elif defined(OS_MACOS)
+        return "macOS";
+    #elif defined(OS_LINUX)
+        return "Linux";
+    #else
+        return "Unknown";
+    #endif
+}
+
+std::string getOSVersion()
+{
+    #if defined(OS_WINDOWS)
+        OSVERSIONINFOW info{};
+        info.dwOSVersionInfoSize = sizeof(info);
+        if (const LONG status = RtlGetVersion(&info); status != 0)
+        {
+            VIGIL_LOG_WARN("Could not query Windows version (NTSTATUS: {})", status);
+            return "Unknown";
+        }
+        return std::format("{}.{}.{}", info.dwMajorVersion, info.dwMinorVersion, info.dwBuildNumber);
+
+    #elif defined(OS_LINUX) || defined(OS_MACOS)
+        struct utsname details{};
+        if (uname(&details) != 0)
+        {
+            VIGIL_LOG_WARN("Could not query OS version: {}", std::strerror(errno));
+            return "Unknown";
+        }
+        return std::format("{} {}", details.release, details.version);
+    #else
+        return "Unknown";
+    #endif
+}
+
+std::string getArchitecture()
+{
+    #if defined(OS_WINDOWS)
+        SYSTEM_INFO info{};
+        ::GetNativeSystemInfo(&info);
+
+        switch (info.wProcessorArchitecture)
+        {
+            case PROCESSOR_ARCHITECTURE_AMD64: return "x86_64";
+            case PROCESSOR_ARCHITECTURE_ARM:   return "ARM";
+            case PROCESSOR_ARCHITECTURE_ARM64: return "ARM64";
+            case PROCESSOR_ARCHITECTURE_IA64:  return "IA64";
+            case PROCESSOR_ARCHITECTURE_INTEL: return "x86";
+            default:                           return "Unknown";
+        }
+    #elif defined(OS_LINUX) || defined(OS_MACOS)
+        struct utsname details{};
+        if (uname(&details) != 0)
+            return "Unknown";
+
+        return std::string(details.machine);
+    #else
+        return "Unknown";
+    #endif
+}
+
+std::optional<std::filesystem::path> findAsset(std::string_view relative)
+{
+    if (relative.empty())
+        return std::nullopt;
+
+    namespace fs = std::filesystem;
+
+    std::error_code ec;
+    const fs::path assets = fs::path("assets") / relative;
+    const fs::path candidates[] = {
+        foundry::platform::executable_directory(ec) / assets,
+        assets,
+    };
+
+    for (const fs::path& candidate : candidates)
+        if (fs::exists(candidate, ec))
+            return candidate;
+
+    return std::nullopt;
+}
+
+} // namespace System
+
+} // namespace Sortly

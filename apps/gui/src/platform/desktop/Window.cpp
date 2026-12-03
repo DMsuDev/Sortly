@@ -1,14 +1,16 @@
 // Copyright (c) 2026 Dayron Mustelier (@DMsuDev)
 // SPDX-License-Identifier: MIT
 
-#include "Sortly/Gui/Window.hpp"
+#include "Window.hpp"
 #include "Sortly/Gui/Scaling.hpp"
 #include "Sortly/Gui/System.hpp"
 
 #include <GLFW/glfw3.h>
 
 #include <vigil/logging/log_system.h>
+
 #include <foundry/memory/scope_guard.h>
+#include <foundry/types/semantic_version.h>
 
 #include <algorithm>
 #include <cmath>
@@ -179,7 +181,7 @@ bool queryOpenGLContext(GLFWwindow* window)
 
     Sortly::System::impl::setGPUVendor(vendor);
     Sortly::System::impl::setGLRenderer(renderer);
-    Sortly::System::impl::setGLVersion(SemanticVersion(
+    Sortly::System::impl::setGLVersion(foundry::types::SemanticVersion(
         static_cast<std::uint32_t>(major),
         static_cast<std::uint32_t>(minor),
         static_cast<std::uint32_t>(revision)));

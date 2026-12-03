@@ -7,6 +7,7 @@
 
 #include <cstdint>
 #include <string>
+#include <string_view>
 
 namespace Sortly::ui {
 
@@ -86,8 +87,8 @@ void sectionLabel(const char* icon, const char* label);
 bool iconButton(const char* label, const ImVec2& size, ButtonKind kind = ButtonKind::Secondary,
                 ImFont* font = nullptr);
 
-/// @brief Width a pill with @p label needs; use it to size and align the button.
-[[nodiscard]] float pillButtonWidth(const char* label);
+/// @brief Width a pill with @p label and @p icon needs; use it to size and align the button.
+[[nodiscard]] float pillButtonWidth(const char* label, const char* icon);
 
 /// @brief Tinted pill button: [Icon] label, content centered. Reads as a labeled action,
 /// unlike the flat, icon-only buttons.
@@ -104,7 +105,7 @@ void verticalDivider(float height);
 void pill(const char* text, const ImVec4& color);
 
 /// @brief Statistic tile: tinted icon badge, caption and a big value (with optional unit).
-void statCard(const char* icon, const char* label, const std::string& value,
+void statCard(const char* icon, const char* label, std::string_view value,
               const char* unit, const ImVec4& color, const ImVec2& size);
 
 /// @brief Slim rounded progress bar; @p color defaults to the accent.

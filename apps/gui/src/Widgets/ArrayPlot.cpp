@@ -2,48 +2,43 @@
 // SPDX-License-Identifier: MIT
 
 #include "Sortly/Gui/Widgets/ArrayPlot.hpp"
+#include "Sortly/Gui/Animation/BarMotion.hpp"
 #include "Sortly/Gui/Scaling.hpp"
 #include "Sortly/Gui/Theme/Palette.hpp"
-#include "Sortly/Gui/BarMotion.hpp"
-#include "Sortly/Gui/Theme/UiTheme.hpp"
 
 #include <imgui.h>
 #include <implot.h>
 
 #include <algorithm>
-#include <vector>
 #include <array>
 #include <cmath>
 #include <utility>
+#include <vector>
 
 namespace Sortly::ui {
 
 namespace {
 
-constexpr double kBarWidth = 0.78;
+// Draw order from background to foreground.
+enum class BarState : std::size_t { Idle, Placed, Pivot, Active, Sorted, Count };
 
-// Every bar is in exactly one state. The order is also the draw order.
-enum class BarState : std::size_t { Idle, Placed, Pivot, Active, Sorted };
-
-constexpr std::size_t kStateCount = 5;
+constexpr auto kStateCount = std::to_underlying(BarState::Count);
 constexpr std::array<const char*, kStateCount> kStateLabels = { "Idle", "Placed", "Pivot", "Active", "Sorted" };
 
-// Bars of one state, in the column format ImPlot::PlotBars expects.
 struct BarBatch
 {
     std::vector<float> x;
     std::vector<float> y;
 
-    void add(const ImVec2& bar) { x.push_back(bar.x); y.push_back(bar.y); }
-    void clear()                { x.clear(); y.clear(); }
-    [[nodiscard]] bool empty() const { return x.empty(); }
+    void add(ImVec2 bar) noexcept             { x.push_back(bar.x); y.push_back(bar.y); }
+    void clear() noexcept                     { x.clear(); y.clear(); }
+    [[nodiscard]] bool empty() const noexcept { return x.empty(); }
 };
 
 using BarBatches = std::array<BarBatch, kStateCount>;
 
-// Buffers are reused between frames so drawing does not allocate. Plots are drawn one
-// at a time on the UI thread, so one set is enough.
-BarBatches& cleanBatches()
+// Reused across frames to avoid per-frame heap allocations on the UI thread.
+BarBatches& acquireBatches()
 {
     static thread_local BarBatches batches;
     for (BarBatch& batch : batches)
@@ -51,18 +46,51 @@ BarBatches& cleanBatches()
     return batches;
 }
 
-[[nodiscard]] bool touchesSlot(const SortOperation* op, std::size_t slot)
+struct PlotContext
+{
+    const SortOperation* operation  = nullptr;
+    int                  pivotIndex = -1;
+    bool                 sorted     = false;
+    std::size_t          sweptCount = 0;
+    std::size_t          stepIndex  = 0;
+    bool                 hasSteps   = false;
+};
+
+[[nodiscard]] PlotContext resolveContext(const ArrayPlotState& state, std::size_t count)
+{
+    PlotContext ctx;
+    const SortPlayback* pb = state.playback;
+    if (!pb)
+        return ctx;
+
+    ctx.sorted = pb->isFinished();
+    if (ctx.sorted)
+    {
+        const float fraction = std::clamp(state.sweep, 0.0f, 1.0f);
+        ctx.sweptCount = static_cast<std::size_t>(std::ceil(fraction * static_cast<float>(count)));
+        return ctx;
+    }
+
+    if (pb->isStopped())
+        return ctx;
+
+    ctx.operation  = pb->getCurrentOperation();
+    ctx.pivotIndex = pb->getMarkIndex(sortrace::MarkRole::Pivot);
+    ctx.stepIndex  = pb->getCurrentOperationIndex();
+    ctx.hasSteps   = true;
+    return ctx;
+}
+
+[[nodiscard]] bool touchesSlot(const SortOperation* op, std::size_t slot) noexcept
 {
     const int index = static_cast<int>(slot);
     return op && (op->indexA == index || op->indexB == index);
 }
 
-// The data is settled, but the bar also has to have visually arrived at its slot.
-[[nodiscard]] bool isPlaced(const BarMotion* motion, std::span<const int> data, std::size_t slot,
-                            const ArrayHighlight& highlight)
+[[nodiscard]] bool isPlaced(const BarMotion* motion, std::span<const SortValue> data, std::size_t slot,
+                            const PlotContext& ctx, std::span<const std::size_t> settledAt)
 {
-    if (!highlight.playback || slot >= highlight.settledAt.size() ||
-        highlight.playback->getCurrentOperationIndex() < highlight.settledAt[slot])
+    if (!ctx.hasSteps || slot >= settledAt.size() || ctx.stepIndex < settledAt[slot])
         return false;
     if (!motion)
         return true;
@@ -72,29 +100,26 @@ BarBatches& cleanBatches()
            std::abs(motion->height(bar) - static_cast<float>(data[slot])) < 0.5f;
 }
 
-// Priority: sorted sweep > active > pivot > in place > idle.
-// Once the run is finished every bar is in place; the sweep decides which ones already turned green.
-[[nodiscard]] BarState classify(std::size_t slot, std::size_t swept, std::span<const int> data,
-                                const ArrayHighlight& highlight, const BarMotion* motion)
+[[nodiscard]] BarState classify(std::size_t slot, std::span<const SortValue> data,
+                                const PlotContext& ctx, const BarMotion* motion,
+                                std::span<const std::size_t> settledAt)
 {
-    if (highlight.sorted)
-        return slot < swept ? BarState::Sorted : BarState::Placed;
+    if (ctx.sorted)
+        return slot < ctx.sweptCount ? BarState::Sorted : BarState::Placed;
 
-    // Keep the pivot's identity color even when it participates in a comparison.
-    if (std::cmp_equal(highlight.pivotIndex, slot))
+    if (std::cmp_equal(ctx.pivotIndex, slot))
         return BarState::Pivot;
 
-    if (touchesSlot(highlight.operation, slot))
+    if (touchesSlot(ctx.operation, slot))
         return BarState::Active;
 
-    if (isPlaced(motion, data, slot, highlight))
+    if (isPlaced(motion, data, slot, ctx, settledAt))
         return BarState::Placed;
 
     return BarState::Idle;
 }
 
-// Animated position when there is motion data, otherwise the bar sits on its own slot.
-[[nodiscard]] ImVec2 barAt(const BarMotion* motion, std::span<const int> data, std::size_t slot)
+[[nodiscard]] ImVec2 barPosition(const BarMotion* motion, std::span<const SortValue> data, std::size_t slot)
 {
     if (!motion)
         return { static_cast<float>(slot), static_cast<float>(data[slot]) };
@@ -103,79 +128,94 @@ BarBatches& cleanBatches()
     return { motion->x(bar), motion->height(bar) };
 }
 
-[[nodiscard]] ImVec4 fillColor(BarState state, const ArrayHighlight& highlight, const ArrayPlotStyle& style)
+[[nodiscard]] ImVec4 stateColor(BarState state, const SortOperation* op, const ArrayPlotStyle& style)
 {
     switch (state)
     {
-        case BarState::Idle:   return palette::withAlpha(palette::getColor(palette::Color::BarIdle), 0.9f);
-        case BarState::Placed: return palette::withAlpha(style.color, 0.88f);
+        case BarState::Idle:   return palette::withAlpha(palette::getColor(palette::Color::BarIdle), 0.90f);
+        case BarState::Placed: return palette::withAlpha(style.accentColor, 0.88f);
         case BarState::Pivot:  return palette::getColor(palette::Color::Violet);
-        case BarState::Active: return operationColor(highlight.operation->type);
+        case BarState::Active: return op ? operationColor(op->type) : palette::getColor(palette::Color::Accent);
         case BarState::Sorted: return palette::withAlpha(palette::getColor(palette::Color::Success), 0.88f);
+        case BarState::Count:  break;
     }
     return palette::getColor(palette::Color::Accent);
 }
 
-void drawBars(std::span<const int> data, const ArrayHighlight& highlight, const ArrayPlotStyle& style)
+void renderBars(std::span<const SortValue> data, const ArrayPlotState& state, const ArrayPlotStyle& style)
 {
-    // A motion of another size belongs to a previous dataset: ignore it.
-    const BarMotion* motion = (highlight.motion && highlight.motion->size() == data.size()) ? highlight.motion : nullptr;
+    const BarMotion* motion = (state.motion && state.motion->size() == data.size()) ? state.motion : nullptr;
+    const PlotContext ctx   = resolveContext(state, data.size());
 
-    const float fraction = std::clamp(highlight.sweep, 0.0f, 1.0f);
-    const auto  swept    = static_cast<std::size_t>(std::ceil(fraction * static_cast<float>(data.size())));
+    BarBatches& batches = acquireBatches();
+    for (std::size_t slot = 0uz; slot < data.size(); ++slot)
+    {
+        const BarState barState = classify(slot, data, ctx, motion, state.settledAt);
+        batches[std::to_underlying(barState)].add(barPosition(motion, data, slot));
+    }
 
-    BarBatches& batches = cleanBatches();
-    for (std::size_t slot = 0; slot < data.size(); ++slot)
-        batches[static_cast<std::size_t>(classify(slot, swept, data, highlight, motion))]
-            .add(barAt(motion, data, slot));
-
-    for (std::size_t i = 0; i < kStateCount; ++i)
+    for (std::size_t i = 0uz; i < kStateCount; ++i)
     {
         const BarBatch& batch = batches[i];
         if (batch.empty())
             continue;
 
-        // No outline: bars are told apart by fill color only.
-        const ImPlotSpec spec{ ImPlotProp_FillColor, fillColor(static_cast<BarState>(i), highlight, style),
-                               ImPlotProp_LineColor, ImVec4(0, 0, 0, 0) };
-        ImPlot::PlotBars(kStateLabels[i], batch.x.data(), batch.y.data(), static_cast<int>(batch.x.size()),
-                         kBarWidth, spec);
+        const ImPlotSpec spec{
+            ImPlotProp_FillColor, stateColor(static_cast<BarState>(i), ctx.operation, style),
+            ImPlotProp_LineColor, ImVec4(0.0f, 0.0f, 0.0f, 0.0f)
+        };
+        ImPlot::PlotBars(kStateLabels[i], batch.x.data(), batch.y.data(),
+                         static_cast<int>(batch.x.size()), style.barWidth, spec);
     }
 }
 
 } // namespace
 
-void drawArrayPlot(const char* id, std::span<const int> data, const ArrayHighlight& highlight,
-                   const ArrayPlotStyle& style, const ImVec2& size)
+ImVec4 operationColor(SortOperationType type)
 {
-    constexpr int   kColorPushes = 4;
-    constexpr int   kGuideLines  = 5;
-    ImPlot::PushStyleColor(ImPlotCol_FrameBg,    ImVec4(0, 0, 0, 0));
+    switch (type)
+    {
+        case SortOperationType::Compare:   return palette::getColor(palette::Color::Warning);
+        case SortOperationType::Swap:
+        case SortOperationType::Overwrite: return palette::getColor(palette::Color::Danger);
+        case SortOperationType::MarkSet:
+        case SortOperationType::MarkClear: return palette::getColor(palette::Color::Violet);
+        case SortOperationType::Sorted:    return palette::getColor(palette::Color::Success);
+    }
+    return palette::getColor(palette::Color::Accent);
+}
+
+void arrayPlot(const char* id, std::span<const SortValue> data, const ArrayPlotState& state,
+               const ArrayPlotStyle& style, const ImVec2& size)
+{
+    const ImVec4& border = palette::getColor(palette::Color::Border);
+
+    ImPlot::PushStyleColor(ImPlotCol_FrameBg,    ImVec4(0.0f, 0.0f, 0.0f, 0.0f));
     ImPlot::PushStyleColor(ImPlotCol_PlotBg,     palette::withAlpha(palette::getColor(palette::Color::Clear), 0.80f));
-    ImPlot::PushStyleColor(ImPlotCol_PlotBorder, palette::getColor(palette::Color::Border));
-    ImPlot::PushStyleColor(ImPlotCol_AxisGrid,   ImVec4(1, 1, 1, 0.07f));
+    ImPlot::PushStyleColor(ImPlotCol_PlotBorder, border);
+    ImPlot::PushStyleColor(ImPlotCol_AxisGrid,   palette::withAlpha(border, 0.25f));
     ImPlot::PushStyleVar(ImPlotStyleVar_PlotPadding, scaled(6.0f, 6.0f));
 
     if (ImPlot::BeginPlot(id, size, ImPlotFlags_CanvasOnly | ImPlotFlags_NoInputs))
     {
-        // No labels or ticks, but the Y grid stays as faint horizontal guides.
-        constexpr ImPlotAxisFlags kNoText = ImPlotAxisFlags_NoLabel | ImPlotAxisFlags_NoTickMarks |
-                                            ImPlotAxisFlags_NoTickLabels;
-        ImPlot::SetupAxes(nullptr, nullptr, ImPlotAxisFlags_NoDecorations, kNoText | ImPlotAxisFlags_AutoFit);
+        constexpr ImPlotAxisFlags kNoAxisText =
+            ImPlotAxisFlags_NoLabel | ImPlotAxisFlags_NoTickMarks | ImPlotAxisFlags_NoTickLabels;
+
+        ImPlot::SetupAxes(nullptr, nullptr, ImPlotAxisFlags_NoDecorations, kNoAxisText | ImPlotAxisFlags_AutoFit);
 
         if (!data.empty())
         {
-            const double top = std::max(1, *std::ranges::max_element(data)) * 1.1;
+            const double top = static_cast<double>(std::max<SortValue>(1, *std::ranges::max_element(data))) * 1.1;
             ImPlot::SetupAxesLimits(-0.5, static_cast<double>(data.size()) - 0.5, 0.0, top, ImPlotCond_Always);
-            ImPlot::SetupAxisTicks(ImAxis_Y1, 0.0, top, kGuideLines);
-            drawBars(data, highlight, style);
+            ImPlot::SetupAxisTicks(ImAxis_Y1, 0.0, top, style.guideLines);
+            renderBars(data, state, style);
         }
 
         ImPlot::EndPlot();
     }
 
     ImPlot::PopStyleVar();
-    ImPlot::PopStyleColor(kColorPushes);
+    ImPlot::PopStyleColor(4);
 }
 
 } // namespace Sortly::ui
