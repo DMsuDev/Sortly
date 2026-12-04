@@ -6,5 +6,5 @@
 int main()
 {
     Sortly::GuiApplication app;
-    return app.Run();
+    return app.run();
 }

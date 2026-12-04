@@ -3,10 +3,10 @@
 
 #include "Sortly/Gui/GuiApplication.hpp"
 #include "Sortly/Gui/Platform.hpp"
-#include "Sortly/Gui/Theme/Palette.hpp"
-#include "Sortly/Gui/Theme/ThemeManager.hpp"
 #include "Sortly/Gui/Scaling.hpp"
 #include "Sortly/Gui/System.hpp"
+#include "Sortly/Gui/Theme/Palette.hpp"
+#include "Sortly/Gui/Theme/ThemeManager.hpp"
 
 #include "Panels/ControlsPanel.hpp"
 #include "Panels/SummaryPanel.hpp"
@@ -20,9 +20,8 @@
 #include <vigil/logging/log_system.h>
 
 #include <algorithm>
-#include <exception>
-#include <utility>
 #include <chrono>
+#include <exception>
 
 namespace Sortly {
 
@@ -49,7 +48,7 @@ constexpr float kEdgeInset = 8.0f;
 class FrameClock
 {
 public:
-    [[nodiscard]] float tick()
+    [[nodiscard]] float tick() noexcept
     {
         const auto  now     = std::chrono::steady_clock::now();
         const float elapsed = std::chrono::duration<float>(now - m_Previous).count();
@@ -58,7 +57,7 @@ public:
     }
 
     /// @brief Forgets the time spent paused, so the next tick() starts from zero.
-    void reset() { m_Previous = std::chrono::steady_clock::now(); }
+    void reset() noexcept { m_Previous = std::chrono::steady_clock::now(); }
 
 private:
     std::chrono::steady_clock::time_point m_Previous = std::chrono::steady_clock::now();
@@ -67,37 +66,39 @@ private:
 } // namespace
 
 GuiApplication::GuiApplication()
-    : m_Config { .name = "Sortly", .verboseLogging = true }
-    , m_Run([this](SortAlgorithmType type, const RunSettings& settings) {
-          // Same seed for every algorithm, so they all sort the same dataset.
+    : m_Run([this](SortAlgorithmType type, const RunSettings& settings) {
+          // Same seed for every algorithm so they all sort the identical dataset.
           m_Sessions.setSeedProvider(SeedProvider::globalSeed(settings.seed));
+
           // The range is pinned to the requested count so the builder never clamps it.
-          return m_Sessions.createSession(
-              type, DataSetConfig{ .count = settings.elementCount, .minCount = 1, .maxCount = settings.elementCount });
+          const DataSetConfig config{
+              .count    = settings.elementCount,
+              .minCount = 1,
+              .maxCount = settings.elementCount
+          };
+          return m_Sessions.createSession(type, config);
       })
 {}
 
-int GuiApplication::Run()
+int GuiApplication::run()
 {
     vigil::LogSystem::Init({
-        .Name         = m_Config.name,
-        .LogDir       = m_Config.logDir,
-        .LogFile      = m_Config.logFile,
-        .ConsoleLevel = m_Config.verboseLogging ? vigil::LogLevel::Trace
-                                                : vigil::LogLevel::Info
+        .Main         = { .Name = "Sortly" },
+        .ConsoleLevel = System::isDebugBuild() ? vigil::LogLevel::Trace
+                                               : vigil::LogLevel::Info
     });
+    FOUNDRY_SCOPE_EXIT { vigil::LogSystem::Shutdown(); };
 
     vigil::CrashHandler::Install();
 
-    VIGIL_LOG_INFO("{} version {}", m_Config.name, System::getSortlyVersion().to_string());
+    VIGIL_LOG_INFO("Sortly version {}", System::getSortlyVersion().to_string());
 
     try
     {
         if (!init())
             return 1;
 
-        FOUNDRY_SCOPE_EXIT {teardown(); };
-
+        FOUNDRY_SCOPE_EXIT { teardown(); };
         return loop();
     }
     catch (const std::exception& e)
@@ -192,20 +193,56 @@ void GuiApplication::drawUi()
     const auto& io = ImGui::GetIO();
     ImGui::SetNextWindowPos(ImVec2(0.0f, 0.0f), ImGuiCond_Always);
     ImGui::SetNextWindowSize(io.DisplaySize, ImGuiCond_Always);
+
     ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ui::scaled(kEdgeInset, kEdgeInset));
     ImGui::PushStyleVar(ImGuiStyleVar_WindowRounding, 0.0f);
-    ImGui::Begin(kWorkspaceName, nullptr,
-        ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove |
-        ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoBringToFrontOnFocus);
 
-    if (ImGui::IsKeyPressed(ImGuiKey_F11, false))
-        Platform::toggleFullscreen();
+    constexpr ImGuiWindowFlags kWorkspaceFlags =
+        ImGuiWindowFlags_NoDecoration |
+        ImGuiWindowFlags_NoMove |
+        ImGuiWindowFlags_NoSavedSettings |
+        ImGuiWindowFlags_NoBringToFrontOnFocus;
+
+    ImGui::Begin(kWorkspaceName, nullptr, kWorkspaceFlags);
+
+    handleShortcuts();
 
     UiContext ctx{ .settings = m_Settings, .run = m_Run, .visuals = m_Visuals };
     layoutPanels(ctx);
 
     ImGui::End();
     ImGui::PopStyleVar(2);
+}
+
+void GuiApplication::handleShortcuts()
+{
+    if (ImGui::IsKeyPressed(ImGuiKey_F11, false))
+        Platform::toggleFullscreen();
+
+    if (ImGui::GetIO().WantTextInput)
+        return;
+
+    const bool hasMatchingRuns = !m_Run.runs().empty() && m_Settings.complete() && m_Run.matches(m_Settings);
+
+    if (ImGui::IsKeyPressed(ImGuiKey_Space, false))
+    {
+        if (m_Run.anyPlaying())
+            m_Run.pauseAll();
+        else if (hasMatchingRuns)
+            m_Run.playAll();
+    }
+    else if (ImGui::IsKeyPressed(ImGuiKey_LeftArrow, true) && hasMatchingRuns)
+    {
+        m_Run.stepAll(false);
+    }
+    else if (ImGui::IsKeyPressed(ImGuiKey_RightArrow, true) && hasMatchingRuns)
+    {
+        m_Run.stepAll(true);
+    }
+    else if (ImGui::IsKeyPressed(ImGuiKey_R, false) && m_Settings.complete())
+    {
+        m_Run.requestStart(m_Settings);
+    }
 }
 
 void GuiApplication::layoutPanels(UiContext& ctx)
@@ -231,7 +268,7 @@ void GuiApplication::layoutPanels(UiContext& ctx)
             continue;
         }
 
-        ctx.width = panel->dock() == PanelDock::Fill ? -reservedRight : panel->width();
+        ctx.width = (panel->dock() == PanelDock::Fill) ? -reservedRight : panel->width();
 
         if (rowStarted)
             ImGui::SameLine(0.0f, gap);
