@@ -35,11 +35,11 @@ target_link_libraries(SortlyGuiLib
     sortrace::sortrace
     Sortly::ImGui
     Sortly::ImPlot
-    Sortly::Vigil
-    Sortly::Foundry
+    vigil::vigil
+    Foundry::Foundry
     glfw::glfw
   PRIVATE
-    nlohmann_json
+    nlohmann_json::nlohmann_json
 )
 
 if(CMAKE_SYSTEM_NAME STREQUAL "Windows")
