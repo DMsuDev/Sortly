@@ -80,6 +80,7 @@ if(SORTLY_ENABLE_UNIT_TESTS)
   message(STATUS "Sortly: Tests suite execution is enabled.")
   enable_testing()
   include("${SORTLY_BASE_FOLDER}/cmake/dependencies/gtest.cmake")
+  add_subdirectory(tests)
 endif()
 
 # ------------------------------------------------------------------------------
