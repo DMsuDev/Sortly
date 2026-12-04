@@ -14,10 +14,9 @@ cmake_minimum_required(VERSION 3.28)
 #  Project Options
 # ------------------------------------------------------------------------------
 option(SORTLY_ENABLE_LTO          "Enables Link Time Optimizations if possible"              OFF)
-option(SORTLY_ENABLE_CXX_MODULES  "Enable C++20 Module compilation. Testing only!"           OFF)
 option(SORTLY_ENABLE_UNIT_TESTS   "Enable building unit tests"                               ON )
 option(SORTLY_STRICT_WARNINGS     "Enable most available warnings and treat them as errors"  OFF)
-option(SORTLY_ENABLE_CLANG_TIDY   "Run clang-tidy on Sortly targets" OFF)
+option(SORTLY_ENABLE_CLANG_TIDY   "Run clang-tidy on Sortly targets"                         OFF)
 
 # ------------------------------------------------------------------------------
 #  Paths, Modules & Helpers
@@ -25,15 +24,13 @@ option(SORTLY_ENABLE_CLANG_TIDY   "Run clang-tidy on Sortly targets" OFF)
 set(SORTLY_BASE_FOLDER      "${CMAKE_CURRENT_SOURCE_DIR}")
 set(SORTLY_THIRD_PARTY_DIR  "${SORTLY_BASE_FOLDER}/third_party")
 
-list(APPEND CMAKE_MODULE_PATH "${SORTLY_BASE_FOLDER}/cmake/modules")
-
 # ------------------------------------------------------------------------------
 #  Project Configuration
 # ------------------------------------------------------------------------------
 set(CMAKE_CXX_STANDARD 23)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
-set(CMAKE_CXX_SCAN_FOR_MODULES ${SORTLY_ENABLE_CXX_MODULES})
+set(CMAKE_CXX_SCAN_FOR_MODULES OFF)
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
 include("${SORTLY_BASE_FOLDER}/cmake/helpers/build_helpers.cmake")
