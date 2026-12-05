@@ -66,12 +66,12 @@ jobs:
           - os: ubuntu-latest
             platform: linux-x64
             bin_dir: bin
-            exe: sortly
+            exe: Sortly
 
           - os: windows-latest
             platform: windows-x64
             bin_dir: bin/Release # Visual Studio adds the configuration folder
-            exe: sortly.exe
+            exe: Sortly.exe
 
     runs-on: ${{ matrix.os }}
 
