@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Dayron Mustelier (@DMsuDev)
 // SPDX-License-Identifier: MIT
 
-#include "Sortly/Gui/Model/RunComparison.hpp"
+#include "Sortly/Model/RunComparison.hpp"
 
 #include <gtest/gtest.h>
 #include <vector>

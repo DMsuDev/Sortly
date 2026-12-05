@@ -72,6 +72,11 @@ set(CMAKE_ARCHIVE_OUTPUT_DIRECTORY "${PROJECT_BINARY_DIR}/${CMAKE_INSTALL_LIBDIR
 include("${SORTLY_BASE_FOLDER}/cmake/dependencies/core.cmake")
 
 # ------------------------------------------------------------------------------
+#  Internal Libraries
+# ------------------------------------------------------------------------------
+add_subdirectory(libs/core)
+
+# ------------------------------------------------------------------------------
 #  Test Infrastructure
 # ------------------------------------------------------------------------------
 include("${SORTLY_BASE_FOLDER}/cmake/helpers/test_helpers.cmake")
@@ -84,6 +89,10 @@ if(SORTLY_ENABLE_UNIT_TESTS)
 endif()
 
 # ------------------------------------------------------------------------------
-#  Desktop Application
+#  Applications
 # ------------------------------------------------------------------------------
-add_subdirectory(apps/gui)
+if(EMSCRIPTEN)
+  add_subdirectory(apps/web)
+else()
+  add_subdirectory(apps/desktop)
+endif()

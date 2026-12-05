@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Dayron Mustelier (@DMsuDev)
 // SPDX-License-Identifier: MIT
 
-#include "Sortly/Gui/RunSettings.hpp"
+#include "Sortly/RunSettings.hpp"
 
 #include <gtest/gtest.h>
 
