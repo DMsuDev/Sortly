@@ -11,24 +11,46 @@
 
 namespace Sortly::ui {
 
+namespace {
+
+ImVec2 calcTextSize(std::string_view text) noexcept
+{
+    if (text.empty())
+        return { 0.0f, 0.0f };
+    return ImGui::CalcTextSize(text.data(), text.data() + text.size());
+}
+
+void drawUnformattedColored(std::string_view text, const ImVec4& color)
+{
+    ImGui::PushStyleColor(ImGuiCol_Text, color);
+    ImGui::TextUnformatted(text.data(), text.data() + text.size());
+    ImGui::PopStyleColor();
+}
+
+} // namespace
+
 std::string formatCount(std::uint64_t value)
 {
     std::string digits = std::to_string(value);
+    const std::size_t commas = (digits.size() - 1) / 3;
+    if (commas > 0)
+        digits.reserve(digits.size() + commas);
+
     for (std::size_t i = digits.size(); i > 3; i -= 3)
         digits.insert(i - 3, ",");
     return digits;
 }
 
-void centeredText(const char* text, const ImVec4& color, ImFont* font)
+void centeredText(std::string_view text, const ImVec4& color, ImFont* font)
 {
-    if (!text || !*text)
+    if (text.empty())
         return;
 
     const ScopedFont scopedFont(font);
-    const float offset = (ImGui::GetContentRegionAvail().x - ImGui::CalcTextSize(text).x) * 0.5f;
+    const float offset = (ImGui::GetContentRegionAvail().x - calcTextSize(text).x) * 0.5f;
     if (offset > 0.0f)
         ImGui::SetCursorPosX(ImGui::GetCursorPosX() + offset);
-    ImGui::TextColored(color, "%s", text);
+    drawUnformattedColored(text, color);
 }
 
 void rightAlignedText(std::string_view text, const ImVec4& color)
@@ -36,15 +58,10 @@ void rightAlignedText(std::string_view text, const ImVec4& color)
     if (text.empty())
         return;
 
-    const char* begin = text.data();
-    const char* end   = begin + text.size();
-
-    const float offset = ImGui::GetContentRegionAvail().x - ImGui::CalcTextSize(begin, end).x;
+    const float offset = ImGui::GetContentRegionAvail().x - calcTextSize(text).x;
     if (offset > 0.0f)
         ImGui::SetCursorPosX(ImGui::GetCursorPosX() + offset);
-    ImGui::PushStyleColor(ImGuiCol_Text, color);
-    ImGui::TextUnformatted(begin, end);
-    ImGui::PopStyleColor();
+    drawUnformattedColored(text, color);
 }
 
 void rightAlignedOnLine(std::string_view text, const ImVec4& color)
@@ -52,21 +69,20 @@ void rightAlignedOnLine(std::string_view text, const ImVec4& color)
     if (text.empty())
         return;
 
-    const char* begin = text.data();
-    const char* end   = begin + text.size();
-
-    ImGui::SameLine(ImGui::GetContentRegionMax().x - ImGui::CalcTextSize(begin, end).x);
-    ImGui::PushStyleColor(ImGuiCol_Text, color);
-    ImGui::TextUnformatted(begin, end);
-    ImGui::PopStyleColor();
+    ImGui::SameLine(ImGui::GetContentRegionMax().x - calcTextSize(text).x);
+    drawUnformattedColored(text, color);
 }
 
-void sectionLabel(const char* icon, const char* label)
+void sectionLabel(std::string_view icon, std::string_view label)
 {
     const ScopedFont font(fonts::Label);
-    ImGui::TextColored(palette::getColor(palette::Color::Accent), "%s", icon);
-    ImGui::SameLine(0.0f, scaled(8.0f));
-    ImGui::TextColored(palette::getColor(palette::Color::Muted), "%s", label);
+    if (!icon.empty())
+    {
+        drawUnformattedColored(icon, palette::getColor(palette::Color::Accent));
+        ImGui::SameLine(0.0f, scaled(8.0f));
+    }
+    if (!label.empty())
+        drawUnformattedColored(label, palette::getColor(palette::Color::Muted));
 }
 
 } // namespace Sortly::ui

@@ -44,6 +44,17 @@ bool beginPopup(const char* id)
     return open;
 }
 
+void setTooltip(std::string_view text)
+{
+    if (text.empty() || !beginTooltip())
+        return;
+
+    ImGui::PushTextWrapPos(scaled(280.0f));
+    ImGui::TextUnformatted(text.data(), text.data() + text.size());
+    ImGui::PopTextWrapPos();
+    ImGui::EndTooltip();
+}
+
 void setTooltip(const char* fmt, ...)
 {
     if (!beginTooltip())

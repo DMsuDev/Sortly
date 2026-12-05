@@ -18,13 +18,20 @@ constexpr float kGlyphPadX = 14.0f;
 // Padding added to one text line to get a compact button height.
 constexpr float kCompactPadY = 12.0f;
 
+ImVec2 calcTextSize(std::string_view text) noexcept
+{
+    if (text.empty())
+        return { 0.0f, 0.0f };
+    return ImGui::CalcTextSize(text.data(), text.data() + text.size());
+}
+
 } // namespace
 
-ImVec2 calculateButtonSize(const char* label, ImFont* font)
+ImVec2 calculateButtonSize(std::string_view label, ImFont* font)
 {
     const ScopedFont scoped(font ? font : fonts::Heading);
     const ImVec2 padding = ImGui::GetStyle().FramePadding;
-    const ImVec2 text    = ImGui::CalcTextSize(label);
+    const ImVec2 text    = calcTextSize(label);
     return { text.x + padding.x * 2.0f, text.y + padding.y * 2.0f };
 }
 
@@ -47,13 +54,13 @@ bool iconButton(const char* label, const ImVec2& size, ButtonKind kind, ImFont* 
     return ImGui::Button(label, size);
 }
 
-float pillButtonWidth(const char* label, const char* icon)
+float pillButtonWidth(std::string_view label, std::string_view icon)
 {
     const ScopedFont font(fonts::Body);
-    return scaled(kGlyphPadX) * 2.0f + ImGui::CalcTextSize(icon).x + scaled(kGlyphGap) + ImGui::CalcTextSize(label).x;
+    return scaled(kGlyphPadX) * 2.0f + calcTextSize(icon).x + scaled(kGlyphGap) + calcTextSize(label).x;
 }
 
-bool pillButton(const char* id, const char* label, const char* icon, const ImVec4& tint, const ImVec2& size)
+bool pillButton(const char* id, std::string_view label, std::string_view icon, const ImVec4& tint, const ImVec2& size)
 {
     const ImVec2 pos = ImGui::GetCursorScreenPos();
     const ImVec2 end(pos.x + size.x, pos.y + size.y);
@@ -61,6 +68,9 @@ bool pillButton(const char* id, const char* label, const char* icon, const ImVec
     const bool pressed = ImGui::InvisibleButton(id, size);
     const bool hovered = ImGui::IsItemHovered();
     const bool held    = ImGui::IsItemActive();
+
+    if (hovered)
+        ImGui::SetMouseCursor(ImGuiMouseCursor_Hand);
 
     float fillAlpha = 0.18f; // idle
     if (held) fillAlpha = 0.40f;
@@ -75,16 +85,19 @@ bool pillButton(const char* id, const char* label, const char* icon, const ImVec
 
     const ScopedFont font(fonts::Body);
 
-    const ImVec2 iconSize     = ImGui::CalcTextSize(icon);
-    const ImVec2 textSize     = ImGui::CalcTextSize(label);
+    const ImVec2 iconSize     = calcTextSize(icon);
+    const ImVec2 textSize     = calcTextSize(label);
     const float  gap          = scaled(kGlyphGap);
     const float  contentWidth = iconSize.x + gap + textSize.x;
 
     const float startX  = pos.x + (size.x - contentWidth) * 0.5f;
     const float centerY = pos.y + size.y * 0.5f;
+    const ImU32 tintU32 = toU32(tint);
 
-    dl->AddText(ImVec2(startX, centerY - iconSize.y * 0.5f), toU32(tint), icon);
-    dl->AddText(ImVec2(startX + iconSize.x + gap, centerY - textSize.y * 0.5f), toU32(tint), label);
+    if (!icon.empty())
+        dl->AddText(ImVec2(startX, centerY - iconSize.y * 0.5f), tintU32, icon.data(), icon.data() + icon.size());
+    if (!label.empty())
+        dl->AddText(ImVec2(startX + iconSize.x + gap, centerY - textSize.y * 0.5f), tintU32, label.data(), label.data() + label.size());
 
     return pressed;
 }

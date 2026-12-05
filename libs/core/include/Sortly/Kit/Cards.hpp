@@ -10,14 +10,14 @@
 namespace Sortly::ui {
 
 /// @brief Width a pill with @p text will occupy (for right alignment).
-[[nodiscard]] float pillWidth(const char* text);
+[[nodiscard]] float pillWidth(std::string_view text);
 
 /// @brief Rounded tag, e.g. the algorithm name.
-void pill(const char* text, const ImVec4& color);
+void pill(std::string_view text, const ImVec4& color);
 
 /// @brief Statistic tile: tinted icon badge, caption and a big value (with optional unit).
-void statCard(const char* icon, const char* label, std::string_view value,
-              const char* unit, const ImVec4& color, const ImVec2& size);
+void statCard(std::string_view icon, std::string_view label, std::string_view value,
+              std::string_view unit, const ImVec4& color, const ImVec2& size);
 
 /// @brief Slim rounded progress bar; @p color defaults to the accent.
 void progressBar(float fraction, float height = 6.0f, const ImVec4* color = nullptr);

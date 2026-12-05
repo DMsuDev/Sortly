@@ -5,12 +5,14 @@
 
 #include <imgui.h>
 
+#include <string_view>
+
 namespace Sortly::ui {
 
 enum class ButtonKind { Primary, Secondary };
 
 /// @brief Calculates the button size for a button with @p label and optional @p font.
-[[nodiscard]] ImVec2 calculateButtonSize(const char* label, ImFont* font = nullptr);
+[[nodiscard]] ImVec2 calculateButtonSize(std::string_view label, ImFont* font = nullptr);
 
 /// @brief Height of a compact toolbar button: one line of the body font plus padding, so it
 /// follows the font instead of a hard-coded pixel count.
@@ -22,12 +24,12 @@ bool iconButton(const char* label, const ImVec2& size, ButtonKind kind = ButtonK
                 ImFont* font = nullptr);
 
 /// @brief Width a pill with @p label and @p icon needs; use it to size and align the button.
-[[nodiscard]] float pillButtonWidth(const char* label, const char* icon);
+[[nodiscard]] float pillButtonWidth(std::string_view label, std::string_view icon);
 
 /// @brief Tinted pill button: [Icon] label, content centered. Reads as a labeled action,
 /// unlike the flat, icon-only buttons.
 /// @param id Unique within the ID stack, e.g. "##Fullscreen".
-bool pillButton(const char* id, const char* label, const char* icon, const ImVec4& tint, const ImVec2& size);
+bool pillButton(const char* id, std::string_view label, std::string_view icon, const ImVec4& tint, const ImVec2& size);
 
 /// @brief Thin vertical separator that occupies @p height on the current line (draws 60% of it).
 void verticalDivider(float height);
