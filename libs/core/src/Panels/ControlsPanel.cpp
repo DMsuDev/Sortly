@@ -7,7 +7,7 @@
 #include "Sortly/Icons.hpp"
 #include "Sortly/Theme/UiTheme.hpp"
 #include "Sortly/Widgets/PlaybackBar.hpp"
-#include "Sortly/Widgets/UiKit.hpp"
+#include "Sortly/Kit/UiKit.hpp"
 
 #include <sortrace/algorithms/registry.hpp>
 

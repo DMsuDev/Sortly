@@ -10,7 +10,8 @@
 #include "Sortly/Theme/UiTheme.hpp"
 
 #include "Sortly/Model/RunComparison.hpp"
-#include "Sortly/Widgets/UiKit.hpp"
+#include "Sortly/Kit/Scoped.hpp"
+#include "Sortly/Kit/Text.hpp"
 
 #include <imgui.h>
 

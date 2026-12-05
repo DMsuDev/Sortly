@@ -8,7 +8,7 @@
 #include "Sortly/Theme/UiTheme.hpp"
 #include "Sortly/Widgets/ArrayPlot.hpp"
 #include "Sortly/Widgets/RunCard.hpp"
-#include "Sortly/Widgets/UiKit.hpp"
+#include "Sortly/Kit/Text.hpp"
 
 #include <imgui.h>
 

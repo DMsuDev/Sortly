@@ -3,7 +3,7 @@
 
 #include "Sortly/Widgets/RunCard.hpp"
 #include "Sortly/Widgets/ArrayPlot.hpp"
-#include "Sortly/Widgets/UiKit.hpp"
+#include "Sortly/Kit/UiKit.hpp"
 
 #include "Sortly/Theme/Palette.hpp"
 #include "Sortly/Theme/UiTheme.hpp"

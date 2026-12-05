@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 #include "Sortly/Widgets/PlaybackBar.hpp"
-#include "Sortly/Widgets/UiKit.hpp"
+#include "Sortly/Kit/UiKit.hpp"
 #include "Sortly/Scaling.hpp"
 #include "Sortly/Icons.hpp"
 #include "Sortly/Theme/UiTheme.hpp"

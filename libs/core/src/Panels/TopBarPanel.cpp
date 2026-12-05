@@ -9,7 +9,7 @@
 #include "Sortly/Icons.hpp"
 #include "Sortly/Platform.hpp"
 #include "Sortly/Theme/UiTheme.hpp"
-#include "Sortly/Widgets/UiKit.hpp"
+#include "Sortly/Kit/UiKit.hpp"
 #include <sortrace/algorithms/registry.hpp>
 
 #include <imgui.h>
