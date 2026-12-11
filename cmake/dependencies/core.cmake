@@ -1,8 +1,8 @@
 # ==============================================================================
 #  SORTLY - CORE DEPENDENCIES
 # ==============================================================================
-#  Description: Third-party libraries required by the sorting and application
-#               libraries. Desktop graphics dependencies live in gui.cmake.
+#  Description: Third-party libraries required by the core and application
+#               layers. Desktop graphics dependencies live in gui.cmake.
 #
 #  Copyright (c) 2026 @DMsuDev. Licensed under the MIT License.
 #  See LICENSE file in the project root for full license text.
@@ -10,45 +10,46 @@
 
 include_guard()
 
-# ------------------------------------------------------------------------------
-#  sortrace
-# ------------------------------------------------------------------------------
-set(SORTRACE_BUILD_TESTS     OFF CACHE BOOL "" FORCE)
-set(SORTRACE_BUILD_EXAMPLES  OFF CACHE BOOL "" FORCE)
+block(SCOPE_FOR VARIABLES POLICIES)
+  set(CMAKE_POLICY_DEFAULT_CMP0077 NEW)
+  set(BUILD_SHARED_LIBS OFF)
 
-add_subdirectory("${SORTLY_THIRD_PARTY_DIR}/sortrace" "${PROJECT_BINARY_DIR}/third_party/sortrace")
+  # ----------------------------------------------------------------------------
+  #  sortrace
+  # ----------------------------------------------------------------------------
+  set(SORTRACE_BUILD_TESTS    OFF)
+  set(SORTRACE_BUILD_EXAMPLES OFF)
 
-# ------------------------------------------------------------------------------
-#  nlohmann/json (header-only)
-# ------------------------------------------------------------------------------
-add_library(nlohmann_json INTERFACE IMPORTED GLOBAL)
+  add_subdirectory("${SORTLY_THIRD_PARTY_DIR}/sortrace" "${PROJECT_BINARY_DIR}/third_party/sortrace" SYSTEM EXCLUDE_FROM_ALL)
 
-target_include_directories(nlohmann_json SYSTEM INTERFACE
-  "${SORTLY_THIRD_PARTY_DIR}/nlohmann"
-)
+  # ----------------------------------------------------------------------------
+  #  nlohmann/json (header-only)
+  # ----------------------------------------------------------------------------
+  add_library(nlohmann_json INTERFACE IMPORTED GLOBAL)
+  target_include_directories(nlohmann_json SYSTEM INTERFACE "${SORTLY_THIRD_PARTY_DIR}/nlohmann")
+  add_library(nlohmann_json::nlohmann_json ALIAS nlohmann_json)
 
-# ------------------------------------------------------------------------------
-#  vigil
-# ------------------------------------------------------------------------------
-set(VIGIL_INSTALL          OFF CACHE BOOL "" FORCE)
-set(VIGIL_BUILD_TESTS      OFF CACHE BOOL "" FORCE)
-set(VIGIL_BUILD_EXAMPLES   OFF CACHE BOOL "" FORCE)
-set(VIGIL_BUILD_WARNINGS   OFF CACHE BOOL "" FORCE)
-set(VIGIL_USE_SYSTEM_FMT   OFF CACHE BOOL "" FORCE)
+  # ----------------------------------------------------------------------------
+  #  vigil
+  # ----------------------------------------------------------------------------
+  set(VIGIL_INSTALL        OFF)
+  set(VIGIL_BUILD_TESTS    OFF)
+  set(VIGIL_BUILD_EXAMPLES OFF)
+  set(VIGIL_BUILD_WARNINGS OFF)
+  set(VIGIL_USE_SYSTEM_FMT OFF)
 
-add_subdirectory("${SORTLY_THIRD_PARTY_DIR}/vigil" "${PROJECT_BINARY_DIR}/third_party/vigil")
-sortly_disable_third_party_warnings(vigil)
+  if(SORTLY_ENABLE_EMSCRIPTEN)
+    set(VIGIL_ENABLE_STACK_TRACE OFF)
+    set(SPDLOG_NO_THREADS ON CACHE BOOL "" FORCE)
+  endif()
 
-if(NOT TARGET Sortly::Vigil)
-  add_library(Sortly::Vigil ALIAS vigil)
-endif()
+  add_subdirectory("${SORTLY_THIRD_PARTY_DIR}/vigil" "${PROJECT_BINARY_DIR}/third_party/vigil" SYSTEM EXCLUDE_FROM_ALL)
+  sortly_disable_third_party_warnings(vigil)
 
-# ------------------------------------------------------------------------------
-#  foundry
-# ------------------------------------------------------------------------------
-add_subdirectory("${SORTLY_THIRD_PARTY_DIR}/foundry" "${PROJECT_BINARY_DIR}/third_party/foundry")
-sortly_disable_third_party_warnings(Foundry)
+  # ----------------------------------------------------------------------------
+  #  foundry
+  # ----------------------------------------------------------------------------
+  add_subdirectory("${SORTLY_THIRD_PARTY_DIR}/foundry" "${PROJECT_BINARY_DIR}/third_party/foundry" SYSTEM EXCLUDE_FROM_ALL)
+  sortly_disable_third_party_warnings(Foundry)
 
-if(NOT TARGET Sortly::Foundry)
-  add_library(Sortly::Foundry ALIAS Foundry)
-endif()
+endblock()

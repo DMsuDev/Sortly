@@ -1,94 +1,195 @@
 {
   "version": 6,
-  "cmakeMinimumRequired": { "major": 3, "minor": 28, "patch": 0 },
+  "cmakeMinimumRequired": {
+    "major": 3,
+    "minor": 28,
+    "patch": 0
+  },
   "configurePresets": [
     {
       "name": "base",
       "hidden": true,
+      "description": "Base configuration with safe defaults. Must be LAST in every 'inherits' list.",
       "binaryDir": "${sourceDir}/build/${presetName}",
+      "installDir": "${sourceDir}/install/${presetName}",
       "cacheVariables": {
-        "CMAKE_EXPORT_COMPILE_COMMANDS": "ON",
-        "SORTLY_ENABLE_UNIT_TESTS": "ON"
+        "CMAKE_EXPORT_COMPILE_COMMANDS": true,
+        "CMAKE_CONFIGURATION_TYPES": "Debug;RelWithDebInfo;Release",
+        "SORTLY_ENABLE_UNIT_TESTS": true,
+        "SORTLY_STRICT_WARNINGS": false,
+        "SORTLY_ENABLE_CLANG_TIDY": false,
+        "SORTLY_ENABLE_LTO": false,
+        "SORTLY_ENABLE_EMSCRIPTEN": false
       }
     },
     {
-      "name": "vs-base",
+      "name": "cfg-dev",
       "hidden": true,
-      "inherits": "base",
+      "description": "Day-to-day development: unit tests enabled, fast builds without LTO.",
+      "cacheVariables": {
+        "SORTLY_ENABLE_UNIT_TESTS": true,
+        "SORTLY_STRICT_WARNINGS": false,
+        "SORTLY_ENABLE_LTO": false
+      }
+    },
+    {
+      "name": "cfg-ci",
+      "hidden": true,
+      "description": "Continuous Integration: unit tests enabled and warnings treated as errors.",
+      "cacheVariables": {
+        "SORTLY_ENABLE_UNIT_TESTS": true,
+        "SORTLY_STRICT_WARNINGS": true,
+        "SORTLY_ENABLE_LTO": false
+      }
+    },
+    {
+      "name": "cfg-dist",
+      "hidden": true,
+      "description": "Distribution: LTO-optimized binaries without unit tests.",
+      "cacheVariables": {
+        "SORTLY_ENABLE_UNIT_TESTS": false,
+        "SORTLY_STRICT_WARNINGS": true,
+        "SORTLY_ENABLE_LTO": true
+      }
+    },
+    {
+      "name": "plat-windows-vs",
+      "hidden": true,
+      "description": "Visual Studio 2026 on Windows (x64).",
       "generator": "Visual Studio 18 2026",
       "architecture": { "value": "x64", "strategy": "set" },
       "condition": { "type": "equals", "lhs": "${hostSystemName}", "rhs": "Windows" }
     },
     {
-      "name": "vs-static",
-      "displayName": "VS 2026 (static)",
-      "inherits": "vs-base",
-      "cacheVariables": { "BUILD_SHARED_LIBS": "OFF" }
-    },
-    {
-      "name": "vs-shared",
-      "displayName": "VS 2026 (shared)",
-      "inherits": "vs-base",
-      "cacheVariables": { "BUILD_SHARED_LIBS": "ON" }
-    },
-    {
-      "name": "ninja-base",
+      "name": "plat-windows-ninja",
       "hidden": true,
-      "inherits": "base",
-      "generator": "Ninja",
+      "description": "Ninja Multi-Config on Windows (generates compile_commands.json for clang-tidy).",
+      "generator": "Ninja Multi-Config",
       "architecture": { "value": "x64", "strategy": "external" },
-      "cacheVariables": { "BUILD_SHARED_LIBS": "OFF" }
-    },
-    {
-      "name": "ninja-debug",
-      "displayName": "Ninja Debug",
-      "inherits": "ninja-base",
-      "cacheVariables": { "CMAKE_BUILD_TYPE": "Debug" }
-    },
-    {
-      "name": "ninja-release",
-      "displayName": "Ninja Release",
-      "inherits": "ninja-base",
-      "cacheVariables": { "CMAKE_BUILD_TYPE": "Release" }
-    },
-    {
-      "name": "ninja-debug-tidy",
-      "displayName": "Ninja Debug (clang-tidy)",
-      "description": "Debug + compile_commands.json + clang-tidy on Sortly targets",
-      "inherits": "ninja-base",
+      "toolset": { "value": "host=x64", "strategy": "external" },
+      "condition": { "type": "equals", "lhs": "${hostSystemName}", "rhs": "Windows" },
       "cacheVariables": {
-        "CMAKE_BUILD_TYPE": "Debug",
-        "CMAKE_EXPORT_COMPILE_COMMANDS": "ON",
-        "SORTLY_ENABLE_CLANG_TIDY": "ON"
+        "CMAKE_C_COMPILER": "cl",
+        "CMAKE_CXX_COMPILER": "cl"
       }
-    }
+    },
+    {
+      "name": "plat-linux",
+      "hidden": true,
+      "description": "Ninja Multi-Config on Linux.",
+      "generator": "Ninja Multi-Config",
+      "condition": { "type": "equals", "lhs": "${hostSystemName}", "rhs": "Linux" }
+    },
+    {
+      "name": "plat-macos",
+      "hidden": true,
+      "description": "Ninja Multi-Config on macOS.",
+      "generator": "Ninja Multi-Config",
+      "condition": { "type": "equals", "lhs": "${hostSystemName}", "rhs": "Darwin" }
+    },
+    {
+      "name": "plat-emscripten",
+      "hidden": true,
+      "description": "WebAssembly via Emscripten SDK (requires EMSDK environment variable).",
+      "generator": "Ninja Multi-Config",
+      "toolchainFile": "$env{EMSDK}/upstream/emscripten/cmake/Modules/Platform/Emscripten.cmake",
+      "condition": {
+        "type": "notEquals",
+        "lhs": "$env{EMSDK}",
+        "rhs": ""
+      },
+      "cacheVariables": {
+        "SORTLY_ENABLE_EMSCRIPTEN": true,
+        "SORTLY_ENABLE_UNIT_TESTS": false,
+        "BUILD_SHARED_LIBS": false
+      }
+    },
+    { "name": "windows-vs-dev",     "displayName": "Windows - VS 2026 - Dev",                          "inherits": [ "cfg-dev",  "plat-windows-vs",    "base" ] },
+    { "name": "windows-vs-ci",      "displayName": "Windows - VS 2026 - CI (Strict Warnings)",         "inherits": [ "cfg-ci",   "plat-windows-vs",    "base" ] },
+    { "name": "windows-vs-dist",    "displayName": "Windows - VS 2026 - Distribution (LTO)",           "inherits": [ "cfg-dist", "plat-windows-vs",    "base" ] },
+    { "name": "windows-ninja-dev",  "displayName": "Windows - Ninja - Dev",                            "inherits": [ "cfg-dev",  "plat-windows-ninja", "base" ] },
+    { "name": "windows-ninja-ci",   "displayName": "Windows - Ninja - CI (Clang-Tidy + Warnings)",     "inherits": [ "cfg-ci",   "plat-windows-ninja", "base" ], "cacheVariables": { "SORTLY_ENABLE_CLANG_TIDY": true } },
+    { "name": "windows-ninja-dist", "displayName": "Windows - Ninja - Distribution (LTO)",             "inherits": [ "cfg-dist", "plat-windows-ninja", "base" ] },
+    { "name": "linux-dev",          "displayName": "Linux - Ninja - Dev",                              "inherits": [ "cfg-dev",  "plat-linux",         "base" ] },
+    { "name": "linux-ci",           "displayName": "Linux - Ninja - CI (Clang-Tidy + Warnings)",       "inherits": [ "cfg-ci",   "plat-linux",         "base" ], "cacheVariables": { "SORTLY_ENABLE_CLANG_TIDY": true } },
+    { "name": "linux-dist",         "displayName": "Linux - Ninja - Distribution (LTO)",               "inherits": [ "cfg-dist", "plat-linux",         "base" ] },
+    { "name": "macos-dev",          "displayName": "macOS - Ninja - Dev",                              "inherits": [ "cfg-dev",  "plat-macos",         "base" ] },
+    { "name": "macos-ci",           "displayName": "macOS - Ninja - CI (Clang-Tidy + Warnings)",       "inherits": [ "cfg-ci",   "plat-macos",         "base" ], "cacheVariables": { "SORTLY_ENABLE_CLANG_TIDY": true } },
+    { "name": "macos-dist",         "displayName": "macOS - Ninja - Distribution (LTO)",               "inherits": [ "cfg-dist", "plat-macos",         "base" ] },
+    { "name": "web-dev",            "displayName": "Web - Emscripten - Dev",                           "inherits": [ "plat-emscripten", "cfg-dev",  "base" ] },
+    { "name": "web-dist",           "displayName": "Web - Emscripten - Distribution (LTO)",            "inherits": [ "plat-emscripten", "cfg-dist", "base" ] }
   ],
   "buildPresets": [
-    { "name": "vs-static-debug",          "displayName": "Static Debug",          "configurePreset": "vs-static", "configuration": "Debug" },
-    { "name": "vs-static-release",        "displayName": "Static Release",        "configurePreset": "vs-static", "configuration": "Release" },
-    { "name": "vs-static-relwithdebinfo", "displayName": "Static RelWithDebInfo", "configurePreset": "vs-static", "configuration": "RelWithDebInfo" },
-    { "name": "vs-shared-debug",          "displayName": "Shared Debug",          "configurePreset": "vs-shared", "configuration": "Debug" },
-    { "name": "vs-shared-release",        "displayName": "Shared Release",        "configurePreset": "vs-shared", "configuration": "Release" },
-    { "name": "vs-shared-relwithdebinfo", "displayName": "Shared RelWithDebInfo", "configurePreset": "vs-shared", "configuration": "RelWithDebInfo" },
-    { "name": "ninja-debug",      "displayName": "Ninja Debug",              "configurePreset": "ninja-debug" },
-    { "name": "ninja-release",    "displayName": "Ninja Release",            "configurePreset": "ninja-release" },
-    { "name": "ninja-debug-tidy", "displayName": "Ninja Debug (clang-tidy)", "configurePreset": "ninja-debug-tidy" }
+    { "name": "build-debug",          "hidden": true, "configuration": "Debug" },
+    { "name": "build-relwithdebinfo", "hidden": true, "configuration": "RelWithDebInfo" },
+    { "name": "build-release",        "hidden": true, "configuration": "Release" },
+
+    { "name": "windows-vs-dev-debug",             "configurePreset": "windows-vs-dev",     "inherits": "build-debug" },
+    { "name": "windows-vs-dev-relwithdebinfo",    "configurePreset": "windows-vs-dev",     "inherits": "build-relwithdebinfo" },
+    { "name": "windows-vs-dev-release",           "configurePreset": "windows-vs-dev",     "inherits": "build-release" },
+    { "name": "windows-vs-ci-debug",              "configurePreset": "windows-vs-ci",      "inherits": "build-debug" },
+    { "name": "windows-vs-ci-release",            "configurePreset": "windows-vs-ci",      "inherits": "build-release" },
+    { "name": "windows-vs-dist",                  "configurePreset": "windows-vs-dist",    "inherits": "build-release" },
+
+    { "name": "windows-ninja-dev-debug",          "configurePreset": "windows-ninja-dev",  "inherits": "build-debug" },
+    { "name": "windows-ninja-dev-relwithdebinfo", "configurePreset": "windows-ninja-dev",  "inherits": "build-relwithdebinfo" },
+    { "name": "windows-ninja-dev-release",        "configurePreset": "windows-ninja-dev",  "inherits": "build-release" },
+    { "name": "windows-ninja-ci-debug",           "configurePreset": "windows-ninja-ci",   "inherits": "build-debug" },
+    { "name": "windows-ninja-ci-release",         "configurePreset": "windows-ninja-ci",   "inherits": "build-release" },
+    { "name": "windows-ninja-dist",               "configurePreset": "windows-ninja-dist", "inherits": "build-release" },
+
+    { "name": "linux-dev-debug",                  "configurePreset": "linux-dev",          "inherits": "build-debug" },
+    { "name": "linux-dev-relwithdebinfo",         "configurePreset": "linux-dev",          "inherits": "build-relwithdebinfo" },
+    { "name": "linux-dev-release",                "configurePreset": "linux-dev",          "inherits": "build-release" },
+    { "name": "linux-ci-debug",                   "configurePreset": "linux-ci",           "inherits": "build-debug" },
+    { "name": "linux-ci-release",                 "configurePreset": "linux-ci",           "inherits": "build-release" },
+    { "name": "linux-dist",                       "configurePreset": "linux-dist",         "inherits": "build-release" },
+
+    { "name": "macos-dev-debug",                  "configurePreset": "macos-dev",          "inherits": "build-debug" },
+    { "name": "macos-dev-relwithdebinfo",         "configurePreset": "macos-dev",          "inherits": "build-relwithdebinfo" },
+    { "name": "macos-dev-release",                "configurePreset": "macos-dev",          "inherits": "build-release" },
+    { "name": "macos-ci-debug",                   "configurePreset": "macos-ci",           "inherits": "build-debug" },
+    { "name": "macos-ci-release",                 "configurePreset": "macos-ci",           "inherits": "build-release" },
+    { "name": "macos-dist",                       "configurePreset": "macos-dist",         "inherits": "build-release" },
+
+    { "name": "web-dev-debug",                    "configurePreset": "web-dev",            "inherits": "build-debug" },
+    { "name": "web-dev-release",                  "configurePreset": "web-dev",            "inherits": "build-release" },
+    { "name": "web-dist",                         "configurePreset": "web-dist",           "inherits": "build-release" }
   ],
   "testPresets": [
     {
       "name": "test-base",
       "hidden": true,
       "output": { "outputOnFailure": true },
-      "execution": { "noTestsAction": "error", "timeout": 120 }
+      "execution": { "noTestsAction": "error", "stopOnFailure": false, "timeout": 120 },
+      "filter": { "include": { "label": "sortly" } }
     },
-    { "name": "vs-static-debug",          "inherits": "test-base", "configurePreset": "vs-static", "configuration": "Debug" },
-    { "name": "vs-static-release",        "inherits": "test-base", "configurePreset": "vs-static", "configuration": "Release" },
-    { "name": "vs-static-relwithdebinfo", "inherits": "test-base", "configurePreset": "vs-static", "configuration": "RelWithDebInfo" },
-    { "name": "vs-shared-debug",          "inherits": "test-base", "configurePreset": "vs-shared", "configuration": "Debug" },
-    { "name": "vs-shared-release",        "inherits": "test-base", "configurePreset": "vs-shared", "configuration": "Release" },
-    { "name": "vs-shared-relwithdebinfo", "inherits": "test-base", "configurePreset": "vs-shared", "configuration": "RelWithDebInfo" },
-    { "name": "ninja-debug",      "inherits": "test-base", "configurePreset": "ninja-debug" },
-    { "name": "ninja-release",    "inherits": "test-base", "configurePreset": "ninja-release" },
-    { "name": "ninja-debug-tidy", "inherits": "test-base", "configurePreset": "ninja-debug-tidy" }
+    { "name": "test-debug",          "hidden": true, "configuration": "Debug" },
+    { "name": "test-relwithdebinfo", "hidden": true, "configuration": "RelWithDebInfo" },
+    { "name": "test-release",        "hidden": true, "configuration": "Release" },
+
+    { "name": "windows-vs-dev-debug",             "configurePreset": "windows-vs-dev",     "inherits": [ "test-base", "test-debug" ] },
+    { "name": "windows-vs-dev-relwithdebinfo",    "configurePreset": "windows-vs-dev",     "inherits": [ "test-base", "test-relwithdebinfo" ] },
+    { "name": "windows-vs-dev-release",           "configurePreset": "windows-vs-dev",     "inherits": [ "test-base", "test-release" ] },
+    { "name": "windows-vs-ci-debug",              "configurePreset": "windows-vs-ci",      "inherits": [ "test-base", "test-debug" ] },
+    { "name": "windows-vs-ci-release",            "configurePreset": "windows-vs-ci",      "inherits": [ "test-base", "test-release" ] },
+
+    { "name": "windows-ninja-dev-debug",          "configurePreset": "windows-ninja-dev",  "inherits": [ "test-base", "test-debug" ] },
+    { "name": "windows-ninja-dev-relwithdebinfo", "configurePreset": "windows-ninja-dev",  "inherits": [ "test-base", "test-relwithdebinfo" ] },
+    { "name": "windows-ninja-dev-release",        "configurePreset": "windows-ninja-dev",  "inherits": [ "test-base", "test-release" ] },
+    { "name": "windows-ninja-ci-debug",           "configurePreset": "windows-ninja-ci",   "inherits": [ "test-base", "test-debug" ] },
+    { "name": "windows-ninja-ci-release",         "configurePreset": "windows-ninja-ci",   "inherits": [ "test-base", "test-release" ] },
+
+    { "name": "linux-dev-debug",                  "configurePreset": "linux-dev",          "inherits": [ "test-base", "test-debug" ] },
+    { "name": "linux-dev-relwithdebinfo",         "configurePreset": "linux-dev",          "inherits": [ "test-base", "test-relwithdebinfo" ] },
+    { "name": "linux-dev-release",                "configurePreset": "linux-dev",          "inherits": [ "test-base", "test-release" ] },
+    { "name": "linux-ci-debug",                   "configurePreset": "linux-ci",           "inherits": [ "test-base", "test-debug" ] },
+    { "name": "linux-ci-release",                 "configurePreset": "linux-ci",           "inherits": [ "test-base", "test-release" ] },
+
+    { "name": "macos-dev-debug",                  "configurePreset": "macos-dev",          "inherits": [ "test-base", "test-debug" ] },
+    { "name": "macos-dev-relwithdebinfo",         "configurePreset": "macos-dev",          "inherits": [ "test-base", "test-relwithdebinfo" ] },
+    { "name": "macos-dev-release",                "configurePreset": "macos-dev",          "inherits": [ "test-base", "test-release" ] },
+    { "name": "macos-ci-debug",                   "configurePreset": "macos-ci",           "inherits": [ "test-base", "test-debug" ] },
+    { "name": "macos-ci-release",                 "configurePreset": "macos-ci",           "inherits": [ "test-base", "test-release" ] }
   ]
 }

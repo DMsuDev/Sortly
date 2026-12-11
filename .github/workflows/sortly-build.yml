@@ -6,6 +6,8 @@ on:
     paths:
       - "apps/**"
       - "libs/**"
+      - "tests/**"
+      - "assets/**"
       - "third_party/**"
       - "cmake/**"
       - "CMakeLists.txt"
@@ -19,6 +21,8 @@ on:
     paths:
       - "apps/**"
       - "libs/**"
+      - "tests/**"
+      - "assets/**"
       - "third_party/**"
       - "cmake/**"
       - "CMakeLists.txt"
@@ -34,23 +38,40 @@ permissions:
 
 concurrency:
   group: ci-build-${{ github.workflow }}-${{ github.ref }}
-  # Only PR runs are superseded; every push to main keeps its own result.
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
-env:
-  BUILD_DIR: build
-
 jobs:
-  build_and_test:
-    name: Build (${{ matrix.os }}, ${{ matrix.build_type }})
+  desktop:
+    name: Desktop (${{ matrix.name }})
     timeout-minutes: 45
 
     strategy:
-      # Let every combination finish, so one failure doesn't hide the others.
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest]
-        build_type: [Debug, Release]
+        include:
+          - name: Linux Debug
+            os: ubuntu-24.04
+            configure_preset: linux-dev
+            build_preset: linux-dev-debug
+            test_preset: linux-dev-debug
+
+          - name: Linux Release
+            os: ubuntu-24.04
+            configure_preset: linux-dev
+            build_preset: linux-dev-release
+            test_preset: linux-dev-release
+
+          - name: Windows Debug
+            os: windows-latest
+            configure_preset: windows-vs-dev
+            build_preset: windows-vs-dev-debug
+            test_preset: windows-vs-dev-debug
+
+          - name: Windows Release
+            os: windows-latest
+            configure_preset: windows-vs-dev
+            build_preset: windows-vs-dev-release
+            test_preset: windows-vs-dev-release
 
     runs-on: ${{ matrix.os }}
 
@@ -59,11 +80,11 @@ jobs:
         with:
           submodules: recursive
 
-      - name: Install system dependencies
+      - name: Install Linux system dependencies
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
-          sudo apt-get install -y \
+          sudo apt-get install -y --no-install-recommends \
             ninja-build \
             libx11-dev \
             libxrandr-dev \
@@ -75,24 +96,36 @@ jobs:
             libxkbcommon-dev
 
       - name: Configure
-        shell: bash
-        run: |
-          cmake \
-            -S . \
-            -B "${BUILD_DIR}" \
-            -DCMAKE_BUILD_TYPE=${{ matrix.build_type }} \
-            ${{ runner.os == 'Linux' && '-G Ninja' || '' }}
+        run: cmake --preset "${{ matrix.configure_preset }}"
 
       - name: Build
-        shell: bash
-        run: cmake --build "${BUILD_DIR}" --config ${{ matrix.build_type }} --parallel
+        run: cmake --build --preset "${{ matrix.build_preset }}" --parallel
 
       - name: Test
-        shell: bash
+        run: ctest --preset "${{ matrix.test_preset }}" --parallel
+
+  web:
+    name: WebAssembly (Emscripten)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          submodules: recursive
+
+      - name: Install Ninja
         run: |
-          ctest \
-            --test-dir "${BUILD_DIR}" \
-            --build-config ${{ matrix.build_type }} \
-            --output-on-failure \
-            --parallel "$(nproc 2>/dev/null || echo 2)" \
-            --timeout 120
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends ninja-build
+
+      - name: Setup Emscripten
+        uses: mymindstorm/setup-emsdk@4528d102f7230f0e7b276855c01ea1159be0e984 #v16
+        with:
+          version: latest
+
+      - name: Configure
+        run: cmake --preset web-dev
+
+      - name: Build
+        run: cmake --build --preset web-dev-debug --parallel
