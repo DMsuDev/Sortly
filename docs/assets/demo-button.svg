@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="217" height="38" viewBox="0 0 217 38">
+  <defs>
+    <clipPath id="pill-clip">
+      <rect x="0.5" y="0.5" width="216" height="37" rx="19"/>
+    </clipPath>
+    <linearGradient id="shimmer-grad" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#4fdbbf" stop-opacity="0"/>
+      <stop offset="50%" stop-color="#4fdbbf" stop-opacity="0.18"/>
+      <stop offset="100%" stop-color="#4fdbbf" stop-opacity="0"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Balanced pill background -->
+  <rect x="0.5" y="0.5" width="216" height="37" rx="19" fill="#131922" stroke="#2d3748"/>
+
+  <!-- Shimmer effect with minimal delay -->
+  <g clip-path="url(#pill-clip)">
+    <rect x="-100" y="-10" width="85" height="60" fill="url(#shimmer-grad)" transform="skewX(-25)">
+      <animate attributeName="x" values="-100; 255; 255" keyTimes="0; 0.90; 1" dur="2.1s" repeatCount="indefinite"/>
+    </rect>
+  </g>
+
+  <!-- Play circle with continuous, smooth pulse -->
+  <circle cx="23" cy="19" r="10" fill="#128575">
+    <animate attributeName="fill-opacity" values="0.20; 0.42; 0.20" dur="2.2s" repeatCount="indefinite"/>
+  </circle>
+
+  <!-- Play triangle with constant, fluid breathing motion -->
+  <polygon points="20.5,14.5 27.5,19 20.5,23.5" fill="#4fdbbf">
+    <animate attributeName="fill" values="#43c9ae; #84fce5; #43c9ae" dur="2.2s" repeatCount="indefinite"/>
+    <animateTransform attributeName="transform" type="translate" values="0,0; 1.1,0; 0,0" dur="2.2s" repeatCount="indefinite"/>
+  </polygon>
+
+  <!-- Modern UI font stack -->
+  <text x="41" y="23.5" fill="#f0f7ff" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Inter, Helvetica, Arial, sans-serif" font-size="13.5" font-weight="600" letter-spacing="0.01em">Launch Interactive Demo</text>
+</svg>
