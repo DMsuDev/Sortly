@@ -130,7 +130,9 @@ function(sortly_configure_platform target)
 
   _sortly_target_scope("${target}" _scope)
 
-  if(CMAKE_SYSTEM_NAME STREQUAL "Windows")
+  if(SORTLY_ENABLE_EMSCRIPTEN)
+    target_compile_definitions("${target}" ${_scope} OS_WEB)
+  elseif(CMAKE_SYSTEM_NAME STREQUAL "Windows")
     target_compile_definitions("${target}" ${_scope} OS_WINDOWS)
   elseif(CMAKE_SYSTEM_NAME STREQUAL "Darwin")
     target_compile_definitions("${target}" ${_scope} OS_MACOS)
@@ -259,6 +261,12 @@ function(sortly_configure_warnings target)
       -Wnull-dereference    # Potential null pointer dereferences
       -Wdouble-promotion    # float implicitly promoted to double
       -Wformat=2            # Extra format string checks
+    )
+  endif()
+
+  if(CMAKE_CXX_COMPILER_ID MATCHES "Clang|AppleClang")
+    list(APPEND _warnings
+      -Wno-missing-designated-field-initializers # Allow partial C++20 designated initializers with default member values
     )
   endif()
 

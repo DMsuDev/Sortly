@@ -38,6 +38,11 @@ block(SCOPE_FOR VARIABLES POLICIES)
   set(VIGIL_BUILD_WARNINGS OFF)
   set(VIGIL_USE_SYSTEM_FMT OFF)
 
+  if(SORTLY_ENABLE_EMSCRIPTEN)
+    set(VIGIL_ENABLE_STACK_TRACE OFF)
+    set(SPDLOG_NO_THREADS ON CACHE BOOL "" FORCE)
+  endif()
+
   add_subdirectory("${SORTLY_THIRD_PARTY_DIR}/vigil" "${PROJECT_BINARY_DIR}/third_party/vigil" SYSTEM EXCLUDE_FROM_ALL)
   sortly_disable_third_party_warnings(vigil)
 

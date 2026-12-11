@@ -1,8 +1,8 @@
 # ==============================================================================
 #  SORTLY - GUI DEPENDENCIES
 # ==============================================================================
-#  Description: Third-party libraries required only by the graphical frontend
-#               (apps/gui): OpenGL, GLFW, Dear ImGui and ImPlot.
+#  Description: Third-party libraries required by graphical frontends
+#               (apps/desktop & apps/web): OpenGL/WebGL, GLFW, Dear ImGui, ImPlot.
 #
 #  Copyright (c) 2026 @DMsuDev. Licensed under the MIT License.
 #  See LICENSE file in the project root for full license text.
@@ -15,21 +15,29 @@ block(SCOPE_FOR VARIABLES POLICIES)
   set(BUILD_SHARED_LIBS OFF)
 
   # ----------------------------------------------------------------------------
-  #  OpenGL
+  #  OpenGL & GLFW (Desktop vs Emscripten built-in ports)
   # ----------------------------------------------------------------------------
-  find_package(OpenGL REQUIRED)
+  if(SORTLY_ENABLE_EMSCRIPTEN)
+    add_library(SortlyWebPlatform INTERFACE)
+    target_link_options(SortlyWebPlatform INTERFACE
+      "-sUSE_GLFW=3"
+      "-sUSE_WEBGL2=1"
+      "-sMIN_WEBGL_VERSION=2"
+      "-sMAX_WEBGL_VERSION=2"
+    )
+    add_library(glfw::glfw ALIAS SortlyWebPlatform)
+  else()
+    find_package(OpenGL REQUIRED)
 
-  # ----------------------------------------------------------------------------
-  #  GLFW
-  # ----------------------------------------------------------------------------
-  set(GLFW_BUILD_DOCS     OFF)
-  set(GLFW_BUILD_TESTS    OFF)
-  set(GLFW_BUILD_EXAMPLES OFF)
-  set(GLFW_INSTALL        OFF)
+    set(GLFW_BUILD_DOCS     OFF)
+    set(GLFW_BUILD_TESTS    OFF)
+    set(GLFW_BUILD_EXAMPLES OFF)
+    set(GLFW_INSTALL        OFF)
 
-  add_subdirectory("${SORTLY_THIRD_PARTY_DIR}/glfw" "${PROJECT_BINARY_DIR}/third_party/glfw" SYSTEM EXCLUDE_FROM_ALL)
-  sortly_disable_third_party_warnings(glfw)
-  add_library(glfw::glfw ALIAS glfw)
+    add_subdirectory("${SORTLY_THIRD_PARTY_DIR}/glfw" "${PROJECT_BINARY_DIR}/third_party/glfw" SYSTEM EXCLUDE_FROM_ALL)
+    sortly_disable_third_party_warnings(glfw)
+    add_library(glfw::glfw ALIAS glfw)
+  endif()
 
   # ----------------------------------------------------------------------------
   #  Dear ImGui + GLFW / OpenGL3 backends
@@ -48,7 +56,10 @@ block(SCOPE_FOR VARIABLES POLICIES)
     "${SORTLY_THIRD_PARTY_DIR}/imgui"
     "${SORTLY_THIRD_PARTY_DIR}/imgui/backends"
   )
-  target_link_libraries(SortlyImGui PUBLIC glfw::glfw OpenGL::GL)
+  target_link_libraries(SortlyImGui PUBLIC
+    glfw::glfw
+    $<$<NOT:$<BOOL:${SORTLY_ENABLE_EMSCRIPTEN}>>:OpenGL::GL>
+  )
   set_target_properties(SortlyImGui PROPERTIES FOLDER "third_party")
   sortly_disable_third_party_warnings(SortlyImGui)
 
