@@ -272,11 +272,12 @@ function(sortly_configure_warnings target)
 
   if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
     list(APPEND _warnings
-      -Wmisleading-indentation  # Indentation doesn't match control flow
-      -Wduplicated-cond         # Duplicated conditions in if/else chains
-      -Wduplicated-branches     # if/else branches with identical bodies
-      -Wlogical-op              # Suspicious uses of logical operators
-      -Wuseless-cast            # Casts to the same type
+      -Wmisleading-indentation          # Indentation doesn't match control flow
+      -Wduplicated-cond                 # Duplicated conditions in if/else chains
+      -Wduplicated-branches             # if/else branches with identical bodies
+      -Wlogical-op                      # Suspicious uses of logical operators
+      -Wuseless-cast                    # Casts to the same type
+      -Wno-missing-field-initializers   # Allow partial C++20 designated initializers with default member values
     )
   endif()
 
