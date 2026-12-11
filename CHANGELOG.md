@@ -134,6 +134,10 @@ The format is based on [Conventional Commits](https://www.conventionalcommits.or
   - Update sortly-build.yml and publish-release.yml to build desktop and WebAssembly targets via CMake presets
   - Optimize apt-get installations with --no-install-recommends across workflows
 
+- **release**: Pin ubuntu-24.04 runner and add portable x86-64 flags ([bf8b61b](https://github.com/DMsuDev/Sortly/commit/bf8b61b93fca9e5b532712db259c0d125679acc5))
+
+  Pin Linux runners to ubuntu-24.04 to control the baseline glibc version and pass -march=x86-64 -mtune=generic to ensure released Linux binaries remain portable across older x86-64 CPUs.
+
 ## [0.5.0] - 2026-12-03
 
 ### 🚀 Features
