@@ -4,6 +4,136 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Conventional Commits](https://www.conventionalcommits.org/) and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [0.6.0] - 2026-12-11
+
+### 🚀 Features
+
+- **gui**: Add global playback shortcuts and migrate to Vigil 0.9.0 ([e0da3be](https://github.com/DMsuDev/Sortly/commit/e0da3becf9cd17ded248e68c7905ad41ddaeb739))
+
+  - Update `LogSystem::Init` to use the unified `Main` logger configuration and register `LogSystem::Shutdown()` via scope guard on exit.
+  - Adjust default console log level based on debug/release build configuration.
+  - Add global keyboard shortcuts for play/pause (`Space`), step navigation (`Left`/`Right`), and reset (`R`).
+  - Clean up `GuiApplication` headers and normalize public method naming to `run()`.
+
+- **theme**: Embed built-in themes at compile time and add new palettes ([36b1f1d](https://github.com/DMsuDev/Sortly/commit/36b1f1dba058ad5704fc174f976f9548234de02b))
+
+  Generate a C++ header with all built-in theme JSONs during CMake configuration so themes work out of the box without filesystem lookups.
+
+  - Add Nord Dark, Nord Light, and Sage Light themes, and refine Light theme contrast
+
+- **web**: Implement Emscripten WebAssembly frontend and local dev server ([a66a045](https://github.com/DMsuDev/Sortly/commit/a66a0452367197a5b7fc8abadd596bc89fe77e89))
+
+  Add the apps/web target using GLFW, OpenGL ES 3 / WebGL2, and Dear ImGui, along with a custom loading screen and local server helper.
+
+  - Implement WebWindow and WebImGuiBackend with DPR scaling and canvas resize sync
+  - Add HTML shell with animated node canvas and progress bar during WASM initialization
+  - Add scripts/serve_web.bat to serve builds locally via emrun
+
+### 🐛 Bug Fixes
+
+- **ci**: Match executable casing in release workflow ([a2ace2d](https://github.com/DMsuDev/Sortly/commit/a2ace2d8a0424f7bb9d36a096a12821c1db4e07d))
+
+  - Update binary filename in publish-release.yml to match the Sortly output target
+
+- **desktop**: Prevent Windows exclusive fullscreen flicker and improve window logs ([b96f757](https://github.com/DMsuDev/Sortly/commit/b96f757d1249d50d36701b9f2ae4acbc6989a3ac))
+
+  - Add 1px height offset on Windows borderless fullscreen to avoid DWM exclusive mode switch
+  - Sync only runtime fonts during post-build and create an empty user themes directory
+  - Refine window resize and state change log levels
+
+### 🚜 Refactor
+
+- **build**: Extract SortlyCore into libs/core ([45af3fb](https://github.com/DMsuDev/Sortly/commit/45af3fbef34374b3d4da0037ce219168db133e0d))
+
+  - Move platform-agnostic code from apps/gui to libs/core and update include paths to Sortly/*
+  - Move desktop entry point and platform backend to apps/desktop
+
+- **ui**: Split UiKit into modular headers under Sortly/Kit ([1bacb67](https://github.com/DMsuDev/Sortly/commit/1bacb6787ad7b68b63b88f8bdf850939c8a3a299))
+
+  - Separate UiKit into Buttons, Cards, Overlay, Scoped, and Text modules with an umbrella Kit.hpp
+  - Update widgets and panels to include only the specific kit headers they use
+
+- **core**: Decouple main loop into per-frame ticks for event-driven platforms ([4ca1c30](https://github.com/DMsuDev/Sortly/commit/4ca1c304829d9760183cc44f612822e94d861e28))
+
+  Split the blocking application loop into init(), tickFrame(), and teardown() so browser platforms can drive rendering via requestAnimationFrame.
+
+  - Add Platform::canToggleFullscreen() to hide fullscreen controls on Web
+  - Skip custom resize border insets when using native frames or maximized windows
+
+- **web**: Bundle coi-serviceworker locally and simplify deploy ([1c899f7](https://github.com/DMsuDev/Sortly/commit/1c899f7adda76bdfab1c1192abba02deb5b1a204))
+
+  Ship coi-serviceworker.min.js inside apps/web/public/ so static builds are self-contained without external fetches at CI runtime.
+
+  - Load coi-serviceworker.min.js directly in apps/web/shell.html
+  - Remove curl fetch and sed HTML injection from deploy-web.yml
+
+### ⚡ Performance
+
+- **ui**: Optimize cornerGlow lookup and adopt string_view in Kit ([19160b0](https://github.com/DMsuDev/Sortly/commit/19160b0d091af25dfdd357445615cc0ef889fd5f))
+
+  - Precompute trigonometric and fade tables for cornerGlow to avoid per-frame math
+  - Use std::string_view across Text, Cards, Overlay, and Buttons APIs and add hand cursor feedback to pillButton
+
+### 🛠️ Build System
+
+- **cmake**: Isolate third-party dependency scopes and modernize target aliases ([3f8d014](https://github.com/DMsuDev/Sortly/commit/3f8d014865bad5626aaab0696f789d24c4c4514d))
+
+  - Wrap dependency configurations in `block(SCOPE_FOR VARIABLES POLICIES)` with `CMP0077` enabled instead of polluting the CMake cache with `CACHE ... FORCE`.
+  - Add `SYSTEM` and `EXCLUDE_FROM_ALL` to third-party subdirectories and `FetchContent` declarations to prevent unnecessary target builds and suppress external compiler warnings.
+  - Replace redundant `Sortly::Vigil` and `Sortly::Foundry` wrapper aliases with upstream `vigil::vigil` and `Foundry::Foundry` targets, and define `glfw::glfw` and `nlohmann_json::nlohmann_json` aliases directly.
+
+- **gui**: Unify cross-platform entry point and deduplicate target policies ([e597904](https://github.com/DMsuDev/Sortly/commit/e597904d1e0d20645e17c2bbcebbe5b8c50a897f))
+
+  - Replace platform-specific `WinMain` boilerplate with a unified `main()` entry point using `/ENTRY:mainCRTStartup` on Windows GUI builds.
+  - Consolidate compiler, platform, warning, and dead-code stripping helpers into a single target loop.
+  - Rename the output executable from `sortly` to `Sortly` and use `copy_directory_if_different` for runtime assets.
+
+- **gui**: Split application logic from platform backend library ([e51ec90](https://github.com/DMsuDev/Sortly/commit/e51ec90c7c9ac8b78966a1860c2889107cddf93d))
+
+  - Separate `SortlyGuiLib` into `Sortly::App` (platform-agnostic application logic, models, and ImGui panels) and `Sortly::Platform` (desktop/web windowing and OS integration) to prepare for future WebAssembly builds and keep unit tests decoupled from native windowing dependencies.
+  - Isolate `glfw::glfw` and `ntdll` linkage to the desktop platform target.
+
+- **cmake**: Add Emscripten support and multi-platform presets ([b2f05b3](https://github.com/DMsuDev/Sortly/commit/b2f05b372e53c3655317809d5c633f99c4dc90b3))
+
+  Reorganize CMake presets into composable configuration and platform profiles for Windows, Linux, macOS, and WebAssembly.
+
+  - Add SORTLY_ENABLE_EMSCRIPTEN option with toolchain and flag guards
+  - Configure Emscripten pthread/exception runtime flags and built-in GLFW/WebGL2 ports
+  - Silence missing designated field initializer warnings on Clang
+
+### 🔧 Maintenance
+
+- **vigil**: Update subproject commit to c2672db ([cee2f2f](https://github.com/DMsuDev/Sortly/commit/cee2f2f56efe0a9c94dbf47533b5d8caf3b7bc7c))
+
+- **cmake**: Remove `FindGLFW` module and disable C++20 modules option ([a23a2a2](https://github.com/DMsuDev/Sortly/commit/a23a2a21f5afdf2472e28d776b2a927543bebfd2))
+
+- **core**: Add initial unit test suite for settings, comparison, and bar motion ([c389c7a](https://github.com/DMsuDev/Sortly/commit/c389c7a9364c43906e6b60cb7cec9f584139a87e))
+
+  - Register the `tests/` subdirectory in the root `CMakeLists.txt` when `SORTLY_ENABLE_UNIT_TESTS` is enabled and link `SortlyTests` against `Sortly::GuiCore`.
+  - Add unit tests covering `RunSettings` view and selection constraints, `RunComparison` metric winner and tie detection, and `BarMotion` swap interpolation and reset behavior.
+
+- **third_party**: Bump foundry to v0.7.2 and vigil to v0.11.0 ([cdc2645](https://github.com/DMsuDev/Sortly/commit/cdc26459aeeeebed7ce2d1d3a4cb868e0e92f6ec))
+
+- **licenses**: Fix double .txt extension in JetBrainsMono license filename ([e3d882f](https://github.com/DMsuDev/Sortly/commit/e3d882f33bd9dd47c7bec319a00fadc02320ee97))
+
+- **assets**: Update JetBrainsMono license file formatting ([06442f0](https://github.com/DMsuDev/Sortly/commit/06442f04ad7f92f91bed6f48700facebe342dbdc))
+
+- **lint**: Update pre-commit paths and markdownlint rules ([f349ceb](https://github.com/DMsuDev/Sortly/commit/f349ceb9ce600141bbed8e6793858e428372e4e5))
+
+  Align codespell file patterns with the current directory structure and allow <sub> and <i> HTML elements in Markdown.
+
+  - Update codespell paths to cover apps/, libs/, tests/, and scripts/
+  - Ignore emrun and emsdk terms in codespell checks
+  - Allow sub and i tags under MD033 for README captions
+
+- **workflows**: Add GitHub Pages deployment and migrate CI to CMake presets ([d37be2f](https://github.com/DMsuDev/Sortly/commit/d37be2f0eabe534c4b816afc1d845262338ffd8e))
+
+  Refactor build and release pipelines to use CMake presets and add automated WebAssembly deployment to GitHub Pages.
+
+  - Add deploy-web.yml to build the Emscripten bundle with COOP/COEP service worker and deploy to GitHub Pages
+  - Update sortly-build.yml and publish-release.yml to build desktop and WebAssembly targets via CMake presets
+  - Optimize apt-get installations with --no-install-recommends across workflows
+
 ## [0.5.0] - 2026-12-03
 
 ### 🚀 Features
