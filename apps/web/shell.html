@@ -1,11 +1,17 @@
 <!doctype html>
 <html lang="en">
+
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Sortly - Sorting Lab</title>
+
+  <!-- Service Worker for enabling SharedArrayBuffer on GitHub Pages -->
+  <script src="coi-serviceworker.min.js"></script>
+
   <link rel="stylesheet" href="loader.css">
 </head>
+
 <body>
   <div id="loader" role="status" aria-live="polite">
     <canvas id="bg-nodes"></canvas>
@@ -15,7 +21,9 @@
       </div>
       <h1 class="loader-title">Sortly</h1>
       <p class="loader-sub">Initializing WebAssembly Runtime</p>
-      <div class="loader-track"><div class="loader-fill" id="loader-bar"></div></div>
+      <div class="loader-track">
+        <div class="loader-fill" id="loader-bar"></div>
+      </div>
     </div>
   </div>
 
@@ -24,4 +32,5 @@
   <script src="loader.js"></script>
   {{{ SCRIPT }}}
 </body>
+
 </html>
