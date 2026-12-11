@@ -21,7 +21,7 @@ constexpr float kPillPadX = 12.0f;
 constexpr float kPillPadY = 4.0f;
 
 // cornerGlow mesh resolution.
-constexpr int   kGlowRings    = 16;
+constexpr int   kGlowRings    = 32;
 constexpr int   kGlowSegments = 16;
 constexpr float kQuarterTurn  = 1.5707964f;
 
