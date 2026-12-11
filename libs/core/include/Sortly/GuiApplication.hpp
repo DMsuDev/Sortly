@@ -9,6 +9,7 @@
 #include "Sortly/RunSettings.hpp"
 #include "Sortly/SessionManager.hpp"
 
+#include <chrono>
 #include <memory>
 #include <vector>
 
@@ -18,22 +19,24 @@ class GuiApplication final
 {
 public:
     GuiApplication();
-    ~GuiApplication() = default;
+    ~GuiApplication() { teardown(); }
 
     GuiApplication(const GuiApplication&)            = delete;
     GuiApplication& operator=(const GuiApplication&) = delete;
     GuiApplication(GuiApplication&&)                 = delete;
     GuiApplication& operator=(GuiApplication&&)      = delete;
 
-    /// @brief Initializes subsystems and runs the main application loop.
+    /// @brief Blocking runner for desktop platforms (init -> loop -> teardown).
     /// @return Process exit code (0 on clean exit, 1 on failure).
     [[nodiscard]] int run();
 
-private:
+    // Granular lifecycle for event-driven platforms (e.g. WebAssembly / Emscripten).
     [[nodiscard]] bool init();
-    [[nodiscard]] int  loop();
+
+    void tickFrame();
     void teardown() noexcept;
 
+private:
     void renderFrame();
     void drawUi();
     void handleShortcuts();
@@ -45,6 +48,9 @@ private:
     RunVisuals     m_Visuals;
 
     std::vector<std::unique_ptr<IPanel>> m_Panels;
+
+    std::chrono::steady_clock::time_point m_LastFrameTime = std::chrono::steady_clock::now();
+    bool                                  m_Initialized   = false;
 };
 
 } // namespace Sortly

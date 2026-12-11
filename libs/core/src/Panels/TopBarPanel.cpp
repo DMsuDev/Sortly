@@ -230,32 +230,44 @@ bool windowButton(const char* id, const char* tooltip, const char* icon, float h
 // When the OS draws the frame (Wayland) only the fullscreen pill is shown: the frame has the rest.
 void drawWindowControls()
 {
-    const bool  osFrame = Platform::hasNativeFrame();
+    const bool hasFullscreen = Platform::canToggleFullscreen();
+    const bool hasFrameCtrls = !Platform::hasNativeFrame();
+
+    if (!hasFullscreen && !hasFrameCtrls)
+        return;
+
     const float height  = ui::compactButtonHeight();
     const float gap     = ui::scaled(kCtrlGap);
     const float divider = ui::scaled(kDividerGap);
 
     // Sized for the longer label, so the group never shifts when the label changes.
-    const float pillWidth     = ui::pillButtonWidth(kExitFullscreenLabel, ICON_MINIMIZE_2);
-    const float controlsWidth = ui::scaled(kCtrlWidth) * 3.0f + gap * 2.0f;
-    const float total         = osFrame ? pillWidth : pillWidth + divider * 2.0f + 1_scaled + controlsWidth;
+    const float pillWidth     = hasFullscreen ? ui::pillButtonWidth(kExitFullscreenLabel, ICON_MINIMIZE_2) : 0.0f;
+    const float controlsWidth = hasFrameCtrls ? ui::scaled(kCtrlWidth) * 3.0f + gap * 2.0f : 0.0f;
+    const float sepWidth      = (hasFullscreen && hasFrameCtrls) ? (divider * 2.0f + 1_scaled) : 0.0f;
+    const float total         = pillWidth + sepWidth + controlsWidth;
 
     ImGui::SetCursorPos(ImVec2(ImGui::GetWindowWidth() - ui::scaled(kCtrlMargin) - total, centeredY(height)));
 
-    const bool fullscreen = Platform::isFullscreen();
-    if (ui::pillButton("##Fullscreen", fullscreen ? kExitFullscreenLabel : kEnterFullscreenLabel,
-                        fullscreen ? ICON_MINIMIZE_2 : ICON_FULLSCREEN,
-                        palette::getColor(palette::Color::Accent), ImVec2(pillWidth, height)))
-        Platform::toggleFullscreen();
-    if (ImGui::IsItemHovered(ImGuiHoveredFlags_ForTooltip))
-        ui::setTooltip("%s (F11)", fullscreen ? "Leave fullscreen" : "Fill the whole screen");
+    if (hasFullscreen)
+    {
+        const bool fullscreen = Platform::isFullscreen();
+        if (ui::pillButton("##Fullscreen", fullscreen ? kExitFullscreenLabel : kEnterFullscreenLabel,
+                           fullscreen ? ICON_MINIMIZE_2 : ICON_FULLSCREEN,
+                           palette::getColor(palette::Color::Accent), ImVec2(pillWidth, height)))
+            Platform::toggleFullscreen();
+        if (ImGui::IsItemHovered(ImGuiHoveredFlags_ForTooltip))
+            ui::setTooltip("%s (F11)", fullscreen ? "Leave fullscreen" : "Fill the whole screen");
+    }
 
-    if (osFrame)
+    if (!hasFrameCtrls)
         return;
 
-    ImGui::SameLine(0.0f, divider);
-    ui::verticalDivider(height);
-    ImGui::SameLine(0.0f, divider);
+    if (hasFullscreen)
+    {
+        ImGui::SameLine(0.0f, divider);
+        ui::verticalDivider(height);
+        ImGui::SameLine(0.0f, divider);
+    }
 
     if (windowButton("##Minimize", "Minimize", ICON_MINUS, height))
         Platform::minimize();

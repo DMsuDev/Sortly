@@ -90,12 +90,13 @@ void endFrame()
     s_window.swapBuffers();
 }
 
-bool isCloseRequested() noexcept   { return s_window.isCloseRequested(); }
-bool isMinimized() noexcept        { return s_window.isMinimized(); }
-bool isMaximized() noexcept        { return s_window.isMaximized(); }
-bool isFullscreen() noexcept       { return s_window.isFullscreen(); }
-bool hasNativeFrame() noexcept     { return s_window.hasOsFrame(); }
-bool consumeScaleChange() noexcept { return s_window.consumeScaleChange(); }
+bool isCloseRequested() noexcept    { return s_window.isCloseRequested(); }
+bool isMinimized() noexcept         { return s_window.isMinimized(); }
+bool isMaximized() noexcept         { return s_window.isMaximized(); }
+bool isFullscreen() noexcept        { return s_window.isFullscreen(); }
+bool canToggleFullscreen() noexcept { return true; }
+bool hasNativeFrame() noexcept      { return s_window.hasOsFrame(); }
+bool consumeScaleChange() noexcept  { return s_window.consumeScaleChange(); }
 
 void requestClose() noexcept       { s_window.requestClose(); }
 void minimize() noexcept           { s_window.minimize(); }

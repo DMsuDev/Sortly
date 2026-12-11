@@ -20,7 +20,6 @@
 #include <vigil/logging/log_system.h>
 
 #include <algorithm>
-#include <chrono>
 #include <exception>
 
 namespace Sortly {
@@ -41,27 +40,9 @@ constexpr float kMaxFrameSeconds = 0.1f;
 // Gap between panels, in device-independent pixels.
 constexpr float kPanelGap = 14.0f;
 
-// Padding around the workspace: keeps panels clear of the invisible resize border (Window::kResizeBorder).
+// Extra edge padding used only when Sortly draws its own custom borderless window frame,
+// keeping the UI clear of the invisible resize grab area.
 constexpr float kEdgeInset = 8.0f;
-
-/// @brief Seconds elapsed between consecutive calls to tick(), capped at kMaxFrameSeconds.
-class FrameClock
-{
-public:
-    [[nodiscard]] float tick() noexcept
-    {
-        const auto  now     = std::chrono::steady_clock::now();
-        const float elapsed = std::chrono::duration<float>(now - m_Previous).count();
-        m_Previous = now;
-        return std::min(elapsed, kMaxFrameSeconds);
-    }
-
-    /// @brief Forgets the time spent paused, so the next tick() starts from zero.
-    void reset() noexcept { m_Previous = std::chrono::steady_clock::now(); }
-
-private:
-    std::chrono::steady_clock::time_point m_Previous = std::chrono::steady_clock::now();
-};
 
 } // namespace
 
@@ -82,16 +63,7 @@ GuiApplication::GuiApplication()
 
 int GuiApplication::run()
 {
-    vigil::LogSystem::Init({
-        .Main         = { .Name = "Sortly" },
-        .ConsoleLevel = System::isDebugBuild() ? vigil::LogLevel::Trace
-                                               : vigil::LogLevel::Info
-    });
     FOUNDRY_SCOPE_EXIT { vigil::LogSystem::Shutdown(); };
-
-    vigil::CrashHandler::Install();
-
-    VIGIL_LOG_INFO("Sortly version {}", System::getSortlyVersion().to_string());
 
     try
     {
@@ -99,7 +71,11 @@ int GuiApplication::run()
             return 1;
 
         FOUNDRY_SCOPE_EXIT { teardown(); };
-        return loop();
+
+        while (!Platform::isCloseRequested())
+            tickFrame();
+
+        return 0;
     }
     catch (const std::exception& e)
     {
@@ -110,6 +86,22 @@ int GuiApplication::run()
 
 bool GuiApplication::init()
 {
+    if (m_Initialized)
+        return true;
+
+    static bool s_loggingStarted = false;
+    if (!s_loggingStarted)
+    {
+        vigil::LogSystem::Init({
+            .Main         = { .Name = "Sortly" },
+            .ConsoleLevel = System::isDebugBuild() ? vigil::LogLevel::Trace
+                                                   : vigil::LogLevel::Info
+        });
+        vigil::CrashHandler::Install();
+        VIGIL_LOG_INFO("Sortly version {}", System::getSortlyVersion().to_string());
+        s_loggingStarted = true;
+    }
+
     // Any failure below (return false or exception) releases what was built.
     FOUNDRY_SCOPE_EXIT_NAMED(rollback) { teardown(); };
 
@@ -127,6 +119,9 @@ bool GuiApplication::init()
         // Build the default selection up front so the workspace is never empty.
         m_Run.requestStart(m_Settings);
 
+        m_LastFrameTime = std::chrono::steady_clock::now();
+        m_Initialized   = true;
+
         rollback.dismiss();
         return true;
     }
@@ -137,47 +132,47 @@ bool GuiApplication::init()
     }
 }
 
-int GuiApplication::loop()
+void GuiApplication::tickFrame()
 {
-    FrameClock clock;
+    if (!m_Initialized)
+        return;
 
-    while (!Platform::isCloseRequested())
+    Platform::pollEvents();
+
+    // Moved to a monitor with another resolution/DPI: rebuild fonts and theme before the next frame.
+    if (Platform::consumeScaleChange())
+        Platform::rescale();
+
+    // A minimized window has a 0x0 framebuffer and may stop waiting for vsync.
+    // Sleep until something happens instead of spinning, and pause playback.
+    if (Platform::isMinimized())
     {
-        Platform::pollEvents();
-
-        // Moved to a monitor with another resolution/DPI: rebuild fonts and theme before the next frame.
-        if (Platform::consumeScaleChange())
-            Platform::rescale();
-
-        // A minimized window has a 0x0 framebuffer and may stop waiting for vsync.
-        // Sleep until something happens instead of spinning, and pause playback.
-        if (Platform::isMinimized())
-        {
-            Platform::waitEvents();
-            clock.reset();
-            continue;
-        }
-
-        const float deltaTime = clock.tick();
-
-        ui::ThemeManager::update();
-
-        m_Run.setDelayMs(m_Settings.stepDelayMs());
-        m_Run.update(deltaTime);
-        m_Visuals.update(m_Run.runs(), deltaTime, m_Settings.stepDelayMs(), m_Settings.smoothMotion);
-
-        renderFrame();
+        Platform::waitEvents();
+        m_LastFrameTime = std::chrono::steady_clock::now();
+        return;
     }
 
-    return 0;
+    const auto  now       = std::chrono::steady_clock::now();
+    const float rawDelta  = std::chrono::duration<float>(now - m_LastFrameTime).count();
+    const float deltaTime = std::min(rawDelta, kMaxFrameSeconds);
+    m_LastFrameTime       = now;
+
+    ui::ThemeManager::update();
+
+    m_Run.setDelayMs(m_Settings.stepDelayMs());
+    m_Run.update(deltaTime);
+    m_Visuals.update(m_Run.runs(), deltaTime, m_Settings.stepDelayMs(), m_Settings.smoothMotion);
+
+    renderFrame();
 }
 
 void GuiApplication::teardown() noexcept
 {
     // Newest first. Every step is safe to repeat, so this can run from
-    // a failed init() and again after loop().
+    // a failed init(), from the destructor, or after run().
     m_Panels.clear();
     Platform::shutdown();
+    m_Initialized = false;
 }
 
 void GuiApplication::renderFrame()
@@ -194,7 +189,11 @@ void GuiApplication::drawUi()
     ImGui::SetNextWindowPos(ImVec2(0.0f, 0.0f), ImGuiCond_Always);
     ImGui::SetNextWindowSize(io.DisplaySize, ImGuiCond_Always);
 
-    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ui::scaled(kEdgeInset, kEdgeInset));
+    // Only reserve resize-border padding when the window is in custom borderless windowed mode.
+    const bool  needsResizeInset = !Platform::hasNativeFrame() && !Platform::isMaximized() && !Platform::isFullscreen();
+    const float inset            = needsResizeInset ? ui::scaled(kEdgeInset) : 0.0f;
+
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(inset, inset));
     ImGui::PushStyleVar(ImGuiStyleVar_WindowRounding, 0.0f);
 
     constexpr ImGuiWindowFlags kWorkspaceFlags =
@@ -216,7 +215,7 @@ void GuiApplication::drawUi()
 
 void GuiApplication::handleShortcuts()
 {
-    if (ImGui::IsKeyPressed(ImGuiKey_F11, false))
+    if (Platform::canToggleFullscreen() && ImGui::IsKeyPressed(ImGuiKey_F11, false))
         Platform::toggleFullscreen();
 
     if (ImGui::GetIO().WantTextInput)
