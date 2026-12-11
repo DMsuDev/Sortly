@@ -29,7 +29,7 @@ jobs:
   # ---------------------------------------------------------------------------
   validate-tag:
     name: Validate tag and VERSION
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
 
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -62,12 +62,15 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - os: ubuntu-latest
+          - os: ubuntu-24.04
             platform: linux-x64
             configure_preset: linux-dist
             build_preset: linux-dist
             bin_dir: build/linux-dist/bin/Release
             exe: Sortly
+            cmake_args: >-
+              -DCMAKE_C_FLAGS_INIT="-march=x86-64 -mtune=generic"
+              -DCMAKE_CXX_FLAGS_INIT="-march=x86-64 -mtune=generic"
 
           - os: windows-latest
             platform: windows-x64
@@ -75,6 +78,7 @@ jobs:
             build_preset: windows-vs-dist
             bin_dir: build/windows-vs-dist/bin/Release
             exe: Sortly.exe
+            cmake_args: ""
 
     runs-on: ${{ matrix.os }}
 
@@ -88,7 +92,7 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
-          sudo apt-get install -y \
+          sudo apt-get install -y --no-install-recommends \
             ninja-build \
             libx11-dev \
             libxrandr-dev \
@@ -100,7 +104,7 @@ jobs:
             libxkbcommon-dev
 
       - name: Configure
-        run: cmake --preset "${{ matrix.configure_preset }}"
+        run: cmake --preset "${{ matrix.configure_preset }}" ${{ matrix.cmake_args }}
 
       - name: Build
         run: cmake --build --preset "${{ matrix.build_preset }}" --parallel
@@ -149,7 +153,7 @@ jobs:
   build-web:
     name: Build & Package (web-wasm)
     needs: validate-tag
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 30
 
     steps:
@@ -200,7 +204,7 @@ jobs:
   publish:
     name: Publish to GitHub Release
     needs: [build-desktop, build-web]
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
 
     permissions:
       contents: write
