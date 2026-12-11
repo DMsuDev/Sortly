@@ -285,7 +285,9 @@ std::size_t ThemeManager::loadDirectory(const std::filesystem::path& dir)
             VIGIL_LOG_WARN("Theme file '{}' skipped", file.filename().string());
     }
 
-    VIGIL_LOG_INFO("Loaded {} theme(s) from '{}'", loaded, dir.string());
+    if (loaded > 0)
+        VIGIL_LOG_INFO("Loaded {} custom theme(s) from '{}'", loaded, dir.string());
+
     return loaded;
 }
 
