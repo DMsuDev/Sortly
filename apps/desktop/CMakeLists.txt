@@ -7,9 +7,18 @@
 #  See LICENSE file in the project root for full license text.
 # ==============================================================================
 
+if(SORTLY_ENABLE_EMSCRIPTEN)
+  message(FATAL_ERROR "[Sortly] apps/desktop cannot be configured when SORTLY_ENABLE_EMSCRIPTEN is ON.")
+endif()
+
 file(GLOB_RECURSE SORTLY_DESKTOP_SRC CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/src/*.cpp")
 
+# ------------------------------------------------------------------------------
+#  Desktop Executable
+# ------------------------------------------------------------------------------
 add_executable(SortlyDesktop ${SORTLY_DESKTOP_SRC})
+
+target_include_directories(SortlyDesktop PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/include")
 
 target_link_libraries(SortlyDesktop
   PRIVATE
@@ -29,14 +38,19 @@ set_target_properties(SortlyDesktop PROPERTIES
   FOLDER           "Sortly/Apps"
 )
 
-# Sync runtime assets (fonts, themes, licenses) next to the executable.
+# Sync runtime fonts and create an empty user themes directory next to the executable.
 add_custom_command(TARGET SortlyDesktop POST_BUILD
   COMMAND ${CMAKE_COMMAND} -E copy_directory_if_different
-          "${SORTLY_BASE_FOLDER}/assets"
-          "$<TARGET_FILE_DIR:SortlyDesktop>/assets"
+          "${SORTLY_BASE_FOLDER}/assets/fonts"
+          "$<TARGET_FILE_DIR:SortlyDesktop>/assets/fonts"
+  COMMAND ${CMAKE_COMMAND} -E make_directory
+          "$<TARGET_FILE_DIR:SortlyDesktop>/assets/themes"
   COMMENT "Syncing Sortly runtime assets..."
 )
 
+# ------------------------------------------------------------------------------
+#  Target Policies
+# ------------------------------------------------------------------------------
 sortly_configure_platform(SortlyDesktop)
 sortly_configure_compiler(SortlyDesktop)
 sortly_configure_warnings(SortlyDesktop)

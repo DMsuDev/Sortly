@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 #include "Window.hpp"
+
 #include "Sortly/Scaling.hpp"
 #include "Sortly/System.hpp"
 
@@ -52,6 +53,14 @@ Rect workAreaOf(GLFWmonitor* monitor)
     if (monitor)
         glfwGetMonitorWorkarea(monitor, &area.x, &area.y, &area.width, &area.height);
     return area;
+}
+
+[[nodiscard]] Rect framebufferRectOf(GLFWwindow* window) noexcept
+{
+    Rect rect;
+    if (window)
+        glfwGetFramebufferSize(window, &rect.width, &rect.height);
+    return rect;
 }
 
 // On macOS the backend already handles the framebuffer scale and window
@@ -251,7 +260,7 @@ bool Window::create(int width, int height, const char* title, int minWidth, int 
     m_DesignMinWidth  = std::max(1, minWidth);
     m_DesignMinHeight = std::max(1, minHeight);
     applyScale(fitScale(queryUiScale(window), m_DesignMinWidth, m_DesignMinHeight, area));
-    VIGIL_LOG_INFO("Initial UI scale: {:.2f}", m_UiScale);
+    VIGIL_LOG_DEBUG("Initial UI scale: {:.2f}", m_UiScale);
 
     m_Windowed = initialFrame(width, height, m_UiScale, area);
     if (area.valid())
@@ -267,6 +276,15 @@ bool Window::create(int width, int height, const char* title, int minWidth, int 
     glfwSetWindowPosCallback(window, markDirty);
     glfwSetWindowContentScaleCallback(window, markDirty);
 
+    glfwSetWindowSizeCallback(window, [](GLFWwindow* w, int winWidth, int winHeight) {
+        const auto* self = static_cast<const Window*>(glfwGetWindowUserPointer(w));
+        if (self && self->m_Drag == Drag::Resize)
+            return;
+
+        const Rect fb = framebufferRectOf(w);
+        VIGIL_LOG_TRACE("Window resized: {}x{} (framebuffer: {}x{})", winWidth, winHeight, fb.width, fb.height);
+    });
+
     // OpenGL context
     glfwMakeContextCurrent(window);
     if (glfwGetCurrentContext() != window)
@@ -278,6 +296,12 @@ bool Window::create(int width, int height, const char* title, int minWidth, int 
 
     if (!queryOpenGLContext(window))
         return false;
+
+    const Rect fb = framebufferRectOf(window);
+    VIGIL_LOG_DEBUG("Window created: {}x{} (framebuffer: {}x{}, scale: {:.2f}, osFrame: {})",
+                    m_Windowed.width, m_Windowed.height, fb.width, fb.height, m_UiScale, m_OsFrame);
+    VIGIL_LOG_TRACE("Primary monitor work area: {}x{} at ({}, {})",
+                    area.width, area.height, area.x, area.y);
 
     glfwShowWindow(window);
     destroyGuard.dismiss();
@@ -411,8 +435,11 @@ void Window::requestClose() noexcept
 
 void Window::minimize() noexcept
 {
-    if (m_Handle)
-        glfwIconifyWindow(m_Handle.get());
+    if (!m_Handle)
+        return;
+
+    VIGIL_LOG_TRACE("Window minimized");
+    glfwIconifyWindow(m_Handle.get());
 }
 
 void Window::toggleMaximize() noexcept
@@ -421,10 +448,13 @@ void Window::toggleMaximize() noexcept
         return;
 
     m_Drag = Drag::None;
-    if (isMaximized())
-        glfwRestoreWindow(m_Handle.get());
-    else
+    const bool maximizing = !isMaximized();
+    VIGIL_LOG_DEBUG("Window {}", maximizing ? "maximized" : "restored");
+
+    if (maximizing)
         glfwMaximizeWindow(m_Handle.get());
+    else
+        glfwRestoreWindow(m_Handle.get());
 }
 
 void Window::toggleFullscreen() noexcept
@@ -439,6 +469,9 @@ void Window::toggleFullscreen() noexcept
     {
         if (!m_Windowed.valid())
             return;
+
+        VIGIL_LOG_DEBUG("Exiting fullscreen -> restoring {}x{} at ({}, {})",
+                        m_Windowed.width, m_Windowed.height, m_Windowed.x, m_Windowed.y);
 
         if (std::exchange(m_Borderless, false))
             place(window, m_Windowed);
@@ -458,8 +491,16 @@ void Window::toggleFullscreen() noexcept
 
     m_WasMaximized = isMaximized(); // m_Windowed already holds the last normal geometry.
 
-    Rect screen{ .x=0, .y=0, .width=mode->width, .height=mode->height };
+    Rect screen{ .x = 0, .y = 0, .width = mode->width, .height = mode->height };
     glfwGetMonitorPos(monitor, &screen.x, &screen.y);
+
+#if defined(OS_WINDOWS)
+    // Prevent Windows DWM from triggering a black-screen exclusive fullscreen mode switch.
+    screen.height += 1;
+#endif
+
+    VIGIL_LOG_DEBUG("Entering fullscreen -> {}x{} at ({}, {})",
+                    screen.width, screen.height, screen.x, screen.y);
 
     if (m_OsFrame)
     {
@@ -468,9 +509,10 @@ void Window::toggleFullscreen() noexcept
         return;
     }
 
-    m_Borderless = true; // Before moving, so pollEvents() ignores the monitor-sized geometry.
+    m_Borderless = true; // Mark fullscreen first so pollEvents() doesn't overwrite our saved window size.
     if (m_WasMaximized)
-        glfwRestoreWindow(window); // A maximized window ignores explicit sizes.
+        glfwRestoreWindow(window);
+
     place(window, screen);
 }
 
@@ -526,6 +568,13 @@ void Window::updateInteraction() noexcept
 
     if (!down || isMaximized() || isFullscreen())
     {
+        if (m_Drag == Drag::Resize)
+        {
+            int w = 0, h = 0;
+            glfwGetWindowSize(window, &w, &h);
+            const Rect fb = framebufferRectOf(window);
+            VIGIL_LOG_TRACE("Window resized: {}x{} (framebuffer: {}x{})", w, h, fb.width, fb.height);
+        }
         m_Drag        = Drag::None;
         m_ResizeEdges = kEdgeNone;
         return;
@@ -586,9 +635,8 @@ void Window::clear(float r, float g, float b, float a) const
     if (!m_Handle)
         return;
 
-    int width = 0, height = 0;
-    glfwGetFramebufferSize(m_Handle.get(), &width, &height);
-    glViewport(0, 0, width, height);
+    const Rect fb = framebufferRectOf(m_Handle.get());
+    glViewport(0, 0, fb.width, fb.height);
     glClearColor(r, g, b, a);
     glClear(GL_COLOR_BUFFER_BIT);
 }
