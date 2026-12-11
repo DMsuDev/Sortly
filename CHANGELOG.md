@@ -41,6 +41,8 @@ The format is based on [Conventional Commits](https://www.conventionalcommits.or
   - Sync only runtime fonts during post-build and create an empty user themes directory
   - Refine window resize and state change log levels
 
+- **cmake**: Disable missing-field-initializers warning on GCC ([0332f12](https://github.com/DMsuDev/Sortly/commit/0332f12f7468234d18502ec572b6718124383ed1))
+
 ### 🚜 Refactor
 
 - **build**: Extract SortlyCore into libs/core ([45af3fb](https://github.com/DMsuDev/Sortly/commit/45af3fbef34374b3d4da0037ce219168db133e0d))
