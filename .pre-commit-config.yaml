@@ -133,9 +133,9 @@ repos:
         name: "Docs/Code: codespell"
         args:
           - --skip=*.lock,*.json,*.es.md,build,_deps
-          - --ignore-words-list=nd,ot,te,ThirdParty,SEH,Sortly
+          - --ignore-words-list=nd,ot,te,ThirdParty,SEH,Sortly,emrun,emsdk
         types_or: [markdown, text, c, c++]
-        files: ^(src/.*|include/.*|cmake/.*|docs/.*|CHANGELOG\.md|README(\..+)?\.md)$
+        files: ^(apps/.*|libs/.*|tests/.*|cmake/.*|scripts/.*|docs/.*|CHANGELOG\.md|README(\..+)?\.md)$
 
   # ==========================================================================
   # CI/CD & Security Validation

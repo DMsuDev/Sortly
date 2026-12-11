@@ -14,7 +14,7 @@ MD024:
 
 # Allow inline HTML (useful for badges, images, etc.)
 MD033:
-  allowed_elements: [strong, source, div, picture, img, a, br, hr, details, summary, b, td, table, tr, th, p]
+  allowed_elements: [strong, source, div, picture, img, sub, i, a, br, hr, details, summary, b, td, table, tr, th, p]
 
 # Allow bare URLs
 MD034: false
