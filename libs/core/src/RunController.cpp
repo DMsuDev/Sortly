@@ -229,4 +229,3 @@ bool RunController::allFinished() const
 }
 
 } // namespace Sortly
-
