@@ -1,0 +1,82 @@
+name: "Deploy Web (GitHub Pages)"
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "apps/web/**"
+      - "libs/core/**"
+      - "assets/**"
+      - "third_party/**"
+      - "cmake/**"
+      - "CMakeLists.txt"
+      - "CMakePresets.json"
+      - "VERSION"
+      - ".github/workflows/deploy-web.yml"
+
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages-deploy
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build Web Bundle
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          submodules: recursive
+
+      - name: Install Ninja
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends ninja-build
+
+      - name: Setup Emscripten
+        uses: mymindstorm/setup-emsdk@4528d102f7230f0e7b276855c01ea1159be0e984 #v16
+        with:
+          version: latest
+
+      - name: Configure (Release + LTO)
+        run: cmake --preset web-dist
+
+      - name: Build
+        run: cmake --build --preset web-dist --parallel
+
+      - name: Prepare static site with COOP/COEP Service Worker
+        run: |
+          mkdir -p _site
+          cp -r build/web-dist/bin/Release/* _site/
+
+          # Enable SharedArrayBuffer on GitHub Pages via coi-serviceworker
+          curl -fsSL https://raw.githubusercontent.com/gzuidhof/coi-serviceworker/master/coi-serviceworker.min.js \
+            -o _site/coi-serviceworker.min.js
+          sed -i '0,/<head>/{s|<head>|<head>\n  <script src="coi-serviceworker.min.js"></script>|}' _site/index.html
+          echo "Service worker added to _site/index.html"
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 #v5.0.0
+        with:
+          path: _site
+
+  deploy:
+    name: Deploy to GitHub Pages
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

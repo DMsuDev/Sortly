@@ -20,13 +20,12 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  BUILD_DIR: build
   PROJECT_NAME: Sortly
   RELEASE_TAG: ${{ github.event.release.tag_name || inputs.tag_name }}
 
 jobs:
   # ---------------------------------------------------------------------------
-  # Job 0: The tag must be strict SemVer and match the VERSION file
+  # Job 0: Validate tag and VERSION match
   # ---------------------------------------------------------------------------
   validate-tag:
     name: Validate tag and VERSION
@@ -52,10 +51,10 @@ jobs:
           fi
 
   # ---------------------------------------------------------------------------
-  # Job 1: Build and package the binaries for each target platform
+  # Job 1: Build and package Desktop binaries (Linux & Windows)
   # ---------------------------------------------------------------------------
-  build:
-    name: Build & Package (${{ matrix.os }})
+  build-desktop:
+    name: Build & Package (${{ matrix.platform }})
     needs: validate-tag
     timeout-minutes: 45
 
@@ -65,12 +64,16 @@ jobs:
         include:
           - os: ubuntu-latest
             platform: linux-x64
-            bin_dir: bin
+            configure_preset: linux-dist
+            build_preset: linux-dist
+            bin_dir: build/linux-dist/bin/Release
             exe: Sortly
 
           - os: windows-latest
             platform: windows-x64
-            bin_dir: bin/Release # Visual Studio adds the configuration folder
+            configure_preset: windows-vs-dist
+            build_preset: windows-vs-dist
+            bin_dir: build/windows-vs-dist/bin/Release
             exe: Sortly.exe
 
     runs-on: ${{ matrix.os }}
@@ -81,7 +84,7 @@ jobs:
           ref: ${{ env.RELEASE_TAG }}
           submodules: recursive
 
-      - name: Install system dependencies
+      - name: Install Linux system dependencies
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
@@ -97,21 +100,11 @@ jobs:
             libxkbcommon-dev
 
       - name: Configure
-        shell: bash
-        run: |
-          cmake \
-            -S . \
-            -B "${BUILD_DIR}" \
-            -DCMAKE_BUILD_TYPE=Release \
-            -DSORTLY_ENABLE_UNIT_TESTS=OFF \
-            -DSORTLY_ENABLE_LTO=ON \
-            ${{ runner.os == 'Linux' && '-G Ninja' || '' }}
+        run: cmake --preset "${{ matrix.configure_preset }}"
 
       - name: Build
-        shell: bash
-        run: cmake --build "${BUILD_DIR}" --config Release --parallel
+        run: cmake --build --preset "${{ matrix.build_preset }}" --parallel
 
-      # The app looks for assets/fonts next to the executable, so they ship together.
       - name: Stage package
         shell: bash
         run: |
@@ -119,8 +112,8 @@ jobs:
           echo "PACKAGE_NAME=${PACKAGE_NAME}" >> "$GITHUB_ENV"
 
           mkdir -p "${PACKAGE_NAME}"
-          cp "${BUILD_DIR}/${{ matrix.bin_dir }}/${{ matrix.exe }}" "${PACKAGE_NAME}/"
-          cp -r "${BUILD_DIR}/${{ matrix.bin_dir }}/assets" "${PACKAGE_NAME}/assets"
+          cp "${{ matrix.bin_dir }}/${{ matrix.exe }}" "${PACKAGE_NAME}/"
+          cp -r "${{ matrix.bin_dir }}/assets" "${PACKAGE_NAME}/assets"
           cp README.md LICENSE "${PACKAGE_NAME}/"
 
       - name: Package (tar.gz)
@@ -151,11 +144,62 @@ jobs:
           retention-days: 1
 
   # ---------------------------------------------------------------------------
-  # Job 2: Collect every platform's package and publish them in one shot
+  # Job 2: Build and package WebAssembly bundle
+  # ---------------------------------------------------------------------------
+  build-web:
+    name: Build & Package (web-wasm)
+    needs: validate-tag
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ env.RELEASE_TAG }}
+          submodules: recursive
+
+      - name: Install Ninja
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends ninja-build
+
+      - name: Setup Emscripten
+        uses: mymindstorm/setup-emsdk@4528d102f7230f0e7b276855c01ea1159be0e984 #v16
+        with:
+          version: latest
+
+      - name: Configure
+        run: cmake --preset web-dist
+
+      - name: Build
+        run: cmake --build --preset web-dist --parallel
+
+      - name: Stage & Package (zip)
+        run: |
+          PACKAGE_NAME="${PROJECT_NAME}-${RELEASE_TAG}-web"
+          mkdir -p "${PACKAGE_NAME}"
+          cp -r build/web-dist/bin/Release/* "${PACKAGE_NAME}/"
+          cp README.md LICENSE "${PACKAGE_NAME}/"
+
+          zip -r "${PACKAGE_NAME}.zip" "${PACKAGE_NAME}"
+          sha256sum "${PACKAGE_NAME}.zip" > "${PACKAGE_NAME}.zip.sha256"
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: package-web
+          path: |
+            *.zip
+            *.sha256
+          if-no-files-found: error
+          retention-days: 1
+
+  # ---------------------------------------------------------------------------
+  # Job 3: Collect all packages and publish to GitHub Release
   # ---------------------------------------------------------------------------
   publish:
     name: Publish to GitHub Release
-    needs: build
+    needs: [build-desktop, build-web]
     runs-on: ubuntu-latest
 
     permissions:
