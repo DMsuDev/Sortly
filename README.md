@@ -1,27 +1,14 @@
 <div align="center">
   <picture>
-    <img width="320" alt="sortly-logo" src="docs/assets/sortly-logo.png">
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/sortly-header-dark.svg">
+    <img width="760px" alt="Sortly - Sorting Algorithm Visualizer" src="docs/assets/sortly-header-light.svg">
   </picture>
-  <div>
-    <strong>Sorting Algorithm Visualizer built with C++</strong>
-  </div>
-
-  <div>
-    Cross-platform • Precomputed visualization • Minimal UI • Educational & interactive
-  </div>
-
-  <br>
-
-  <a href="https://dmsudev.github.io/Sortly/">
-    <img src="https://img.shields.io/static/v1?label=Live%20Demo&message=Launch%20in%20Browser&color=128575&labelColor=131b26&style=flat&logo=webassembly&logoColor=4fdbbf" alt="Launch Live Demo">
-  </a>
 </div>
 
 <div align="center">
 
 <br>
 
-![C++23](https://img.shields.io/badge/C%2B%2B-23-00599C?style=flat&logo=cplusplus&logoColor=white)
 [![License MIT](https://img.shields.io/github/license/DMsuDev/Sortly?style=flat&logo=open-source-initiative&label=License&logoColor=white)](https://github.com/DMsuDev/Sortly/blob/main/LICENSE)
 [![Sortly Version](https://img.shields.io/github/v/release/DMsuDev/Sortly?style=flat&label=Version&color=blue)](https://github.com/DMsuDev/Sortly/releases/latest)
 [![Sortly Build](https://github.com/DMsuDev/Sortly/actions/workflows/sortly-build.yml/badge.svg?event=push)](https://github.com/DMsuDev/Sortly/actions/workflows/sortly-build.yml)
