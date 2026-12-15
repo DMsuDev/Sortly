@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Sortly
+Comment=Sorting Algorithm Visualizer
+Exec=Sortly
+Icon=sortly
+Categories=Education;Science;ComputerScience;Development;
+Keywords=sorting;algorithm;visualizer;benchmark;data-structures;
+StartupWMClass=sortly

@@ -243,6 +243,14 @@ bool Window::create(int width, int height, const char* title, int minWidth, int 
     glfwWindowHint(GLFW_DECORATED, m_OsFrame ? GLFW_TRUE : GLFW_FALSE); // Otherwise: custom ImGui title bar.
     glfwWindowHint(GLFW_VISIBLE, GLFW_FALSE); // Shown once centered: no flash in a corner.
 
+#if defined(OS_LINUX)
+    #if GLFW_VERSION_MAJOR > 3 || (GLFW_VERSION_MAJOR == 3 && GLFW_VERSION_MINOR >= 4)
+        glfwWindowHintString(GLFW_WAYLAND_APP_ID, "sortly");
+    #endif
+    glfwWindowHintString(GLFW_X11_CLASS_NAME, "sortly");
+    glfwWindowHintString(GLFW_X11_INSTANCE_NAME, "sortly");
+#endif
+
     m_Handle.reset(glfwCreateWindow(width, height, title, nullptr, nullptr));
     if (!m_Handle)
     {
