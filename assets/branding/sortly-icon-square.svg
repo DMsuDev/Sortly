@@ -1,0 +1,91 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="linear-gradient-1" x1="0" y1="0" x2="0" y2="1024" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#252c37"/>
+      <stop offset="0.6482" stop-color="#1c222b"/>
+      <stop offset="1" stop-color="#14181f"/>
+    </linearGradient>
+    <radialGradient id="radial-gradient-1" cx="512.628" cy="469.248" r="555.769" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#1a212b"/>
+      <stop offset="0.7" stop-color="#12171e"/>
+      <stop offset="1" stop-color="#0d1117"/>
+    </radialGradient>
+    <filter id="filter-1" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur in="SourceGraphic" stdDeviation="16" result="blurWide"/><feGaussianBlur in="SourceGraphic" stdDeviation="6" result="blurTight"/><feMerge><feMergeNode in="blurWide"/><feMergeNode in="blurTight"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+    <linearGradient id="linear-gradient-2" x1="-740.743" y1="-48.68" x2="114.286" y2="806.349" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#48f5d2"/>
+      <stop offset="0.5" stop-color="#2ce6c3"/>
+      <stop offset="1" stop-color="#38d9c0"/>
+    </linearGradient>
+    <filter id="filter-2" x="-30%" y="-30%" width="170%" height="170%" color-interpolation-filters="sRGB"><feGaussianBlur in="SourceAlpha" stdDeviation="3"/><feOffset dx="4" dy="4"/><feComponentTransfer><feFuncA type="linear" slope="0.5"/></feComponentTransfer><feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+    <linearGradient id="linear-gradient-3" x1="254.238" y1="445.134" x2="459.207" y2="567.638" gradientUnits="userSpaceOnUse">
+      <stop offset="0.2029" stop-color="#57dbd0"/>
+      <stop offset="0.502" stop-color="#5db8e4"/>
+      <stop offset="0.6203" stop-color="#6498e9" data-vc-midpoint="0.42"/>
+      <stop offset="0.7837" stop-color="#6b78ee"/>
+      <stop offset="1" stop-color="#6b78ee"/>
+    </linearGradient>
+    <linearGradient id="linear-gradient-4" x1="617.63" y1="281.055" x2="353.388" y2="446.962" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#52dcc4"/>
+      <stop offset="0.5" stop-color="#5fb0da"/>
+      <stop offset="0.9096" stop-color="#6b73ea"/>
+    </linearGradient>
+    <linearGradient id="linear-gradient-5" x1="617.643" y1="174.347" x2="278.551" y2="386.326" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#4fe3c1"/>
+      <stop offset="0.55" stop-color="#5fa8d8"/>
+      <stop offset="1" stop-color="#6b73ea"/>
+    </linearGradient>
+    <linearGradient id="linear-gradient-6" x1="340.533" y1="353.772" x2="254.437" y2="417.96" gradientUnits="userSpaceOnUse">
+      <stop offset="0.1716" stop-color="#6b73ea" stop-opacity="0"/>
+      <stop offset="0.8623" stop-color="#4a3fb0" stop-opacity="0.95"/>
+    </linearGradient>
+    <linearGradient id="linear-gradient-7" x1="504.051" y1="446.891" x2="769.025" y2="575.594" gradientUnits="userSpaceOnUse">
+      <stop offset="0.0793" stop-color="#6b73ea"/>
+      <stop offset="0.4051" stop-color="#7f7af2"/>
+      <stop offset="0.8446" stop-color="#b388ff"/>
+    </linearGradient>
+    <linearGradient id="linear-gradient-8" x1="405.631" y1="734.579" x2="655.465" y2="583.165" gradientUnits="userSpaceOnUse">
+      <stop offset="0.0144" stop-color="#52d9c4"/>
+      <stop offset="0.5" stop-color="#6aa0e0"/>
+      <stop offset="0.9215" stop-color="#6b68e6"/>
+    </linearGradient>
+    <linearGradient id="linear-gradient-9" x1="383.427" y1="839.901" x2="785.712" y2="630.013" gradientUnits="userSpaceOnUse">
+      <stop offset="0.1016" stop-color="#4fe3c1"/>
+      <stop offset="0.45" stop-color="#63aedb"/>
+      <stop offset="0.7372" stop-color="#7d6df0"/>
+      <stop offset="0.9171" stop-color="#5a46c8"/>
+    </linearGradient>
+    <linearGradient id="linear-gradient-10" x1="698.715" y1="672.94" x2="758.844" y2="617.246" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#7b68ee" stop-opacity="0"/>
+      <stop offset="1" stop-color="#4a3fb0" stop-opacity="0.95"/>
+    </linearGradient>
+  </defs>
+  <title>app-icon-base.svg</title>
+  <g id="Layer_1" data-name="Layer 1">
+    <rect x="0" y="0" width="1024" height="1024" fill="url(#linear-gradient-1)"/>
+    <rect x="85.113" y="84.485" width="855.031" height="855.03" fill="url(#radial-gradient-1)" opacity="0.4"/>
+    <g transform="matrix(1 0 0 1 825.858 133.166)">
+      <g filter="url(#filter-1)">
+        <rect x="-740.743" y="-48.68" width="855.029" height="855.029" fill="none" stroke="url(#linear-gradient-2)" stroke-width="14"/>
+      </g>
+    </g>
+    <g transform="matrix(4 0 0 4 -32.90218542471995 -32.902177334422255)">
+      <g filter="url(#filter-2)">
+        <g transform="matrix(0.25 0 0 0.25 8.225546356179988 8.225544333605564)">
+          <g id="Logo">
+            <g id="sortly-logo.svg">
+              <path d="M452.569 602.091 L270.115 497.616 C254.47 488.531 246.646 473.138 246.646 451.434 L246.646 401.468 C246.646 387.336 252.096 374.092 259.694 364.113 C255.152 374.207 253.461 384.813 258.003 393.897 C263.554 405.002 273.888 413.765 287.529 424.937 L523.735 561.967 Z" fill="url(#linear-gradient-3)"/>
+              <polygon points="416.988,465.062 351.123,426.451 624.426,271.251 624.426,347.715" fill="url(#linear-gradient-4)"/>
+              <path d="M401.66 359.792 L287.529 424.937 C266.231 411.591 254.437 397.691 254.437 380.026 C254.437 373.208 256.196 368.357 259.694 364.113 C262.669 360.505 266.905 357.336 272.387 353.772 L376.135 294.648 L624.426 153.149 L624.426 232.641 Z" fill="url(#linear-gradient-5)"/>
+              <path d="M287.529 424.937 C266.231 411.591 254.437 397.691 254.437 380.026 C254.437 373.208 256.196 368.357 259.694 364.113 C262.669 360.505 266.905 357.336 272.387 353.772 L376.135 294.648 L401.66 359.792 Z" fill="url(#linear-gradient-6)"/>
+              <path d="M571.431 421.908 L753.885 526.384 C769.53 535.469 777.354 550.862 777.354 572.566 L777.354 622.532 C777.354 636.664 771.904 649.908 764.306 659.887 C768.848 649.793 770.539 639.187 765.997 630.103 C760.446 618.998 750.112 610.235 736.471 599.063 L500.265 462.033 Z" fill="url(#linear-gradient-7)"/>
+              <polygon points="607.012,558.938 672.877,597.549 399.574,752.749 399.574,676.285" fill="url(#linear-gradient-8)"/>
+              <path d="M622.34 664.208 L736.471 599.063 C757.769 612.409 769.563 626.309 769.563 643.974 C769.563 650.792 767.804 655.643 764.306 659.887 C761.331 663.496 757.095 666.664 751.613 670.228 L647.865 729.352 L399.574 870.851 L399.574 791.359 Z" fill="url(#linear-gradient-9)"/>
+              <path d="M736.471 599.063 C757.769 612.409 769.563 626.309 769.563 643.974 C769.563 650.792 767.804 655.643 764.306 659.887 C761.331 663.496 757.095 666.664 751.613 670.228 L647.865 729.352 L622.34 664.208 Z" fill="url(#linear-gradient-10)"/>
+            </g>
+          </g>
+        </g>
+      </g>
+    </g>
+  </g>
+</svg>
