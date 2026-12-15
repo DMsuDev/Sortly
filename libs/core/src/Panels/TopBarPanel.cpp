@@ -2,14 +2,16 @@
 // SPDX-License-Identifier: MIT
 
 #include "TopBarPanel.hpp"
+
+#include "Sortly/Icons.hpp"
+#include "Sortly/Kit/UiKit.hpp"
+#include "Sortly/Platform.hpp"
 #include "Sortly/Scaling.hpp"
 #include "Sortly/Theme/Palette.hpp"
 #include "Sortly/Theme/ThemeManager.hpp"
-
-#include "Sortly/Icons.hpp"
-#include "Sortly/Platform.hpp"
+#include "Sortly/Theme/UiTextures.hpp"
 #include "Sortly/Theme/UiTheme.hpp"
-#include "Sortly/Kit/UiKit.hpp"
+
 #include <sortrace/algorithms/registry.hpp>
 
 #include <imgui.h>
@@ -18,27 +20,57 @@
 #include <array>
 
 namespace Sortly {
-
 namespace {
 
 namespace palette = ui::palette;
 
-constexpr float kBarHeight = 60.0f; // Minimum; grows with the font (see barHeight()).
-constexpr float kMargin    = 20.0f;
-constexpr float kBadge     = 34.0f;
+// =============================================================================
+//  Configuration
+//  Sizes are unscaled; ui::scaled() is applied where they are used.
+// =============================================================================
+namespace layout {
 
-constexpr float kViewPadX = 14.0f; // Frame padding of the segmented buttons.
-constexpr float kViewPadY = 5.0f;
-constexpr float kViewGap  = 2.0f;
-constexpr float kViewPad  = 3.0f;  // Track padding around the segmented buttons.
+// Bar
+constexpr float kBarMinHeight = 60.0f;
+constexpr float kBarPaddingY  = 24.0f; // Space around the compact buttons.
 
-constexpr float kCtrlWidth  = 34.0f;
-constexpr float kCtrlGap    = 2.0f;
-constexpr float kCtrlMargin = 10.0f;
-constexpr float kDividerGap = 10.0f;
+// Brand (left)
+constexpr float kBrandMargin  = 20.0f;
+constexpr float kBadgeSize    = 34.0f;
+constexpr float kBrandTextGap = 5.0f;
+constexpr float kCaptionGap   = 1.0f;
 
-constexpr const char* kEnterFullscreenLabel = "Fullscreen";
-constexpr const char* kExitFullscreenLabel  = "Exit fullscreen";
+// Logo (kBadgeSize remains the clickable area)
+constexpr float kLogoSize       = 35.0f; // At rest.
+constexpr float kLogoHoverScale = 1.13f; // Scale multiplier on hover (e.g., 1.13 = +13%)
+constexpr int   kLogoAlpha      = 215;   // At rest; 255 on hover.
+constexpr float kHoverSpeed     = 16.0f; // Exponential ease-out rate (1/s).
+
+// View selector (center)
+constexpr float kViewPaddingX = 14.0f;
+constexpr float kViewPaddingY = 5.0f;
+constexpr float kViewGap      = 2.0f;
+constexpr float kTrackPadding = 3.0f;
+constexpr float kViewRound    = 9.0f;
+constexpr float kTrackRound   = 12.0f;
+
+// Window controls (right)
+constexpr float kControlWidth  = 34.0f;
+constexpr float kControlGap    = 2.0f;
+constexpr float kControlMargin = 10.0f;
+constexpr float kDividerGap    = 10.0f;
+
+} // namespace layout
+
+namespace text {
+
+constexpr const char* kTitle   = "Sortly";
+constexpr const char* kCaption = "SORTING LAB  \xC2\xB7  VISUALIZER";
+
+constexpr const char* kEnterFullscreen = "Fullscreen";
+constexpr const char* kExitFullscreen  = "Exit fullscreen";
+
+} // namespace text
 
 struct ViewOption
 {
@@ -47,178 +79,221 @@ struct ViewOption
     ViewMode    mode;
 };
 
-constexpr std::array<ViewOption, 4> kViewOptions = {{
+// Add or reorder entries here; the selector adapts on its own.
+constexpr auto kViewOptions = std::to_array<ViewOption>({
     { .label = ICON_SINGLE    "  Single",    .tooltip = "One algorithm, full size",    .mode = ViewMode::Single   },
     { .label = ICON_COLUMNS_2 "  Compare 2", .tooltip = "Two algorithms side by side", .mode = ViewMode::Compare2 },
     { .label = ICON_COLUMNS_3 "  Compare 3", .tooltip = "Three algorithms at once",    .mode = ViewMode::Compare3 },
     { .label = ICON_GRID      "  Compare 4", .tooltip = "Four algorithms in a grid",   .mode = ViewMode::Compare4 },
-}};
+});
+
+// =============================================================================
+//  Helpers
+// =============================================================================
 
 // Tall enough for the controls whatever the font size.
-float barHeight() { return std::max(ui::scaled(kBarHeight), ui::compactButtonHeight() + 24_scaled); }
-
-float centeredY(float height) { return (barHeight() - height) * 0.5f; }
-
-void drawLogo()
+[[nodiscard]] float barHeight()
 {
-    const float bar    = barHeight();
-    const float badge  = ui::scaled(kBadge);
-    const float margin = ui::scaled(kMargin);
+    return std::max(ui::scaled(layout::kBarMinHeight),
+                    ui::compactButtonHeight() + ui::scaled(layout::kBarPaddingY));
+}
 
-    const ImVec2 origin = ImGui::GetWindowPos();
-    ImDrawList*  dl     = ImGui::GetWindowDrawList();
+[[nodiscard]] float centeredY(float height) { return (barHeight() - height) * 0.5f; }
 
-    // The badge is the theme switch.
-    const ImVec2 badgePos(margin, (bar - badge) * 0.5f);
-    ImGui::SetCursorPos(badgePos);
+[[nodiscard]] float lineHeight(const auto& fontStyle)
+{
+    const ui::ScopedFont font(fontStyle);
+    return ImGui::GetTextLineHeight();
+}
+
+// Eases a 0..1 value toward the hover state of the last item.
+// Frame-rate independent; the state is stored per item ID.
+[[nodiscard]] float hoverProgress(bool hovered)
+{
+    float* progress = ImGui::GetStateStorage()->GetFloatRef(ImGui::GetItemID(), 0.0f);
+
+    // (exponential ease-out: 1 - e^(-k * dt))
+    const float blend = 1.0f - std::exp(-layout::kHoverSpeed * ImGui::GetIO().DeltaTime);
+    *progress = std::lerp(*progress, hovered ? 1.0f : 0.0f, blend);
+    return *progress;
+}
+
+// Draws an icon glyph centered inside a rectangle, on top of the last item.
+void drawCenteredIcon(const char* icon, ImVec2 min, ImVec2 max, ImU32 color, const auto& fontStyle)
+{
+    const ui::ScopedFont font(fontStyle);
+    const ImVec2 size = ImGui::CalcTextSize(icon);
+    const ImVec2 position((min.x + max.x - size.x) * 0.5f, (min.y + max.y - size.y) * 0.5f);
+    ImGui::GetWindowDrawList()->AddText(position, color, icon);
+}
+
+// =============================================================================
+//  Brand: logo badge (theme switch) and wordmark
+// =============================================================================
+void drawThemeBadge(ImVec2 position, float size)
+{
     const bool canSwitch = ui::ThemeManager::getThemeCount() > 1;
+
+    ImGui::SetCursorPos(position);
     ImGui::BeginDisabled(!canSwitch);
-    if (ImGui::InvisibleButton("##ThemeSwitch", ImVec2(badge, badge)))
+    if (ImGui::InvisibleButton("##ThemeSwitch", ImVec2(size, size)))
         ui::ThemeManager::requestNext();
     ImGui::EndDisabled();
 
-    const bool hovered = canSwitch && ImGui::IsItemHovered();
-    const bool held    = canSwitch && ImGui::IsItemActive();
+    const bool  hovered  = canSwitch && ImGui::IsItemHovered();
+    const float progress = hoverProgress(hovered);
+
     if (hovered)
         ImGui::SetMouseCursor(ImGuiMouseCursor_Hand);
     if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled | ImGuiHoveredFlags_ForTooltip))
         ui::setTooltip("%s", canSwitch ? "Switch theme" : "Only one theme available");
 
-    const ImVec2 min(origin.x + badgePos.x, origin.y + badgePos.y);
-    const ImVec2 max(min.x + badge, min.y + badge);
-    const float  rounding = 10_scaled;
+    const ImVec2 min = ImGui::GetItemRectMin();
+    const ImVec2 max = ImGui::GetItemRectMax();
 
-    float fill = 0.18f; // Idle
-    if (held) fill = 0.40f;
-    else if (hovered) fill = 0.30f;
-
-    const float  border   = hovered ? 0.90f : 0.50f;
-    dl->AddRectFilled(min, max, ui::toU32(palette::withAlpha(palette::getColor(palette::Color::Accent), fill)), rounding);
-    dl->AddRect(min, max, ui::toU32(palette::withAlpha(palette::getColor(palette::Color::Accent), border)), rounding);
-
-    float titleHeight = 0.0f;
+    if (!ui::textures::Logo.valid())
     {
-        const ui::ScopedFont font(ui::fonts::Title);
-        const ImVec2 icon = ImGui::CalcTextSize(ICON_CHART);
-        titleHeight = ImGui::GetTextLineHeight();
-        dl->AddText(ImVec2(min.x + (badge - icon.x) * 0.5f, min.y + (badge - icon.y) * 0.5f),
-                    palette::getColorU32(palette::Color::Accent), ICON_CHART);
+        drawCenteredIcon(ICON_CHART, min, max, palette::getColorU32(palette::Color::Accent),
+                         ui::fonts::Title);
+        return;
     }
 
-    float captionHeight = 0.0f;
-    {
-        const ui::ScopedFont font(ui::fonts::Label);
-        captionHeight = ImGui::GetTextLineHeight();
-    }
+    const ImVec2 center((min.x + max.x) * 0.5f, (min.y + max.y) * 0.5f);
+    const float  scale = std::lerp(1.0f, layout::kLogoHoverScale, progress);
+    const float  half  = 0.5f * ui::scaled(layout::kLogoSize * scale);
+    const int    alpha =
+        static_cast<int>(std::lerp(static_cast<float>(layout::kLogoAlpha), 255.0f, progress));
 
-    const float textX = margin + badge + 10_scaled;
-    ImGui::SetCursorPos(ImVec2(textX, centeredY(titleHeight + captionHeight)));
-    {
-        const ui::ScopedFont font(ui::fonts::Title);
-        ImGui::TextUnformatted("Sortly");
-    }
-
-    ImGui::SetCursorPosX(textX);
-    ImGui::SetCursorPosY(ImGui::GetCursorPosY() - ImGui::GetStyle().ItemSpacing.y + 1_scaled);
-    const ui::ScopedFont font(ui::fonts::Label);
-    ImGui::TextDisabled("SORTING LAB  \xC2\xB7  VISUALIZER");
+    ImGui::GetWindowDrawList()->AddImage(
+        ui::textures::Logo.id(), ImVec2(center.x - half, center.y - half),
+        ImVec2(center.x + half, center.y + half), ImVec2(0.0f, 0.0f), ImVec2(1.0f, 1.0f),
+        IM_COL32(255, 255, 255, alpha));
 }
 
-// Segmented control: a rounded track with the active view highlighted.
-void drawViewSelector(UiContext& ctx)
+void drawWordmark(float x)
 {
-    RunSettings& settings = ctx.settings;
+    const float titleHeight = lineHeight(ui::fonts::Title);
+    const float gap         = ui::scaled(layout::kCaptionGap);
+    const float y           = centeredY(titleHeight + gap + lineHeight(ui::fonts::Label));
 
-    // Width and height follow the font: a bigger font grows the buttons instead of overflowing them.
-    ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, ui::scaled(kViewPadX, kViewPadY));
-    ImGui::PushStyleVar(ImGuiStyleVar_FrameRounding, 9_scaled);
+    ImGui::SetCursorPos(ImVec2(x, y));
+    {
+        const ui::ScopedFont font(ui::fonts::Title);
+        ImGui::TextUnformatted(text::kTitle);
+    }
 
-    ImVec2 size(0.0f, ui::compactButtonHeight()); // Equal-width segments: the widest label decides.
+    ImGui::SetCursorPos(ImVec2(x, y + titleHeight + gap));
+    const ui::ScopedFont font(ui::fonts::Label);
+    ImGui::TextDisabled("%s", text::kCaption);
+}
+
+void drawBrand()
+{
+    const float size   = ui::scaled(layout::kBadgeSize);
+    const float margin = ui::scaled(layout::kBrandMargin);
+
+    drawThemeBadge(ImVec2(margin, centeredY(size)), size);
+    drawWordmark(margin + size + ui::scaled(layout::kBrandTextGap));
+}
+
+// =============================================================================
+//  View selector: segmented control on a rounded track
+// =============================================================================
+
+// Equal-width segments: the widest label decides, and bigger fonts grow them.
+[[nodiscard]] ImVec2 segmentSize()
+{
+    ImVec2 size(0.0f, ui::compactButtonHeight());
     for (const ViewOption& option : kViewOptions)
     {
         const ImVec2 natural = ui::calculateButtonSize(option.label, ui::fonts::Body);
         size.x = std::max(size.x, natural.x);
         size.y = std::max(size.y, natural.y);
     }
+    return size;
+}
 
-    const float gap   = ui::scaled(kViewGap);
-    const float pad   = ui::scaled(kViewPad);
-    const auto  count = static_cast<float>(kViewOptions.size());
-    const float total = size.x * count + gap * (count - 1.0f);
+void drawViewButton(UiContext& ctx, const ViewOption& option, ImVec2 size)
+{
+    RunSettings& settings  = ctx.settings;
+    const bool   active    = settings.view == option.mode;
+    const bool   available = RunSettings::isViewAvailable(option.mode);
+
+    bool pressed = false;
+    {
+        const ui::ScopedColor transparent(ImGuiCol_Button, ImVec4(0.0f, 0.0f, 0.0f, 0.0f), !active);
+        ImGui::BeginDisabled(!available);
+        pressed = ui::iconButton(option.label, size,
+                                 active ? ui::ButtonKind::Primary : ui::ButtonKind::Secondary,
+                                 ui::fonts::Body);
+        ImGui::EndDisabled();
+    }
+
+    if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled | ImGuiHoveredFlags_ForTooltip))
+    {
+        if (available)
+            ui::setTooltip("%s", option.tooltip);
+        else
+            ui::setTooltip("Needs %zu algorithms; only %zu are implemented so far.",
+                           slotCount(option.mode), sortrace::algorithms().size());
+    }
+
+    if (!pressed || active)
+        return;
+
+    settings.setView(option.mode);
+    if (settings.complete())
+        ctx.run.requestStart(settings);
+}
+
+void drawViewSelector(UiContext& ctx)
+{
+    ImGui::PushStyleVar(ImGuiStyleVar_FramePadding,
+                        ui::scaled(layout::kViewPaddingX, layout::kViewPaddingY));
+    ImGui::PushStyleVar(ImGuiStyleVar_FrameRounding, ui::scaled(layout::kViewRound));
+
+    const ImVec2 size    = segmentSize();
+    const float  gap     = ui::scaled(layout::kViewGap);
+    const float  padding = ui::scaled(layout::kTrackPadding);
+    const auto   count   = static_cast<float>(kViewOptions.size());
+    const float  total   = size.x * count + gap * (count - 1.0f);
 
     ImGui::SetCursorPos(ImVec2((ImGui::GetWindowWidth() - total) * 0.5f, centeredY(size.y)));
 
     const ImVec2 origin = ImGui::GetCursorScreenPos();
     ImGui::GetWindowDrawList()->AddRectFilled(
-        ImVec2(origin.x - pad, origin.y - pad), ImVec2(origin.x + total + pad, origin.y + size.y + pad),
-        palette::getColorU32(palette::Color::Track), 12_scaled);
+        ImVec2(origin.x - padding, origin.y - padding),
+        ImVec2(origin.x + total + padding, origin.y + size.y + padding),
+        palette::getColorU32(palette::Color::Track), ui::scaled(layout::kTrackRound));
 
     for (std::size_t i = 0; i < kViewOptions.size(); ++i)
     {
         if (i > 0)
             ImGui::SameLine(0.0f, gap);
-
-        const ViewOption& option    = kViewOptions[i];
-        const bool        active    = settings.view == option.mode;
-        const bool        available = RunSettings::isViewAvailable(option.mode);
-
-        bool pressed = false;
-        {
-            const ui::ScopedColor transparent(ImGuiCol_Button, ImVec4(0.0f, 0.0f, 0.0f, 0.0f), !active);
-            ImGui::BeginDisabled(!available);
-            pressed = ui::iconButton(option.label, size,
-                                     active ? ui::ButtonKind::Primary : ui::ButtonKind::Secondary,
-                                     ui::fonts::Body);
-            ImGui::EndDisabled();
-        }
-
-        if (pressed && !active)
-        {
-            settings.setView(option.mode);
-            if (settings.complete())
-                ctx.run.requestStart(settings);
-        }
-
-        if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled | ImGuiHoveredFlags_ForTooltip))
-        {
-            if (available)
-                ui::setTooltip("%s", option.tooltip);
-            else
-                ui::setTooltip("Needs %zu algorithms; only %zu are implemented so far.",
-                                  slotCount(option.mode), sortrace::algorithms().size());
-        }
+        drawViewButton(ctx, kViewOptions[i], size);
     }
+
     ImGui::PopStyleVar(2);
 }
 
-// Flat, icon-only button (minimize / maximize / close).
-bool windowButton(const char* id, const char* tooltip, const char* icon, float height, bool close = false)
+// =============================================================================
+//  Window controls: [Fullscreen] | [minimize] [maximize] [close]
+//  With an OS frame (Wayland) only the fullscreen pill is drawn.
+// =============================================================================
+
+// Flat, icon-only button.
+[[nodiscard]] bool windowButton(const char* id, const char* tooltip, const char* icon,
+                                float height, bool isClose = false)
 {
-    const ui::ScopedColor idle (ImGuiCol_Button,        ImVec4(0.0f, 0.0f, 0.0f, 0.0f));
-    const ui::ScopedColor hover(ImGuiCol_ButtonHovered, palette::getColor(palette::Color::CloseHover), close);
-    const ui::ScopedColor press(ImGuiCol_ButtonActive,  palette::getColor(palette::Color::CloseActive), close);
+    const ui::ScopedColor idle (ImGuiCol_Button, ImVec4(0.0f, 0.0f, 0.0f, 0.0f));
+    const ui::ScopedColor hover(ImGuiCol_ButtonHovered, palette::getColor(palette::Color::CloseHover), isClose);
+    const ui::ScopedColor press(ImGuiCol_ButtonActive,  palette::getColor(palette::Color::CloseActive), isClose);
 
-    const bool pressed = ImGui::Button(id, ImVec2(ui::scaled(kCtrlWidth), height));
+    const bool pressed     = ImGui::Button(id, ImVec2(ui::scaled(layout::kControlWidth), height));
+    const bool highlighted = isClose && (ImGui::IsItemHovered() || ImGui::IsItemActive());
+    const ImU32 color      = highlighted ? IM_COL32_WHITE : ImGui::GetColorU32(ImGuiCol_Text);
 
-    const ImVec2 min = ImGui::GetItemRectMin();
-    const ImVec2 max = ImGui::GetItemRectMax();
-    const ImVec2 center((min.x + max.x) * 0.5f, (min.y + max.y) * 0.5f);
-
-    const bool hovered = ImGui::IsItemHovered();
-    const bool active  = ImGui::IsItemActive();
-
-    // const ImU32 color = ImGui::GetColorU32(ImGuiCol_Text);
-    const ImU32 color = close && (hovered || active)
-        ? IM_COL32(255, 255, 255, 255)
-        : ImGui::GetColorU32(ImGuiCol_Text);
-
-    const ui::ScopedFont font(ui::fonts::Body);
-    const ImVec2 textSize = ImGui::CalcTextSize(icon);
-
-    ImGui::GetWindowDrawList()->AddText(
-        ImVec2(center.x - textSize.x * 0.5f, center.y - textSize.y * 0.5f),
-        color,
-        icon);
+    drawCenteredIcon(icon, ImGui::GetItemRectMin(), ImGui::GetItemRectMax(), color, ui::fonts::Body);
 
     if (ImGui::IsItemHovered(ImGuiHoveredFlags_ForTooltip))
         ui::setTooltip("%s", tooltip);
@@ -226,48 +301,22 @@ bool windowButton(const char* id, const char* tooltip, const char* icon, float h
     return pressed;
 }
 
-// [Fullscreen pill] | [minimize] [maximize] [close]
-// When the OS draws the frame (Wayland) only the fullscreen pill is shown: the frame has the rest.
-void drawWindowControls()
+void drawFullscreenPill(ImVec2 size)
 {
-    const bool hasFullscreen = Platform::canToggleFullscreen();
-    const bool hasFrameCtrls = !Platform::hasNativeFrame();
+    const bool fullscreen = Platform::isFullscreen();
 
-    if (!hasFullscreen && !hasFrameCtrls)
-        return;
+    if (ui::pillButton("##Fullscreen", fullscreen ? text::kExitFullscreen : text::kEnterFullscreen,
+                       fullscreen ? ICON_MINIMIZE_2 : ICON_FULLSCREEN,
+                       palette::getColor(palette::Color::Accent), size))
+        Platform::toggleFullscreen();
 
-    const float height  = ui::compactButtonHeight();
-    const float gap     = ui::scaled(kCtrlGap);
-    const float divider = ui::scaled(kDividerGap);
+    if (ImGui::IsItemHovered(ImGuiHoveredFlags_ForTooltip))
+        ui::setTooltip("%s (F11)", fullscreen ? "Leave fullscreen" : "Fill the whole screen");
+}
 
-    // Sized for the longer label, so the group never shifts when the label changes.
-    const float pillWidth     = hasFullscreen ? ui::pillButtonWidth(kExitFullscreenLabel, ICON_MINIMIZE_2) : 0.0f;
-    const float controlsWidth = hasFrameCtrls ? ui::scaled(kCtrlWidth) * 3.0f + gap * 2.0f : 0.0f;
-    const float sepWidth      = (hasFullscreen && hasFrameCtrls) ? (divider * 2.0f + 1_scaled) : 0.0f;
-    const float total         = pillWidth + sepWidth + controlsWidth;
-
-    ImGui::SetCursorPos(ImVec2(ImGui::GetWindowWidth() - ui::scaled(kCtrlMargin) - total, centeredY(height)));
-
-    if (hasFullscreen)
-    {
-        const bool fullscreen = Platform::isFullscreen();
-        if (ui::pillButton("##Fullscreen", fullscreen ? kExitFullscreenLabel : kEnterFullscreenLabel,
-                           fullscreen ? ICON_MINIMIZE_2 : ICON_FULLSCREEN,
-                           palette::getColor(palette::Color::Accent), ImVec2(pillWidth, height)))
-            Platform::toggleFullscreen();
-        if (ImGui::IsItemHovered(ImGuiHoveredFlags_ForTooltip))
-            ui::setTooltip("%s (F11)", fullscreen ? "Leave fullscreen" : "Fill the whole screen");
-    }
-
-    if (!hasFrameCtrls)
-        return;
-
-    if (hasFullscreen)
-    {
-        ImGui::SameLine(0.0f, divider);
-        ui::verticalDivider(height);
-        ImGui::SameLine(0.0f, divider);
-    }
+void drawFrameButtons(float height)
+{
+    const float gap = ui::scaled(layout::kControlGap);
 
     if (windowButton("##Minimize", "Minimize", ICON_MINUS, height))
         Platform::minimize();
@@ -283,25 +332,66 @@ void drawWindowControls()
         Platform::requestClose();
 }
 
+void drawWindowControls()
+{
+    const bool hasFullscreen = Platform::canToggleFullscreen();
+    const bool hasButtons    = !Platform::hasNativeFrame();
+
+    if (!hasFullscreen && !hasButtons)
+        return;
+
+    const float height  = ui::compactButtonHeight();
+    const float divider = ui::scaled(layout::kDividerGap);
+
+    // Sized for the longer label, so the group never shifts when the label changes.
+    const float pillWidth =
+        hasFullscreen ? ui::pillButtonWidth(text::kExitFullscreen, ICON_MINIMIZE_2) : 0.0f;
+    const float buttonsWidth =
+        hasButtons ? ui::scaled(layout::kControlWidth) * 3.0f + ui::scaled(layout::kControlGap) * 2.0f : 0.0f;
+    const float dividerWidth = (hasFullscreen && hasButtons) ? divider * 2.0f + 1_scaled : 0.0f;
+    const float total        = pillWidth + dividerWidth + buttonsWidth;
+
+    ImGui::SetCursorPos(ImVec2(ImGui::GetWindowWidth() - ui::scaled(layout::kControlMargin) - total,
+                               centeredY(height)));
+
+    if (hasFullscreen)
+        drawFullscreenPill(ImVec2(pillWidth, height));
+
+    if (hasFullscreen && hasButtons)
+    {
+        ImGui::SameLine(0.0f, divider);
+        ui::verticalDivider(height);
+        ImGui::SameLine(0.0f, divider);
+    }
+
+    if (hasButtons)
+        drawFrameButtons(height);
+}
+
+// Free space in the bar moves the window; double click maximizes it.
+// With an OS frame, the OS handles both.
+void handleWindowDrag()
+{
+    if (Platform::hasNativeFrame() || !ImGui::IsWindowHovered() || ImGui::IsAnyItemHovered() ||
+        !ImGui::IsMouseClicked(ImGuiMouseButton_Left))
+        return;
+
+    if (ImGui::IsMouseDoubleClicked(ImGuiMouseButton_Left))
+        Platform::toggleMaximize();
+    else
+        Platform::beginWindowDrag();
+}
+
 } // namespace
 
 void TopBarPanel::draw(UiContext& ctx)
 {
     ImGui::BeginChild("TopBar", ImVec2(0.0f, barHeight()), ImGuiChildFlags_None);
 
-    drawLogo();
+    drawBrand();
     drawViewSelector(ctx);
     drawWindowControls();
-
-    // Free space in the bar moves the window; double click maximizes it. With an OS frame, the OS does both.
-    if (!Platform::hasNativeFrame() && ImGui::IsWindowHovered() && !ImGui::IsAnyItemHovered() &&
-        ImGui::IsMouseClicked(ImGuiMouseButton_Left))
-    {
-        if (ImGui::IsMouseDoubleClicked(ImGuiMouseButton_Left))
-            Platform::toggleMaximize();
-        else
-            Platform::beginWindowDrag();
-    }
+    handleWindowDrag();
 
     ImGui::EndChild();
 }
