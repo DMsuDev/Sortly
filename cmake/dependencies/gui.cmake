@@ -79,4 +79,22 @@ block(SCOPE_FOR VARIABLES POLICIES)
   set_target_properties(SortlyImPlot PROPERTIES FOLDER "third_party")
   sortly_disable_third_party_warnings(SortlyImPlot)
 
+  # ----------------------------------------------------------------------------
+  #  stb_image (isolated translation unit so strict warnings don't touch it)
+  # ----------------------------------------------------------------------------
+  set(_stb_impl "${CMAKE_CURRENT_BINARY_DIR}/generated/stb_image_impl.cpp")
+  file(WRITE "${_stb_impl}"
+    "#define STB_IMAGE_IMPLEMENTATION\n"
+    "#include <stb_image.h>\n"
+  )
+
+  add_library(SortlyStbImage STATIC "${_stb_impl}")
+  add_library(Sortly::StbImage ALIAS SortlyStbImage)
+
+  target_include_directories(SortlyStbImage SYSTEM PUBLIC
+    "${SORTLY_THIRD_PARTY_DIR}/stb"
+  )
+  set_target_properties(SortlyStbImage PROPERTIES FOLDER "third_party")
+  sortly_disable_third_party_warnings(SortlyStbImage)
+
 endblock()
