@@ -7,6 +7,7 @@
 #include "Sortly/System.hpp"
 #include "Sortly/Theme/Palette.hpp"
 #include "Sortly/Theme/ThemeManager.hpp"
+#include "Sortly/Theme/UiTextures.hpp"
 
 #include "Panels/ControlsPanel.hpp"
 #include "Panels/SummaryPanel.hpp"
@@ -110,6 +111,8 @@ bool GuiApplication::init()
         if (!Platform::init(kWindowWidth, kWindowHeight, kWindowTitle, kMinWidth, kMinHeight))
             return false;
 
+        ui::loadTextures();
+
         // Adding a screen section = one new IPanel (with its dock) + one line here.
         m_Panels.push_back(std::make_unique<TopBarPanel>());
         m_Panels.push_back(std::make_unique<ControlsPanel>());
@@ -171,6 +174,7 @@ void GuiApplication::teardown() noexcept
     // Newest first. Every step is safe to repeat, so this can run from
     // a failed init(), from the destructor, or after run().
     m_Panels.clear();
+    ui::unloadTextures();
     Platform::shutdown();
     m_Initialized = false;
 }
