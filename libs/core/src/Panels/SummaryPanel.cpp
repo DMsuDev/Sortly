@@ -150,7 +150,7 @@ void drawBarChart(std::span<const Run> runs, Metric metric, float height)
     for (int line = 0; line <= 3; ++line)
     {
         const float y = bottom - areaH * static_cast<float>(line) / 3.0f;
-        dl->AddLine(ImVec2(pos.x + padX, y), ImVec2(pos.x + width - padX, y), ui::toU32(ImVec4(1, 1, 1, 0.06f)));
+        dl->AddLine(ImVec2(pos.x + padX, y), ImVec2(pos.x + width - padX, y), palette::getColorU32(palette::Color::Border));
     }
 
     double maxValue = 0.0;
