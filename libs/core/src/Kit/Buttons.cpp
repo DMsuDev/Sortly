@@ -15,6 +15,12 @@ namespace {
 constexpr float kGlyphGap  = 8.0f;
 constexpr float kGlyphPadX = 14.0f;
 
+// chip metrics, measured from its left edge.
+constexpr float kChipDotX      = 14.0f;
+constexpr float kChipDotRadius = 4.0f;
+constexpr float kChipTextX     = 28.0f;
+constexpr float kChipPadRight  = 6.0f;
+
 // Padding added to one text line to get a compact button height.
 constexpr float kCompactPadY = 12.0f;
 
@@ -52,6 +58,35 @@ bool iconButton(const char* label, const ImVec2& size, ButtonKind kind, ImFont* 
     const ScopedFont  scoped (font ? font : fonts::Heading);
 
     return ImGui::Button(label, size);
+}
+
+bool chip(const char* label, const ImVec4& accent, bool selected, const ImVec2& size)
+{
+    const ScopedColor base   (ImGuiCol_Button,        palette::withAlpha(accent, selected ? 0.18f : 0.06f));
+    const ScopedColor hovered(ImGuiCol_ButtonHovered, palette::withAlpha(accent, selected ? 0.26f : 0.14f));
+    const ScopedColor active (ImGuiCol_ButtonActive,  palette::withAlpha(accent, 0.32f));
+    const ScopedColor border (ImGuiCol_Border,        palette::withAlpha(accent, selected ? 0.8f : 0.0f));
+
+    // A native button keeps keyboard focus, hover and the disabled state; only its content is custom.
+    ImGui::PushID(label);
+    ImGui::PushStyleVar(ImGuiStyleVar_FrameBorderSize, scaled(1.0f));
+    const bool pressed = ImGui::Button("##Chip", size);
+    ImGui::PopStyleVar();
+    ImGui::PopID();
+
+    const ImVec2 min  = ImGui::GetItemRectMin();
+    const ImVec2 max  = ImGui::GetItemRectMax();
+    const float  midY = (min.y + max.y) * 0.5f;
+
+    ImDrawList* dl = ImGui::GetWindowDrawList();
+    dl->AddCircleFilled(ImVec2(min.x + scaled(kChipDotX), midY), scaled(kChipDotRadius),
+                        ImGui::GetColorU32(palette::withAlpha(accent, selected ? 1.0f : 0.45f)));
+    dl->PushClipRect(min, ImVec2(max.x - scaled(kChipPadRight), max.y), true);
+    dl->AddText(ImVec2(min.x + scaled(kChipTextX), midY - ImGui::GetTextLineHeight() * 0.5f),
+                ImGui::GetColorU32(ImGuiCol_Text), label);
+    dl->PopClipRect();
+
+    return pressed;
 }
 
 float pillButtonWidth(std::string_view label, std::string_view icon)

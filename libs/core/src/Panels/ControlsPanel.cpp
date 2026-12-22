@@ -49,28 +49,18 @@ bool drawAlgorithmList(RunSettings& settings)
         // With several slots, a full selection must be released before another algorithm can join.
         const bool locked = !selected && settings.algorithms.size() >= settings.capacity() && settings.capacity() > 1;
 
-        int colorPushes = 0;
-        if (selected)
-        {
-            const ImVec4 color = ui::palette::getSlotColor(static_cast<std::size_t>(found - settings.algorithms.begin()));
-            ImGui::PushStyleColor(ImGuiCol_CheckMark, color);
-            ImGui::PushStyleColor(ImGuiCol_FrameBg, ui::palette::withAlpha(color, 0.22f));
-            ImGui::PushStyleColor(ImGuiCol_Border, ui::palette::withAlpha(color, 0.7f));
-            colorPushes = 3;
-        }
+        const ImVec4 accent = selected
+            ? ui::palette::getSlotColor(static_cast<std::size_t>(found - settings.algorithms.begin()))
+            : ui::palette::getColor(ui::palette::Color::Muted);
 
         ImGui::BeginDisabled(locked);
         char label[128];
         const auto [out, _] = std::format_to_n(label, sizeof(label) - 1, "{}", info.meta.name);
         *out = '\0';
 
-        bool checked = selected;
-        if (ImGui::Checkbox(label, &checked))
+        if (ui::chip(label, accent, selected, ImVec2(-1.0f, ImGui::GetFrameHeight())))
             changed |= settings.toggle(info.type);
         ImGui::EndDisabled();
-
-        if (colorPushes > 0)
-            ImGui::PopStyleColor(colorPushes);
     }
 
     if (!settings.complete())

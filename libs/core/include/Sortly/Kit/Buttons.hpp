@@ -23,6 +23,11 @@ enum class ButtonKind { Primary, Secondary };
 bool iconButton(const char* label, const ImVec2& size, ButtonKind kind = ButtonKind::Secondary,
                 ImFont* font = nullptr);
 
+/// @brief Selectable entry with a dot and a name. @p accent colors the dot, the fill and, when
+/// selected, the outline.
+/// @param label Visible text, also the ID.
+bool chip(const char* label, const ImVec4& accent, bool selected, const ImVec2& size);
+
 /// @brief Width a pill with @p label and @p icon needs; use it to size and align the button.
 [[nodiscard]] float pillButtonWidth(std::string_view label, std::string_view icon);
 
