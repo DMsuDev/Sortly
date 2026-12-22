@@ -29,18 +29,6 @@ void drawUnformattedColored(std::string_view text, const ImVec4& color)
 
 } // namespace
 
-std::string formatCount(std::uint64_t value)
-{
-    std::string digits = std::to_string(value);
-    const std::size_t commas = (digits.size() - 1) / 3;
-    if (commas > 0)
-        digits.reserve(digits.size() + commas);
-
-    for (std::size_t i = digits.size(); i > 3; i -= 3)
-        digits.insert(i - 3, ",");
-    return digits;
-}
-
 void centeredText(std::string_view text, const ImVec4& color, ImFont* font)
 {
     if (text.empty())

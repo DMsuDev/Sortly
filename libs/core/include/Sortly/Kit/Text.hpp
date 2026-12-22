@@ -5,14 +5,9 @@
 
 #include <imgui.h>
 
-#include <cstdint>
-#include <string>
 #include <string_view>
 
 namespace Sortly::ui {
-
-/// @brief Thousands-separated integer, e.g. 1234567 -> "1,234,567".
-[[nodiscard]] std::string formatCount(std::uint64_t value);
 
 /// @brief Draws @p text horizontally centered in the remaining width of the current line.
 void centeredText(std::string_view text, const ImVec4& color, ImFont* font = nullptr);

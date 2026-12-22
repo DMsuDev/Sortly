@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 #include "Sortly/Model/Metric.hpp"
-#include "Sortly/Kit/Text.hpp"
+#include "Sortly/Model/Format.hpp"
 
 #include <iterator>
 #include <utility>

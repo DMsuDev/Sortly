@@ -9,6 +9,7 @@
 #include "Sortly/Theme/UiTheme.hpp"
 
 #include "Sortly/Icons.hpp"
+#include "Sortly/Model/Format.hpp"
 #include "Sortly/Model/Metric.hpp"
 #include "Sortly/Scaling.hpp"
 #include "Sortly/SortTypes.hpp"
