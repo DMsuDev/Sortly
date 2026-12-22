@@ -119,7 +119,8 @@ const std::vector<RowLayout>& candidateLayouts(std::size_t count)
     }
 }
 
-constexpr float kPlotAspect = 1.7f;
+constexpr float kPlotAspect        = 1.7f;
+constexpr float kCompactCardHeight = 300.0f; // Smallest a card gets in the one-column view.
 
 float layoutScore(const RowLayout& rows, const ImVec2& area, float gapX, float gapY)
 {
@@ -176,11 +177,25 @@ void drawGrid(const RunController& run, const RunVisuals& visuals, const ImVec2&
     }
 }
 
+// One card per row, tall enough to read; the caller scrolls what does not fit.
+void drawColumn(const RunController& run, const RunVisuals& visuals, float height)
+{
+    const auto  runs  = run.runs();
+    const auto  count = static_cast<float>(runs.size());
+    const float width = ImGui::GetContentRegionAvail().x;
+    const float share = (height - ImGui::GetStyle().ItemSpacing.y * (count - 1.0f)) / count;
+    const float cardH = std::min(std::max(share, ui::scaled(kCompactCardHeight)), ui::maxUsefulCardHeight(width));
+
+    for (std::size_t slot = 0; slot < runs.size(); ++slot)
+        ui::drawRunCard(slot, runs[slot], visuals.visualFor(runs[slot]), ImVec2(width, cardH));
+}
+
 } // namespace
 
 void VisualizationPanel::draw(UiContext& ctx)
 {
-    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ui::scaled(22.0f, 18.0f));
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding,
+                        ctx.compact ? ui::scaled(14.0f, 12.0f) : ui::scaled(22.0f, 18.0f));
     ImGui::BeginChild("Visualization", ImVec2(ctx.width, ctx.height),
                       ImGuiChildFlags_Borders | ImGuiChildFlags_AlwaysUseWindowPadding,
                       ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse);
@@ -204,7 +219,18 @@ void VisualizationPanel::draw(UiContext& ctx)
 
         const float legendH = ui::scaled(34.0f);
         const ImVec2 avail  = ImGui::GetContentRegionAvail();
-        drawGrid(ctx.run, ctx.visuals, ImVec2(avail.x, std::max(ui::scaled(120.0f), avail.y - legendH)));
+        const float  gridH = std::max(ui::scaled(120.0f), avail.y - legendH);
+        if (ctx.compact)
+        {
+            // Only the cards scroll: the title, the playback buttons and the legend stay put.
+            ImGui::BeginChild("##Cards", ImVec2(0.0f, gridH));
+            drawColumn(ctx.run, ctx.visuals, gridH);
+            ImGui::EndChild();
+        }
+        else
+        {
+            drawGrid(ctx.run, ctx.visuals, ImVec2(avail.x, gridH));
+        }
 
         ImGui::Spacing();
         drawLegend();

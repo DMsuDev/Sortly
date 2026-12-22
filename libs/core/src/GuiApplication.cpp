@@ -32,8 +32,8 @@ namespace {
 
 constexpr int         kWindowWidth   = 1440;
 constexpr int         kWindowHeight  = 900;
-constexpr int         kMinWidth      = 900;
-constexpr int         kMinHeight     = 720;
+constexpr int         kMinWidth      = 390;
+constexpr int         kMinHeight     = 640;
 constexpr const char* kWindowTitle   = "Sortly - Sorting Lab";
 constexpr const char* kWorkspaceName = "Sortly Workspace";
 

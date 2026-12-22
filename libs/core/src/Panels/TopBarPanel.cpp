@@ -324,8 +324,8 @@ struct IdentityRow
     return kByPreference.back();
 }
 
-// Centered between @p left and @p right, in a row @p rowHeight tall.
-void drawViewSelector(UiContext& ctx, const char* ViewOption::*label, float left, float right, float rowHeight)
+// Centered on @p center, moved left if it would pass @p limit, in a row @p rowHeight tall.
+void drawViewSelector(UiContext& ctx, const char* ViewOption::*label, float center, float limit, float rowHeight)
 {
     ImGui::PushStyleVar(ImGuiStyleVar_FramePadding,
                         ui::scaled(ctx.compact ? layout::kCompactViewPaddingX : layout::kViewPaddingX,
@@ -337,7 +337,7 @@ void drawViewSelector(UiContext& ctx, const char* ViewOption::*label, float left
     const float  padding = ui::scaled(layout::kTrackPadding);
     const float  total   = selectorWidth(size.x);
 
-    ImGui::SetCursorPos(ImVec2((left + right - total) * 0.5f, centeredY(size.y, rowHeight)));
+    ImGui::SetCursorPos(ImVec2(std::min(center - total * 0.5f, limit - total), centeredY(size.y, rowHeight)));
 
     const ImVec2 origin = ImGui::GetCursorScreenPos();
     ImGui::GetWindowDrawList()->AddRectFilled(
@@ -516,7 +516,8 @@ void drawCompactBar(UiContext& ctx)
     const float menuX  = ctx.width - (Platform::hasNativeFrame() ? margin : frameButtonsWidth()) - menu.x;
 
     drawThemeBadge(ctx.state, ImVec2(margin, centeredY(badge, compactRowHeight())), badge);
-    drawViewSelector(ctx, &ViewOption::digit, margin + badge + gap, menuX - gap, compactRowHeight());
+    const float left = margin + badge + gap;
+    drawViewSelector(ctx, &ViewOption::digit, (left + menuX - gap) * 0.5f, menuX - gap, compactRowHeight());
 
     ImGui::SetCursorPos(ImVec2(menuX, centeredY(menu.y, compactRowHeight())));
     ui::drawMenuButton(menusFor(ctx), ctx.state, menu);
@@ -559,8 +560,10 @@ void drawWideBar(UiContext& ctx)
     ImGui::PopStyleVar();
 
     drawBrand(ctx.state, row.caption);
-    drawViewSelector(ctx, row.shortLabels ? &ViewOption::shortLabel : &ViewOption::label, 0.0f,
-                     ImGui::GetWindowWidth(), identityRowHeight());
+    const float width = ImGui::GetWindowWidth();
+    drawViewSelector(ctx, row.shortLabels ? &ViewOption::shortLabel : &ViewOption::label, width * 0.5f,
+                     width - actionsWidth(row.previewLabel) - ui::scaled(layout::kActionMargin),
+                     identityRowHeight());
     drawActions(ctx.state, row.previewLabel);
     endBar(ctx.state);
 }
