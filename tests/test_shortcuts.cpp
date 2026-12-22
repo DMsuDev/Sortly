@@ -108,3 +108,9 @@ TEST_F(ShortcutsTest, EscapeIsLeftToAnOpenPopup)
 
     EXPECT_TRUE(m_State.queue.empty());
 }
+
+TEST_F(ShortcutsTest, CtrlGraveTogglesTheConsole)
+{
+    EXPECT_EQ(press({ ImGuiMod_Ctrl, ImGuiKey_GraveAccent }),
+              std::vector<AppCommand>{ AppCommand::ToggleConsole });
+}

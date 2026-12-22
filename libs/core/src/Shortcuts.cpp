@@ -18,6 +18,8 @@ constexpr auto kKeyBindings = std::to_array<KeyBinding>({
     { .chord = ImGuiKey_F11,        .command = AppCommand::ToggleFullscreen, .label = "F11" },
     { .chord = ImGuiKey_Z,          .command = AppCommand::TogglePreview,    .label = "Z" },
     { .chord = ImGuiKey_Escape,     .command = AppCommand::ExitPreview,      .label = "Esc" },
+    { .chord = ImGuiMod_Ctrl | ImGuiKey_GraveAccent,
+      .command = AppCommand::ToggleConsole, .label = "Ctrl+`" },
 });
 
 } // namespace

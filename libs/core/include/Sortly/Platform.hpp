@@ -14,6 +14,9 @@ namespace Sortly::Platform {
     void pollEvents() noexcept;
     void waitEvents() noexcept;
 
+    /// @brief Like waitEvents(), but returns after @p seconds at the latest.
+    void waitEventsFor(double seconds) noexcept;
+
     /// @brief Clears the framebuffer and starts a new UI frame.
     void beginFrame(float r, float g, float b, float a);
 

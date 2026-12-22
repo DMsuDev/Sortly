@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 #include "Sortly/GuiApplication.hpp"
+#include "Sortly/ConsoleLog.hpp"
 #include "Sortly/Icons.hpp"
 #include "Sortly/Layout/Metrics.hpp"
 #include "Sortly/Platform.hpp"
@@ -12,6 +13,7 @@
 #include "Sortly/Theme/ThemeManager.hpp"
 #include "Sortly/Theme/UiTextures.hpp"
 
+#include "Panels/ConsoleWindow.hpp"
 #include "Panels/ControlsPanel.hpp"
 #include "Panels/SummaryPanel.hpp"
 #include "Panels/TopBarPanel.hpp"
@@ -41,6 +43,9 @@ constexpr const char* kWorkspaceName = "Sortly Workspace";
 // Dragging or resizing the window blocks the loop on some platforms. Without a cap,
 // playback would apply thousands of steps at once when it resumes.
 constexpr float kMaxFrameSeconds = 0.1f;
+
+// Frame pacing of the other windows while the main one is minimized.
+constexpr double kBackgroundFrameSeconds = 1.0 / 30.0;
 
 } // namespace
 
@@ -96,6 +101,7 @@ bool GuiApplication::init()
                                                    : vigil::LogLevel::Info
         });
         vigil::CrashHandler::Install();
+        ConsoleLog::instance().attach(); // Before the first message, so the console has them all.
         VIGIL_LOG_INFO("Sortly version {}", System::getSortlyVersion().to_string());
         s_loggingStarted = true;
     }
@@ -157,11 +163,17 @@ void GuiApplication::tickFrame()
 
     // A minimized window has a 0x0 framebuffer and may stop waiting for vsync.
     // Sleep until something happens instead of spinning, and pause playback.
-    if (Platform::isMinimized())
+    const bool minimized = Platform::isMinimized();
+    if (minimized)
     {
-        Platform::waitEvents();
-        m_LastFrameTime = std::chrono::steady_clock::now();
-        return;
+        // Windows outside the main one stay on screen, so those keep being drawn, a few times a second.
+        if (ImGui::GetPlatformIO().Viewports.Size <= 1)
+        {
+            Platform::waitEvents();
+            m_LastFrameTime = std::chrono::steady_clock::now();
+            return;
+        }
+        Platform::waitEventsFor(kBackgroundFrameSeconds);
     }
 
     const auto  now       = std::chrono::steady_clock::now();
@@ -173,8 +185,11 @@ void GuiApplication::tickFrame()
     ui::ThemeManager::update(deltaTime);
 
     m_Run.setDelayMs(m_Settings.stepDelayMs());
-    m_Run.update(deltaTime);
-    m_Visuals.update(m_Run.runs(), deltaTime, m_Settings.stepDelayMs(), m_Settings.smoothMotion);
+    if (!minimized)
+    {
+        m_Run.update(deltaTime);
+        m_Visuals.update(m_Run.runs(), deltaTime, m_Settings.stepDelayMs(), m_Settings.smoothMotion);
+    }
 
     renderFrame();
 }
@@ -199,6 +214,16 @@ void GuiApplication::renderFrame()
 
 void GuiApplication::drawUi()
 {
+    ui::postShortcuts(m_State);
+
+    if (!Platform::isMinimized())
+        drawWorkspace();
+
+    drawConsoleWindow(m_State);
+}
+
+void GuiApplication::drawWorkspace()
+{
     const ImGuiViewport* viewport = ImGui::GetMainViewport();
     ImGui::SetNextWindowPos(viewport->Pos, ImGuiCond_Always);
     ImGui::SetNextWindowSize(viewport->Size, ImGuiCond_Always);
@@ -215,8 +240,6 @@ void GuiApplication::drawUi()
 
     ImGui::Begin(kWorkspaceName, nullptr, kWorkspaceFlags);
     ImGui::PopStyleVar(2); // Popups and tooltips keep the theme's padding.
-
-    ui::postShortcuts(m_State);
 
     UiContext ctx{ .settings = m_Settings, .run = m_Run, .visuals = m_Visuals, .state = m_State };
     m_Workspace.draw(ctx);
@@ -235,6 +258,7 @@ void GuiApplication::executeCommands()
         {
             case AppCommand::TogglePreview:  m_State.preview = !m_State.preview; break;
             case AppCommand::ExitPreview:    m_State.preview = false; break;
+            case AppCommand::ToggleConsole:  m_State.console.open = !m_State.console.open; break;
             case AppCommand::NextTheme:      ui::ThemeManager::requestNext(); break;
             case AppCommand::ApplyTheme:     ui::ThemeManager::requestChange(command.arg); break;
             case AppCommand::Minimize:       Platform::minimize(); break;

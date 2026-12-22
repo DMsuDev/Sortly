@@ -76,6 +76,7 @@ bool init(int width, int height, const char* title, int minWidth, int minHeight)
 void shutdown() noexcept          { s_gui.shutdown(); s_window.destroy(); }
 void pollEvents() noexcept        { s_window.pollEvents(); }
 void waitEvents() noexcept        { s_window.waitEvents(); }
+void waitEventsFor(double seconds) noexcept { glfwWaitEventsTimeout(seconds); }
 void rescale()                    { System::impl::setGlobalScale(s_window.uiScale()); s_gui.rescale(); }
 
 void beginFrame(float r, float g, float b, float a)

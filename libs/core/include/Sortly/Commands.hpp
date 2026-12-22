@@ -24,6 +24,7 @@ enum class AppCommand
     NewArray,
     ToggleSmoothMotion,
     TogglePreview,      ///< Preview mode shows only the header and the charts.
+    ToggleConsole,
     ExitPreview,
     NextTheme,
     ApplyTheme,         ///< Command::arg is the theme name.

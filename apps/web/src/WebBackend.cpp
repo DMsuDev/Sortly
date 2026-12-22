@@ -41,6 +41,7 @@ bool init(int width, int height, const char* title, int /*minWidth*/, int /*minH
 void shutdown() noexcept   { s_gui.shutdown(); s_window.destroy(); }
 void pollEvents() noexcept { s_window.pollEvents(); }
 void waitEvents() noexcept {}
+void waitEventsFor(double) noexcept {} // The browser paces the frames.
 
 void rescale()
 {

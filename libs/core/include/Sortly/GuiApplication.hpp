@@ -38,6 +38,7 @@ public:
 private:
     void renderFrame();
     void drawUi();
+    void drawWorkspace();
     void executeCommands();
 
     RunSettings    m_Settings;
