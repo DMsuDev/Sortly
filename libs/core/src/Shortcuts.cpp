@@ -10,16 +10,22 @@ namespace Sortly::ui {
 namespace {
 
 constexpr auto kKeyBindings = std::to_array<KeyBinding>({
-    { .chord = ImGuiKey_Space,      .command = AppCommand::TogglePlay,       .label = "Space" },
-    { .chord = ImGuiKey_LeftArrow,  .command = AppCommand::StepBack,         .label = "Left",  .repeat = true },
-    { .chord = ImGuiKey_RightArrow, .command = AppCommand::StepForward,      .label = "Right", .repeat = true },
-    { .chord = ImGuiKey_R,          .command = AppCommand::ResetAll,         .label = "R" },
-    { .chord = ImGuiKey_N,          .command = AppCommand::NewArray,         .label = "N" },
-    { .chord = ImGuiKey_F11,        .command = AppCommand::ToggleFullscreen, .label = "F11" },
-    { .chord = ImGuiKey_Z,          .command = AppCommand::TogglePreview,    .label = "Z" },
-    { .chord = ImGuiKey_Escape,     .command = AppCommand::ExitPreview,      .label = "Esc" },
-    { .chord = ImGuiMod_Ctrl | ImGuiKey_GraveAccent,
-      .command = AppCommand::ToggleConsole, .label = "Ctrl+`" },
+    { .chord = ImGuiKey_Space, .command = AppCommand::TogglePlay, .label = "Space",
+      .action = "Play or pause every algorithm" },
+    { .chord = ImGuiKey_LeftArrow, .command = AppCommand::StepBack, .label = "Left",
+      .action = "Step back", .repeat = true },
+    { .chord = ImGuiKey_RightArrow, .command = AppCommand::StepForward, .label = "Right",
+      .action = "Step forward", .repeat = true },
+    { .chord = ImGuiKey_R, .command = AppCommand::ResetAll, .label = "R", .action = "Rebuild the runs" },
+    { .chord = ImGuiKey_N, .command = AppCommand::NewArray, .label = "N", .action = "New array" },
+    { .chord = ImGuiKey_F11, .command = AppCommand::ToggleFullscreen, .label = "F11",
+      .action = "Toggle fullscreen" },
+    { .chord = ImGuiKey_Z, .command = AppCommand::TogglePreview, .label = "Z", .action = "Toggle preview mode" },
+    { .chord = ImGuiKey_Escape, .command = AppCommand::ExitPreview, .label = "Esc", .action = "Leave preview mode" },
+    { .chord = ImGuiMod_Ctrl | ImGuiKey_GraveAccent, .command = AppCommand::ToggleConsole, .label = "Ctrl+`",
+      .action = "Open or close the console" },
+    { .chord = ImGuiMod_Ctrl | ImGuiKey_Comma, .command = AppCommand::ToggleSettings, .label = "Ctrl+,",
+      .action = "Open or close the settings" },
 });
 
 } // namespace

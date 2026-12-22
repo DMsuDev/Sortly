@@ -11,6 +11,7 @@
 #include "Sortly/UiState.hpp"
 
 #include <chrono>
+#include <string>
 
 namespace Sortly {
 
@@ -46,6 +47,7 @@ private:
     RunController  m_Run;
     RunVisuals     m_Visuals;
     UiState        m_State;
+    std::string    m_SystemName; // For the about window.
 
     ui::layout::WorkspaceLayout m_Workspace;
 

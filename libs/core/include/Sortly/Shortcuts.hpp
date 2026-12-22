@@ -17,6 +17,7 @@ struct KeyBinding
     ImGuiKeyChord chord   = ImGuiKey_None;
     AppCommand    command = AppCommand::None;
     const char*   label   = "";   ///< How tooltips and menus name it.
+    const char*   action  = "";   ///< What it does, for the shortcuts window.
     bool          repeat = false; ///< Holding the key repeats the command.
 };
 

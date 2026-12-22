@@ -16,6 +16,7 @@
 #include "Panels/ConsoleWindow.hpp"
 #include "Panels/ControlsPanel.hpp"
 #include "Panels/SummaryPanel.hpp"
+#include "Panels/ToolWindows.hpp"
 #include "Panels/TopBarPanel.hpp"
 #include "Panels/VisualizationPanel.hpp"
 
@@ -27,6 +28,7 @@
 
 #include <algorithm>
 #include <exception>
+#include <format>
 #include <string>
 
 namespace Sortly {
@@ -115,6 +117,7 @@ bool GuiApplication::init()
             return false;
 
         ui::loadTextures();
+        m_SystemName = std::format("{} {}", System::getOSName(), System::getArchitecture());
 
         // Adding a screen section = one new IPanel + one entry here. Sizes are in design pixels.
         using ui::layout::Region;
@@ -220,6 +223,7 @@ void GuiApplication::drawUi()
         drawWorkspace();
 
     drawConsoleWindow(m_State);
+    drawToolWindows(m_Settings, m_State, Platform::canToggleFullscreen(), m_SystemName);
 }
 
 void GuiApplication::drawWorkspace()
@@ -259,6 +263,9 @@ void GuiApplication::executeCommands()
             case AppCommand::TogglePreview:  m_State.preview = !m_State.preview; break;
             case AppCommand::ExitPreview:    m_State.preview = false; break;
             case AppCommand::ToggleConsole:  m_State.console.open = !m_State.console.open; break;
+            case AppCommand::ToggleSettings: m_State.settingsOpen = !m_State.settingsOpen; break;
+            case AppCommand::ToggleShortcuts: m_State.shortcutsOpen = !m_State.shortcutsOpen; break;
+            case AppCommand::ToggleAbout:    m_State.aboutOpen = !m_State.aboutOpen; break;
             case AppCommand::NextTheme:      ui::ThemeManager::requestNext(); break;
             case AppCommand::ApplyTheme:     ui::ThemeManager::requestChange(command.arg); break;
             case AppCommand::Minimize:       Platform::minimize(); break;

@@ -114,3 +114,15 @@ TEST_F(ShortcutsTest, CtrlGraveTogglesTheConsole)
     EXPECT_EQ(press({ ImGuiMod_Ctrl, ImGuiKey_GraveAccent }),
               std::vector<AppCommand>{ AppCommand::ToggleConsole });
 }
+
+TEST_F(ShortcutsTest, CtrlCommaTogglesTheSettings)
+{
+    EXPECT_EQ(press({ ImGuiMod_Ctrl, ImGuiKey_Comma }),
+              std::vector<AppCommand>{ AppCommand::ToggleSettings });
+}
+
+TEST_F(ShortcutsTest, EveryShortcutSaysWhatItDoes)
+{
+    for (const ui::KeyBinding& binding : ui::keyBindings())
+        EXPECT_STRNE(binding.action, "") << binding.label;
+}
