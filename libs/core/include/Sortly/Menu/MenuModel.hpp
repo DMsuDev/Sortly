@@ -17,6 +17,8 @@ struct MenuItem
     const char* icon = "";
     Command     command;
     bool        checked = false;
+    bool        separated = false;              ///< A line sets it apart from the option above.
+    const char* disabledReason = nullptr;       ///< Greys the option out; shown as its tooltip.
 };
 
 struct Menu
@@ -33,6 +35,10 @@ struct MenuContext
     bool                     preview       = false;
     bool                     compact       = false; ///< No side panels to hide.
     bool                     smoothMotion  = false;
+    bool                     consoleOpen   = false;
+    bool                     settingsOpen  = false;
+    bool                     shortcutsOpen = false;
+    bool                     aboutOpen     = false;
     std::string              currentTheme;
     std::vector<std::string> themes;
 };

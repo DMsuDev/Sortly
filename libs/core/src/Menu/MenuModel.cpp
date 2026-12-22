@@ -34,7 +34,32 @@ std::vector<Menu> buildMenus(const MenuContext& context)
                                  .command = { .id = AppCommand::ApplyTheme, .arg = name },
                                  .checked = name == context.currentTheme, });
 
-    return { std::move(view), std::move(themes) };
+    Menu tools{ .label = "Tools", .items = {} };
+    tools.items.push_back({ .label   = "Integrated console",
+                            .icon    = ICON_TERMINAL,
+                            .command = { .id = AppCommand::ToggleConsole, .arg = {} },
+                            .checked = context.consoleOpen, });
+    tools.items.push_back({ .label   = "Settings",
+                            .icon    = ICON_SETTINGS,
+                            .command = { .id = AppCommand::ToggleSettings, .arg = {} },
+                            .checked = context.settingsOpen, });
+    tools.items.push_back({ .label          = "Dev Tools",
+                            .icon           = ICON_CPU,
+                            .command        = {},
+                            .separated      = true,
+                            .disabledReason = "Work in progress", });
+
+    Menu help{ .label = "Help", .items = {} };
+    help.items.push_back({ .label   = "Keyboard shortcuts",
+                           .icon    = ICON_KEYBOARD,
+                           .command = { .id = AppCommand::ToggleShortcuts, .arg = {} },
+                           .checked = context.shortcutsOpen, });
+    help.items.push_back({ .label   = "About Sortly",
+                           .icon    = ICON_INFO,
+                           .command = { .id = AppCommand::ToggleAbout, .arg = {} },
+                           .checked = context.aboutOpen, });
+
+    return { std::move(view), std::move(themes), std::move(tools), std::move(help) };
 }
 
 } // namespace Sortly::ui

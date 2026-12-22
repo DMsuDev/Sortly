@@ -20,20 +20,22 @@ ui::MenuContext context()
 
 } // namespace
 
-TEST(MenuModelTest, ListsViewThenThemes)
+TEST(MenuModelTest, ListsViewThemesToolsAndHelp)
 {
     const auto menus = ui::buildMenus(context());
 
-    ASSERT_EQ(menus.size(), 2u);
+    ASSERT_EQ(menus.size(), 4u);
     EXPECT_STREQ(menus[0].label, "View");
     EXPECT_STREQ(menus[1].label, "Themes");
+    EXPECT_STREQ(menus[2].label, "Tools");
+    EXPECT_STREQ(menus[3].label, "Help");
 }
 
 TEST(MenuModelTest, OffersEveryThemeAndChecksTheCurrentOne)
 {
     const auto menus = ui::buildMenus(context());
 
-    ASSERT_EQ(menus.size(), 2u);
+    ASSERT_EQ(menus.size(), 4u);
     const auto& themes = menus[1].items;
     ASSERT_EQ(themes.size(), 2u);
     EXPECT_EQ(themes[0].command.id, AppCommand::ApplyTheme);
@@ -50,7 +52,7 @@ TEST(MenuModelTest, ChecksFollowTheState)
 
     const auto menus = ui::buildMenus(off);
 
-    ASSERT_EQ(menus.size(), 2u);
+    ASSERT_EQ(menus.size(), 4u);
     ASSERT_EQ(menus[0].items.size(), 3u);
     EXPECT_EQ(menus[0].items[0].command.id, AppCommand::ToggleFullscreen);
     EXPECT_TRUE(menus[0].items[0].checked);
@@ -65,7 +67,7 @@ TEST(MenuModelTest, HidesFullscreenWhereTheAppCannotToggleIt)
 
     const auto menus = ui::buildMenus(web);
 
-    ASSERT_EQ(menus.size(), 2u);
+    ASSERT_EQ(menus.size(), 4u);
     ASSERT_EQ(menus[0].items.size(), 2u);
     EXPECT_EQ(menus[0].items[0].command.id, AppCommand::TogglePreview);
 }
@@ -92,4 +94,48 @@ TEST(MenuModelTest, CompactWindowsHaveNoPreviewOption)
     ASSERT_FALSE(menus.empty());
     for (const ui::MenuItem& item : menus[0].items)
         EXPECT_NE(item.command.id, AppCommand::TogglePreview);
+}
+
+TEST(MenuModelTest, ToolsOpensTheConsoleAndTheSettingsAndChecksTheOpenOnes)
+{
+    ui::MenuContext open = context();
+    open.consoleOpen     = true;
+    const auto menus     = ui::buildMenus(open);
+
+    ASSERT_EQ(menus.size(), 4u);
+    const auto& tools = menus[2].items;
+    ASSERT_EQ(tools.size(), 3u);
+    EXPECT_EQ(tools[0].command.id, AppCommand::ToggleConsole);
+    EXPECT_TRUE(tools[0].checked);
+    EXPECT_EQ(tools[1].command.id, AppCommand::ToggleSettings);
+    EXPECT_FALSE(tools[1].checked);
+}
+
+TEST(MenuModelTest, DevToolsIsDisabledWithItsReasonAndNoCommand)
+{
+    const auto menus = ui::buildMenus(context());
+
+    ASSERT_EQ(menus.size(), 4u);
+    const ui::MenuItem& devTools = menus[2].items.back();
+    EXPECT_EQ(devTools.label, "Dev Tools");
+    EXPECT_STREQ(devTools.disabledReason, "Work in progress");
+    EXPECT_EQ(devTools.command.id, AppCommand::None);
+}
+
+TEST(MenuModelTest, HelpOffersTheShortcutsAndAbout)
+{
+    const auto menus = ui::buildMenus(context());
+
+    ASSERT_EQ(menus.size(), 4u);
+    const auto& help = menus[3].items;
+    ASSERT_EQ(help.size(), 2u);
+    EXPECT_EQ(help[0].command.id, AppCommand::ToggleShortcuts);
+    EXPECT_EQ(help[1].command.id, AppCommand::ToggleAbout);
+}
+
+TEST(MenuModelTest, EveryEnabledOptionHasACommand)
+{
+    for (const ui::Menu& menu : ui::buildMenus(context()))
+        for (const ui::MenuItem& item : menu.items)
+            EXPECT_TRUE(item.disabledReason != nullptr || item.command.id != AppCommand::None) << item.label;
 }

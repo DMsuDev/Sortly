@@ -66,7 +66,12 @@ protected:
         frame();
     }
 
-    std::vector<ui::Menu> m_Menus = ui::buildMenus({ .themes = { "Dark", "Light" } });
+    // View and Themes are enough to drive the bar: the last header is Themes.
+    std::vector<ui::Menu> m_Menus = [] {
+        auto menus = ui::buildMenus({ .themes = { "Dark", "Light" } });
+        menus.erase(menus.begin() + 2, menus.end());
+        return menus;
+    }();
     UiState               m_State;
     ImVec2                m_LastHeader;
 };
@@ -163,4 +168,28 @@ TEST_F(MenuTest, TheMenuButtonListsEveryMenuInOnePopup)
     ASSERT_EQ(m_State.queue.size(), 1u);
     EXPECT_EQ(m_State.queue[0].id, AppCommand::ApplyTheme);
     EXPECT_EQ(m_State.queue[0].arg, "Light");
+}
+
+TEST_F(MenuTest, ADisabledOptionPostsNothingAndSaysWhy)
+{
+    m_Menus = { { .label = "Tools",
+                  .items = { { .label          = "Dev Tools",
+                               .command        = { .id = AppCommand::ToggleConsole, .arg = {} },
+                               .disabledReason = "Work in progress", } } } };
+    frame();
+    click(m_LastHeader);
+    ASSERT_EQ(ImGui::GetCurrentContext()->OpenPopupStack.Size, 1);
+    const ImGuiWindow* popup = ImGui::GetCurrentContext()->OpenPopupStack[0].Window;
+    frame();
+
+    click(ImVec2(popup->Pos.x + 40.0f, popup->Pos.y + popup->WindowPadding.y + ImGui::GetFontSize() * 0.5f));
+
+    EXPECT_TRUE(m_State.queue.empty());
+
+    // The pointer stays on the row, and the tooltip waits for it to rest there.
+    for (int i = 0; i < 40; ++i)
+        frame();
+    const ImGuiWindow* tooltip = ImGui::FindWindowByName("##Tooltip_00");
+    ASSERT_NE(tooltip, nullptr);
+    EXPECT_TRUE(tooltip->Active);
 }

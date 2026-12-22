@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 #include "Sortly/Kit/Menu.hpp"
+#include "Sortly/Kit/Overlay.hpp"
 
 #include "Sortly/Icons.hpp"
 #include "Sortly/Kit/Scoped.hpp"
@@ -60,11 +61,18 @@ void drawItems(const Menu& menu, UiState& state)
     for (const MenuItem& item : menu.items)
     {
         const std::string label = std::format("{}  {}", item.icon, item.label);
+        if (item.separated)
+            ImGui::Separator();
+        ImGui::BeginDisabled(item.disabledReason != nullptr);
         withRoundedHighlight([&] {
             if (ImGui::MenuItem(label.c_str(), shortcutLabel(item.command.id), item.checked))
                 state.post(item.command.id, item.command.arg);
             return false;
         });
+        ImGui::EndDisabled();
+        if (item.disabledReason &&
+            ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled | ImGuiHoveredFlags_ForTooltip))
+            setTooltip("%s", item.disabledReason);
     }
 
     ImGui::PopStyleVar();
