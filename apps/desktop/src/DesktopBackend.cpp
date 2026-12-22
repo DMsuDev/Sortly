@@ -4,6 +4,7 @@
 #include "Sortly/Platform.hpp"
 #include "Sortly/System.hpp"
 #include "ImGuiBackend.hpp"
+#include "ThemeFiles.hpp"
 #include "Window.hpp"
 
 #include <GLFW/glfw3.h>
@@ -15,6 +16,7 @@
 #include <cerrno>
 #include <cstring>
 #include <format>
+#include <utility>
 
 #if defined(OS_WINDOWS)
     #include <Windows.h>
@@ -34,6 +36,8 @@ namespace {
 
 Window       s_window;
 ImGuiBackend s_gui;
+
+std::optional<std::string> s_themeFile;
 
 void updateEdgeCursor(Window::Edges edges) noexcept
 {
@@ -112,6 +116,17 @@ void minimizeWindow(void* handle) noexcept
     if (handle)
         glfwIconifyWindow(static_cast<GLFWwindow*>(handle));
 }
+
+// The dialog is modal, so the render loop waits for it.
+void requestThemeFile()
+{
+    if (const auto path = pickThemePath(s_window.handle()))
+        s_themeFile = readThemeFile(*path);
+}
+
+std::optional<std::string> takeThemeFile() { return std::exchange(s_themeFile, std::nullopt); }
+
+std::optional<std::filesystem::path> userThemesDirectory() { return userThemesFolder(); }
 
 } // namespace Platform
 

@@ -3,6 +3,10 @@
 
 #pragma once
 
+#include <filesystem>
+#include <optional>
+#include <string>
+
 namespace Sortly::Platform {
 
     /// @brief Initializes the window, graphics context, and UI backend.
@@ -51,5 +55,15 @@ namespace Sortly::Platform {
 
     /// @brief Minimizes one of the app's other windows; @p handle is its viewport's PlatformHandle.
     void minimizeWindow(void* handle) noexcept;
+
+    /// @brief Asks the user for a theme file (.json). Its text arrives through takeThemeFile().
+    void requestThemeFile();
+
+    /// @brief The text of the chosen file, once: empty when it could not be read, and cut one byte
+    /// past ThemeManager::kMaxThemeBytes. No value while there is nothing new.
+    [[nodiscard]] std::optional<std::string> takeThemeFile();
+
+    /// @brief Where imported themes are kept; none where they last only for the run.
+    [[nodiscard]] std::optional<std::filesystem::path> userThemesDirectory();
 
 } // namespace Sortly::Platform

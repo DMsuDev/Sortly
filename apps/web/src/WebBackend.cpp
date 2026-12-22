@@ -8,6 +8,37 @@
 
 #include <foundry/memory/scope_guard.h>
 
+#include <emscripten/em_js.h>
+
+#include <cstdlib>
+
+// The browser reads the file asynchronously and leaves its text in Module.sortlyThemeFile. Opening
+// the picker a frame after the click is fine: the browser's user activation lasts a few seconds.
+// 1048576 is ThemeManager::kMaxThemeBytes; an empty text is reported as an unreadable file.
+EM_JS(void, sortly_pick_theme, (), {
+    const input = document.createElement('input');
+    input.type = 'file';
+    input.accept = '.json,application/json';
+    input.onchange = () => {
+        const file = input.files && input.files[0];
+        if (!file) return;
+        if (file.size > 1048576) { Module.sortlyThemeFile = ""; return; }
+        const reader = new FileReader();
+        reader.onload = () => { Module.sortlyThemeFile = reader.result; };
+        reader.onerror = () => { Module.sortlyThemeFile = ""; };
+        reader.readAsText(file);
+    };
+    input.click();
+});
+
+EM_JS(char*, sortly_take_theme, (), {
+    const text = Module.sortlyThemeFile;
+    if (typeof text !== 'string') return 0;
+    Module.sortlyThemeFile = null;
+    return stringToNewUTF8(text);
+});
+EM_JS_DEPS(sortly_theme_deps, "$stringToNewUTF8");
+
 namespace Sortly {
 
 // =============================================================================
@@ -76,6 +107,21 @@ void toggleMaximize() noexcept   {}
 void toggleFullscreen() noexcept {}
 void beginWindowDrag() noexcept  {}
 void minimizeWindow(void*) noexcept {} // Windows stay inside the page.
+
+void requestThemeFile() { sortly_pick_theme(); }
+
+std::optional<std::string> takeThemeFile()
+{
+    char* text = sortly_take_theme();
+    if (!text)
+        return std::nullopt;
+
+    std::string content(text);
+    std::free(text);
+    return content;
+}
+
+std::optional<std::filesystem::path> userThemesDirectory() { return std::nullopt; }
 
 } // namespace Platform
 

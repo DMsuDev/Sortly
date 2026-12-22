@@ -58,6 +58,7 @@ target_link_libraries(SortlyDesktop
     Sortly::StbImage
     glfw::glfw
     $<$<PLATFORM_ID:Windows>:ntdll>
+    $<$<PLATFORM_ID:Windows>:comdlg32>
 )
 
 target_link_options(SortlyDesktop PRIVATE
