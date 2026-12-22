@@ -5,6 +5,7 @@
 
 #include "Sortly/SortTypes.hpp"
 
+#include <cmath>
 #include <cstdint>
 #include <random>
 #include <vector>
@@ -38,8 +39,9 @@ struct RunSettings
     static constexpr int         kMaxElements = 512;
     static constexpr std::size_t kMaxSlots    = 4;
 
-    static constexpr float kMinSpeed = 0.25f;
-    static constexpr float kMaxSpeed = 64.0f;
+    // The speed scale of the sortrace web demo.
+    static constexpr int kMinSpeed = 1;
+    static constexpr int kMaxSpeed = 100;
 
     // Startup defaults. The view falls back to a narrower one if too few algorithms exist.
     static constexpr ViewMode kDefaultView     = ViewMode::Single;
@@ -54,7 +56,7 @@ struct RunSettings
     std::vector<SortAlgorithmType> algorithms;
 
     int   elementCount = kDefaultElements;
-    float speed        = 2.0f; // Step-rate multiplier; 1x is one operation every 64 ms.
+    int   speed        = 45;   // kMinSpeed..kMaxSpeed, exponential: see stepDelayMs().
     bool  smoothMotion = true; // Bars slide between slots instead of jumping.
 
     // Same seed + same element count = same dataset, so every algorithm of a run (and of
@@ -69,7 +71,8 @@ struct RunSettings
 
     [[nodiscard]] std::size_t capacity() const { return slotCount(view); }
     [[nodiscard]] bool        complete() const { return algorithms.size() == capacity(); }
-    [[nodiscard]] float       stepDelayMs() const { return 64.0f / speed; }
+    /// @brief About 8 operations per second at speed 1 and 10,000 at 100.
+    [[nodiscard]] float       stepDelayMs() const { return 125.0f / std::pow(1.075f, static_cast<float>(speed - 1)); }
 
     /// @brief A view needs as many distinct algorithms as it has slots.
     [[nodiscard]] static bool isViewAvailable(ViewMode mode);

@@ -104,8 +104,9 @@ void drawSpeed(RunSettings& settings)
     ImGui::Spacing();
 
     ImGui::SetNextItemWidth(-1.0f);
-    ImGui::SliderFloat("##Speed", &settings.speed, RunSettings::kMinSpeed, RunSettings::kMaxSpeed, "%.2gx",
-                       ImGuiSliderFlags_Logarithmic);
+    // AlwaysClamp: a value typed with Ctrl+click stays in range too.
+    ImGui::SliderInt("##Speed", &settings.speed, RunSettings::kMinSpeed, RunSettings::kMaxSpeed, "%d",
+                     ImGuiSliderFlags_AlwaysClamp);
 
     ImGui::PushFont(ui::fonts::Label);
     ImGui::TextDisabled("Slow");

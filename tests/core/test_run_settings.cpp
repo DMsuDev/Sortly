@@ -16,6 +16,23 @@ TEST(RunSettingsTest, DefaultStateIsCompleteAndWithinBounds)
     EXPECT_LE(settings.elementCount, RunSettings::kMaxElements);
 }
 
+TEST(RunSettingsTest, SpeedRunsFromEightToTenThousandStepsPerSecond)
+{
+    RunSettings settings;
+
+    settings.speed = RunSettings::kMinSpeed;
+    EXPECT_FLOAT_EQ(settings.stepDelayMs(), 125.0f);
+
+    float previous = settings.stepDelayMs();
+    while (settings.speed < RunSettings::kMaxSpeed)
+    {
+        ++settings.speed;
+        EXPECT_LT(settings.stepDelayMs(), previous);
+        previous = settings.stepDelayMs();
+    }
+    EXPECT_NEAR(1000.0f / settings.stepDelayMs(), 10'000.0f, 300.0f);
+}
+
 TEST(RunSettingsTest, SingleViewReplacesSelectedAlgorithm)
 {
     RunSettings settings;
@@ -38,7 +55,7 @@ TEST(RunSettingsTest, SameRunAsIgnoresPlaybackSpeedAndMotion)
     RunSettings a;
     RunSettings b = a;
 
-    b.speed        = 32.0f;
+    b.speed        = RunSettings::kMaxSpeed;
     b.smoothMotion = !a.smoothMotion;
     EXPECT_TRUE(a.sameRunAs(b));
 
