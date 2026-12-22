@@ -53,11 +53,13 @@ tests/core/            Tests of Sortly::Core (test_*.cpp)
 tests/ui/              Tests of Sortly::Ui
 cmake/dependencies/    Third-party setup (core, gui, gtest)
 cmake/helpers/         build_helpers.cmake, test_helpers.cmake
+docs/                  INSTALL.md, CUSTOMIZATION.md and the README images in docs/assets/
 assets/                Fonts, built-in themes (JSON), branding
 scripts/               serve_web.bat, generate_icons.py
 third_party/           Submodules and vendored code. Do not edit here
 VERSION                Project version: X.Y.Z or X.Y.Z-WIP
 CHANGELOG.md           Release notes, git-cliff format (cliff.toml)
+CONTRIBUTING.md        How to send a change
 ```
 
 ## Build & Configuration
