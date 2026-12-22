@@ -19,11 +19,9 @@
 
 ## Overview
 
-**Sortly** is a modular **C++** sorting algorithm visualizer based on a precomputed step-by-step execution model.
+**Sortly** is a sorting algorithm visualizer written in **C++**, for Windows, Linux, macOS and the browser. Each algorithm sorts once while Sortly records what it does, and the interface plays that recording back.
 
-It generates all intermediate states of sorting algorithms in advance and replays them through an interactive UI, enabling smooth visualization, comparison, and analysis of different techniques.
-
-Built with **GLFW**, **OpenGL**, **Dear ImGui** and **ImPlot**, it focuses on clarity, extensibility, and ease of experimentation with sorting algorithms.
+It is built with **GLFW**, **OpenGL**, **Dear ImGui** and **ImPlot**.
 
 > [!NOTE]
 > This project is currently under active development. The application is reasonably stable at this stage, but future releases may introduce significant changes.
@@ -35,6 +33,57 @@ Built with **GLFW**, **OpenGL**, **Dear ImGui** and **ImPlot**, it focuses on cl
     <img src="docs/assets/demo-button.svg" alt="Launch Interactive Demo">
   </a>
 </div>
+
+## Features
+
+- Watch one algorithm or compare up to four side by side, all sorting the same data. Bubble, cocktail, selection, insertion, quick, merge, heap and shell sort are included.
+- Play, pause, stop and step forward or backward, at 0.25x to 64x, on arrays of 16 to 512 values.
+- Read comparisons, swaps, reads, writes, compute time and complexity for each algorithm. When you compare, a chart shows one metric at a time and a summary names the most efficient algorithm.
+- Pick one of five themes (Dark, Light, Nord Dark, Nord Light, Sage Light) or [import your own](#your-own-theme).
+- Turn on preview mode to hide the panels and give the charts the whole window.
+- Open the console, the settings, the shortcut list and the About box as separate windows.
+- Use it on a phone or a narrow window, where the panels become tabs.
+
+On the desktop, the separate windows can be moved outside the main one. In the browser, and on Linux with Wayland, they float inside it.
+
+### Keyboard shortcuts
+
+| Keys         | Action                        |
+| ------------ | ----------------------------- |
+| `Space`      | Play or pause every algorithm |
+| `Left`       | Step back                     |
+| `Right`      | Step forward                  |
+| `R`          | Rebuild the runs              |
+| `N`          | New array                     |
+| `F11`        | Toggle fullscreen (desktop)   |
+| `Z`          | Toggle preview mode           |
+| `Esc`        | Leave preview mode            |
+| `` Ctrl+` `` | Open or close the console     |
+| `Ctrl+,`     | Open or close the settings    |
+
+### Your own theme
+
+A theme is a JSON file with a `name`. With `base` it starts from another theme, so it only needs the colors it changes:
+
+```json
+{
+  "name": "Plum",
+  "base": "Dark",
+  "colors": { "sortly": { "accent": "#C792EAFF" } }
+}
+```
+
+Load it with **Themes > Import theme...**. [`assets/themes/dark.json`](assets/themes/dark.json) lists every color.
+
+The desktop app keeps a copy, so the theme is there the next time:
+
+| System  | Folder                                                         |
+| ------- | -------------------------------------------------------------- |
+| Windows | `%APPDATA%\Sortly\themes`                                      |
+| Linux   | `$XDG_CONFIG_HOME/sortly/themes`, or `~/.config/sortly/themes` |
+| macOS   | `~/Library/Application Support/Sortly/themes`                  |
+
+In the browser an imported theme lasts until you close the page. A theme name can have up to 40 characters, cannot contain path characters and cannot replace a built-in theme.
 
 ## How it works
 
