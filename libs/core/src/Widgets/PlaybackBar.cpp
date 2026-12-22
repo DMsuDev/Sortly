@@ -21,6 +21,8 @@ constexpr const char* kBackLabel  = ICON_SKIP_BACK " Back";
 constexpr const char* kNextLabel  = "Next " ICON_SKIP_FORWARD;
 constexpr const char* kResetLabel = ICON_RESET "  Reset all";
 
+constexpr float kStripMaxWidth = 560.0f; // Design pixels.
+
 // Smaller type when a label would not fit its button in a narrow column.
 ImFont* fontThatFits(float width)
 {
@@ -76,6 +78,46 @@ void drawPlaybackControls(const RunController& run, const RunSettings& settings,
     if (toolButton(kResetLabel, "Rebuild every algorithm from the current settings", avail,
                    settings.complete()))
         state.post(AppCommand::ResetAll);
+}
+
+void drawPlaybackStrip(const RunController& run, const RunSettings& settings, UiState& state)
+{
+    const float full  = ImGui::GetContentRegionAvail().x;
+    const float avail = std::min(full, scaled(kStripMaxWidth));
+    ImGui::SetCursorPosX(ImGui::GetCursorPosX() + (full - avail) * 0.5f);
+
+    // The same tight metrics as the settings column, wherever the strip is drawn.
+    ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, scaled(8.0f, 4.0f));
+    ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, scaled(6.0f, 4.0f));
+
+    const float gap   = ImGui::GetStyle().ItemSpacing.x;
+    const float icon  = compactButtonHeight();
+    const float third = (avail - icon * 3.0f - gap * 5.0f) / 3.0f;
+
+    const bool hasRuns = run.canDrive(settings);
+    ImFont*    font    = fontThatFits(third);
+
+    if (toolButton(kStartLabel, "Play every algorithm (restarts if they all finished)", third, hasRuns,
+                   ButtonKind::Primary, font))
+        state.post(AppCommand::Play);
+    ImGui::SameLine();
+    if (toolButton(kPauseLabel, "Pause every algorithm", third, run.anyPlaying(), ButtonKind::Secondary, font))
+        state.post(AppCommand::Pause);
+    ImGui::SameLine();
+    if (toolButton(kStopLabel, "Stop and go back to the unsorted data", third, hasRuns, ButtonKind::Secondary, font))
+        state.post(AppCommand::Stop);
+    ImGui::SameLine();
+    if (toolButton(ICON_SKIP_BACK "##Back", "Undo one operation in every algorithm", icon, hasRuns))
+        state.post(AppCommand::StepBack);
+    ImGui::SameLine();
+    if (toolButton(ICON_SKIP_FORWARD "##Next", "Apply one operation in every algorithm", icon, hasRuns))
+        state.post(AppCommand::StepForward);
+    ImGui::SameLine();
+    if (toolButton(ICON_RESET "##Reset", "Rebuild every algorithm from the current settings", icon,
+                   settings.complete()))
+        state.post(AppCommand::ResetAll);
+
+    ImGui::PopStyleVar(2);
 }
 
 } // namespace Sortly::ui

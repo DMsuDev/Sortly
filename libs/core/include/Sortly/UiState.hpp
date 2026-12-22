@@ -15,6 +15,7 @@ namespace Sortly {
 struct UiState
 {
     std::vector<Command> queue; ///< Posted during a frame, executed at the start of the next one.
+    bool preview = false;       ///< Only the header and the charts are on screen.
 
     void post(AppCommand id, std::string arg = {}) { queue.push_back({ .id = id, .arg = std::move(arg) }); }
 };

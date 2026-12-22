@@ -76,3 +76,35 @@ TEST_F(ShortcutsTest, EachKeyIsBoundOnce)
     for (const ui::KeyBinding& binding : ui::keyBindings())
         EXPECT_TRUE(chords.insert(binding.chord).second) << binding.label;
 }
+
+TEST_F(ShortcutsTest, EscapeLeavesPreviewMode)
+{
+    EXPECT_EQ(press({ ImGuiKey_Escape }), std::vector<AppCommand>{ AppCommand::ExitPreview });
+}
+
+TEST_F(ShortcutsTest, EscapeIsLeftToAnOpenPopup)
+{
+    // Like the app: shortcuts are read first, then the popup is drawn.
+    const auto popupFrame = [this] {
+        ImGui::NewFrame();
+        ui::postShortcuts(m_State);
+        ImGui::Begin("Test");
+        if (ImGui::GetFrameCount() == 2)
+            ImGui::OpenPopup("##popup");
+        if (ImGui::BeginPopup("##popup"))
+        {
+            ImGui::TextUnformatted("Open");
+            ImGui::EndPopup();
+        }
+        ImGui::End();
+        ImGui::Render();
+    };
+    popupFrame();
+    popupFrame();
+    m_State.queue.clear();
+
+    ImGui::GetIO().AddKeyEvent(ImGuiKey_Escape, true);
+    popupFrame();
+
+    EXPECT_TRUE(m_State.queue.empty());
+}

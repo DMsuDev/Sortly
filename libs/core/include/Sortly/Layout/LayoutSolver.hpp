@@ -39,10 +39,12 @@ struct LayoutInput
     float width     = 0.0f; ///< Window size in screen pixels.
     float height    = 0.0f;
     float scale     = 1.0f; ///< Screen pixels per design pixel.
+    bool  preview   = false; ///< Show only the Top bars and the Fill panel.
 };
 
 /// @brief Positions every panel inside the window. Top bars touch its edges; the rest keep a margin.
 /// @return One rectangle per panel, in the order given, in screen pixels from the window's corner.
+/// An empty rectangle means the panel is not shown.
 [[nodiscard]] std::vector<Rect> solveLayout(std::span<const PanelSpec> panels, const LayoutInput& input);
 
 } // namespace Sortly::ui::layout

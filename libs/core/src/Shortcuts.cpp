@@ -16,6 +16,8 @@ constexpr auto kKeyBindings = std::to_array<KeyBinding>({
     { .chord = ImGuiKey_R,          .command = AppCommand::ResetAll,         .label = "R" },
     { .chord = ImGuiKey_N,          .command = AppCommand::NewArray,         .label = "N" },
     { .chord = ImGuiKey_F11,        .command = AppCommand::ToggleFullscreen, .label = "F11" },
+    { .chord = ImGuiKey_Z,          .command = AppCommand::TogglePreview,    .label = "Z" },
+    { .chord = ImGuiKey_Escape,     .command = AppCommand::ExitPreview,      .label = "Esc" },
 });
 
 } // namespace
@@ -41,6 +43,9 @@ void postShortcuts(UiState& state)
     {
         // F11 types nothing, so it works from a text field too.
         if (typing && binding.command != AppCommand::ToggleFullscreen)
+            continue;
+        // An open menu or popup closes first; the next press leaves the preview.
+        if (binding.chord == ImGuiKey_Escape && ImGui::IsPopupOpen(nullptr, ImGuiPopupFlags_AnyPopup))
             continue;
 
         const ImGuiInputFlags flags = ImGuiInputFlags_RouteGlobal | (binding.repeat ? ImGuiInputFlags_Repeat : 0);

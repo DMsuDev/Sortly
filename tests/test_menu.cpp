@@ -100,7 +100,7 @@ TEST_F(MenuTest, HoveringAnotherHeaderSwitchesMenus)
     click(ImVec2(popup->Pos.x + 40.0f, popup->Pos.y + popup->WindowPadding.y + ImGui::GetFontSize() * 0.5f));
 
     ASSERT_EQ(m_State.queue.size(), 1u);
-    EXPECT_EQ(m_State.queue[0].id, AppCommand::ToggleSmoothMotion);
+    EXPECT_EQ(m_State.queue[0].id, AppCommand::TogglePreview);
 }
 
 TEST_F(MenuTest, EscapeClosesTheOpenMenu)

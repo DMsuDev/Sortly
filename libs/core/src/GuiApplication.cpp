@@ -230,6 +230,8 @@ void GuiApplication::executeCommands()
 
         switch (command.id)
         {
+            case AppCommand::TogglePreview:  m_State.preview = !m_State.preview; break;
+            case AppCommand::ExitPreview:    m_State.preview = false; break;
             case AppCommand::NextTheme:      ui::ThemeManager::requestNext(); break;
             case AppCommand::ApplyTheme:     ui::ThemeManager::requestChange(command.arg); break;
             case AppCommand::Minimize:       Platform::minimize(); break;

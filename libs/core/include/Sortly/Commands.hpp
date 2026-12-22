@@ -23,6 +23,8 @@ enum class AppCommand
     ResetAll,           ///< Rebuild the runs from the current settings.
     NewArray,
     ToggleSmoothMotion,
+    TogglePreview,      ///< Preview mode shows only the header and the charts.
+    ExitPreview,
     NextTheme,
     ApplyTheme,         ///< Command::arg is the theme name.
     ToggleFullscreen,

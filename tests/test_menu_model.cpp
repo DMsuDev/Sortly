@@ -5,6 +5,7 @@
 
 #include <gtest/gtest.h>
 
+#include <algorithm>
 #include <string>
 #include <vector>
 
@@ -50,11 +51,11 @@ TEST(MenuModelTest, ChecksFollowTheState)
     const auto menus = ui::buildMenus(off);
 
     ASSERT_EQ(menus.size(), 2u);
-    ASSERT_EQ(menus[0].items.size(), 2u);
+    ASSERT_EQ(menus[0].items.size(), 3u);
     EXPECT_EQ(menus[0].items[0].command.id, AppCommand::ToggleFullscreen);
     EXPECT_TRUE(menus[0].items[0].checked);
-    EXPECT_EQ(menus[0].items[1].command.id, AppCommand::ToggleSmoothMotion);
-    EXPECT_FALSE(menus[0].items[1].checked);
+    EXPECT_EQ(menus[0].items[2].command.id, AppCommand::ToggleSmoothMotion);
+    EXPECT_FALSE(menus[0].items[2].checked);
 }
 
 TEST(MenuModelTest, HidesFullscreenWhereTheAppCannotToggleIt)
@@ -65,6 +66,19 @@ TEST(MenuModelTest, HidesFullscreenWhereTheAppCannotToggleIt)
     const auto menus = ui::buildMenus(web);
 
     ASSERT_EQ(menus.size(), 2u);
-    ASSERT_EQ(menus[0].items.size(), 1u);
-    EXPECT_EQ(menus[0].items[0].command.id, AppCommand::ToggleSmoothMotion);
+    ASSERT_EQ(menus[0].items.size(), 2u);
+    EXPECT_EQ(menus[0].items[0].command.id, AppCommand::TogglePreview);
+}
+
+TEST(MenuModelTest, ViewOffersPreviewModeAndShowsWhetherItIsOn)
+{
+    ui::MenuContext on = context();
+    on.preview         = true;
+    const auto menus   = ui::buildMenus(on);
+
+    ASSERT_FALSE(menus.empty());
+    const auto preview = std::ranges::find(menus[0].items, AppCommand::TogglePreview,
+                                           [](const ui::MenuItem& item) { return item.command.id; });
+    ASSERT_NE(preview, menus[0].items.end());
+    EXPECT_TRUE(preview->checked);
 }

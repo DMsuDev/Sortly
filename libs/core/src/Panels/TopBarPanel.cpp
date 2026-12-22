@@ -418,6 +418,7 @@ void drawMenuBar(UiContext& ctx)
 
     ui::drawMenus(ui::buildMenus({ .fullscreen    = Platform::isFullscreen(),
                                    .canFullscreen = Platform::canToggleFullscreen(),
+                                   .preview       = ctx.state.preview,
                                    .smoothMotion  = ctx.settings.smoothMotion,
                                    .currentTheme  = ui::ThemeManager::getCurrentThemeName(),
                                    .themes        = ui::ThemeManager::getThemeNames(), }),

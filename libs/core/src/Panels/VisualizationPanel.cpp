@@ -7,6 +7,7 @@
 #include "Sortly/Icons.hpp"
 #include "Sortly/Theme/UiTheme.hpp"
 #include "Sortly/Widgets/ArrayPlot.hpp"
+#include "Sortly/Widgets/PlaybackBar.hpp"
 #include "Sortly/Widgets/RunCard.hpp"
 #include "Sortly/Kit/Text.hpp"
 
@@ -194,6 +195,13 @@ void VisualizationPanel::draw(UiContext& ctx)
     }
     else
     {
+        // The settings column holds the playback buttons; without it they go above the cards.
+        if (ctx.state.preview)
+        {
+            ui::drawPlaybackStrip(ctx.run, ctx.settings, ctx.state);
+            ImGui::Spacing();
+        }
+
         const float legendH = ui::scaled(34.0f);
         const ImVec2 avail  = ImGui::GetContentRegionAvail();
         drawGrid(ctx.run, ctx.visuals, ImVec2(avail.x, std::max(ui::scaled(120.0f), avail.y - legendH)));

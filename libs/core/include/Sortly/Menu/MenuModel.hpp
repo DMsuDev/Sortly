@@ -30,6 +30,7 @@ struct MenuContext
 {
     bool                     fullscreen    = false;
     bool                     canFullscreen = false; ///< False on the Web, where the browser owns it.
+    bool                     preview       = false;
     bool                     smoothMotion  = false;
     std::string              currentTheme;
     std::vector<std::string> themes;

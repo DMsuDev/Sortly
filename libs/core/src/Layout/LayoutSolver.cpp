@@ -31,9 +31,12 @@ std::vector<Rect> solveLayout(std::span<const PanelSpec> panels, const LayoutInp
     const float width  = std::max(input.width - margin * 2.0f, 1.0f);
     const float height = std::max(input.height - top - margin, 1.0f);
 
+    const auto column = [](const PanelSpec& panel) {
+        return panel.region == Region::Left || panel.region == Region::Right;
+    };
+    const auto hidden  = [&](const PanelSpec& panel) { return input.preview && column(panel); };
     const auto stacked = [&](const PanelSpec& panel) {
-        return (panel.region == Region::Left || panel.region == Region::Right) &&
-               input.width / scale <= panel.stackBelow;
+        return column(panel) && !hidden(panel) && input.width / scale <= panel.stackBelow;
     };
     const auto stackedHeight = [&](const PanelSpec& panel) {
         return std::min(panel.height * scale, height * kMaxStackedShare);
@@ -47,7 +50,7 @@ std::vector<Rect> solveLayout(std::span<const PanelSpec> panels, const LayoutInp
         const PanelSpec& panel = panels[i];
         const float      w     = panel.width * scale;
 
-        if (stacked(panel))
+        if (hidden(panel) || stacked(panel))
             continue;
 
         if (panel.region == Region::Left)

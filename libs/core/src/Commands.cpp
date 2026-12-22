@@ -54,6 +54,8 @@ bool applyRunCommand(AppCommand command, RunSettings& settings, RunController& r
             return true;
 
         case AppCommand::None:
+        case AppCommand::TogglePreview:
+        case AppCommand::ExitPreview:
         case AppCommand::NextTheme:
         case AppCommand::ApplyTheme:
         case AppCommand::ToggleFullscreen:

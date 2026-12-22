@@ -93,4 +93,15 @@ TEST(LayoutSolverTest, TinyWindowKeepsPositiveSizes)
     }
 }
 
+TEST(LayoutSolverTest, PreviewGivesTheColumnsToTheFillPanel)
+{
+    const auto rects = solveLayout(kPanels, { .width = 1000.0f, .height = 900.0f, .preview = true });
+
+    ASSERT_EQ(rects.size(), kPanels.size());
+    expectRect(rects[kTop], 0.0f, 0.0f, 1000.0f, 90.0f);
+    expectRect(rects[kFill], 12.0f, 104.0f, 976.0f, 784.0f);
+    EXPECT_FLOAT_EQ(rects[kLeft].w, 0.0f); // Empty: not shown.
+    EXPECT_FLOAT_EQ(rects[kRight].w, 0.0f); // Also once it would be stacked.
+}
+
 } // namespace
