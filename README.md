@@ -95,30 +95,84 @@ Sortly separates _computing_ a sort from _showing_ it:
 
 ## Building
 
-Sortly uses **CMake Presets** (CMake 3.28+) for both desktop and WebAssembly targets:
-
-### Desktop (Windows / Linux / macOS)
+You need CMake 3.28 or newer, a C++23 compiler and the submodules:
 
 ```bash
-# Configure and build (example: Windows VS 2026 or Linux Ninja)
-cmake --preset windows-vs-dev
-cmake --build --preset windows-vs-dev-debug
-
-# Run unit tests
-ctest --preset windows-vs-dev-debug
+git clone --recursive https://github.com/DMsuDev/Sortly.git
 ```
 
-### WebAssembly (Emscripten)
+| Platform    | Also needs                                             |
+| ----------- | ------------------------------------------------------ |
+| Windows     | Visual Studio 2026, or Ninja in an MSVC x64 shell      |
+| Linux       | Ninja and the X11, Wayland and OpenGL packages below   |
+| macOS       | Ninja                                                  |
+| WebAssembly | Ninja and the [Emscripten SDK](https://emscripten.org) |
 
-Requires the [Emscripten SDK](https://emscripten.org) (`EMSDK` environment variable configured):
+On Ubuntu or Debian:
+
+```bash
+sudo apt-get install build-essential cmake git pkg-config ninja-build \
+  libx11-dev libxrandr-dev libxinerama-dev libxcursor-dev libxi-dev \
+  libgl1-mesa-dev libwayland-dev libxkbcommon-dev
+```
+
+### Desktop
+
+```bash
+# Windows with Visual Studio
+cmake --preset windows-vs-dev
+cmake --build --preset windows-vs-dev-debug
+ctest --preset windows-vs-dev-debug
+
+# Linux (use macos-dev on macOS)
+cmake --preset linux-dev
+cmake --build --preset linux-dev-release
+ctest --preset linux-dev-release
+```
+
+The program is written to `build/<preset>/bin/<Debug or Release>/`.
+
+### WebAssembly
+
+Set the `EMSDK` environment variable, then:
 
 ```bash
 cmake --preset web-dev
 cmake --build --preset web-dev-debug
-
-# Serve locally on Windows (http://localhost:8080)
-.\scripts\serve_web.bat
 ```
+
+Serve the folder with any static server, for example `python -m http.server 8080 --directory build/web-dev/bin/Debug`, and open `http://localhost:8080`. On Windows, `.\scripts\serve_web.bat` does the same with Emscripten's `emrun`.
+
+### Presets
+
+| Preset            | What it is for                                            |
+| ----------------- | --------------------------------------------------------- |
+| `<platform>-dev`  | Day to day work, with unit tests                          |
+| `<platform>-ci`   | Warnings are errors; Ninja presets also run clang-tidy    |
+| `<platform>-dist` | Optimized build without tests, the one that gets released |
+
+There is no `ci` preset for the web. On Linux, `linux-ci` needs Clang 19 or newer, because clang-tidy cannot read GCC's flags:
+
+```bash
+cmake --preset linux-ci -DCMAKE_C_COMPILER=clang-19 -DCMAKE_CXX_COMPILER=clang++-19
+```
+
+To build it with GCC, add `-DSORTLY_ENABLE_CLANG_TIDY=OFF` instead.
+
+## Customizing and extending
+
+Logic lives in `libs/core`, which has no ImGui, and the interface in `libs/ui`.
+
+| To add or change            | Edit                                                                                                                 |
+| --------------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| A built-in theme            | A JSON file in `assets/themes/`, up to 16,000 bytes                                                                  |
+| A palette color             | `Theme/Palette.hpp` and `Palette.cpp` in `libs/ui`, in the same order, keeping `Count` last                          |
+| A menu option               | `buildMenus()` in `libs/core/src/Menu/MenuModel.cpp`                                                                 |
+| An action and its shortcut  | `AppCommand` in `Commands.hpp`, its case in `Commands.cpp` and `GuiApplication.cpp`, and `libs/ui/src/Shortcuts.cpp` |
+| A workspace panel           | An `IPanel` in `libs/ui/src/Panels/` and one `m_Workspace.add()` in `GuiApplication.cpp`                             |
+| A separate window           | A function that draws inside `ui::ToolWindow`, plus the command and menu option that open it                         |
+| Sizes and the narrow layout | `libs/core/include/Sortly/Layout/Metrics.hpp`                                                                        |
+| A sorting algorithm         | The [sortrace](https://github.com/DMsuDev/sortrace) repository, then update the submodule                            |
 
 ## Contributing
 
