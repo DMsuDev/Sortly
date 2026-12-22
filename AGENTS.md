@@ -113,7 +113,7 @@ ctest --preset windows-vs-dev-debug -R LayoutSolver
 
 ## Code Quality
 
-- **pre-commit** (`.pre-commit-config.yaml`): whitespace, LF endings, YAML/JSON/XML checks, markdownlint, yamlfmt (workflows), codespell, actionlint. Run `pre-commit run --files <files>`.
+- **pre-commit** (`.pre-commit-config.yaml`): whitespace, LF endings, YAML/JSON/TOML/XML checks, markdownlint, yamlfmt (`.github/`), codespell, actionlint. Run `pre-commit run --files <files>`.
 - **clang-tidy** (`.clang-tidy`): needs `compile_commands.json`, which only Ninja presets generate. Run `clang-tidy -p build/<ninja-preset> <file>` or build a Ninja `ci` preset.
 - **C++ formatting:** there is no `.clang-format`. Do not run `clang-format`; follow `.editorconfig` and the surrounding code.
 
