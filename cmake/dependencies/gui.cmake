@@ -41,6 +41,9 @@ block(SCOPE_FOR VARIABLES POLICIES)
 
   # ----------------------------------------------------------------------------
   #  Dear ImGui + GLFW / OpenGL3 backends
+  #  third_party/imgui holds the official "docking" tag (v1.91.9b-docking):
+  #  only that variant can move windows outside the main one (multi-viewports).
+  #  Keep the -docking tag when updating.
   # ----------------------------------------------------------------------------
   add_library(SortlyImGui STATIC
     "${SORTLY_THIRD_PARTY_DIR}/imgui/imgui.cpp"
