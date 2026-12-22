@@ -294,6 +294,7 @@ function(sortly_configure_warnings target)
   if(MSVC)
     list(APPEND _warnings
       /W4
+      /w14062   # Enum value not handled in a switch without default (GCC and Clang warn too)
       /w14242   # Conversion: possible loss of data (int to char)
       /w14254   # Conversion: possible loss of data (larger to smaller bit field)
       /w14263   # Member function hides base class virtual function
