@@ -5,6 +5,7 @@
 #include "Sortly/Kit/Overlay.hpp"
 
 #include "Sortly/Icons.hpp"
+#include "Sortly/Kit/Buttons.hpp"
 #include "Sortly/Kit/Scoped.hpp"
 #include "Sortly/Scaling.hpp"
 #include "Sortly/Shortcuts.hpp"
@@ -136,8 +137,11 @@ void drawMenuButton(std::span<const Menu> menus, UiState& state, const ImVec2& s
         const ScopedColor idle(ImGuiCol_Button, none);
         const ScopedColor hovered(ImGuiCol_ButtonHovered, none);
         const ScopedColor active(ImGuiCol_ButtonActive, none);
-        if (ImGui::Button(ICON_MENU "##MenuButton", size))
+        if (ImGui::Button("##MenuButton", size))
             ImGui::OpenPopup(kPopup);
+        // Drawn by hand: a theme's frame padding can exceed the button and push a label off center.
+        drawCenteredIcon(ICON_MENU, ImGui::GetItemRectMin(), ImGui::GetItemRectMax(),
+                         ImGui::GetColorU32(ImGuiCol_Text), ImGui::GetFont());
         return ImGui::IsPopupOpen(kPopup);
     });
 

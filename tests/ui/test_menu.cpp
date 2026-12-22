@@ -169,6 +169,33 @@ TEST_F(MenuTest, TheMenuButtonListsEveryMenuInOnePopup)
     EXPECT_EQ(m_State.queue[0].id, AppCommand::ImportTheme);
 }
 
+TEST_F(MenuTest, TheMenuButtonCentersItsIconWhateverThePadding)
+{
+    // The icon is the last text in the window, so its four corners end the vertex buffer.
+    const auto iconCorner = [this](float padding) {
+        ImGui::NewFrame();
+        ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, ImVec2(padding, padding));
+        ImGui::SetNextWindowPos(ImVec2(0.0f, 0.0f));
+        ImGui::SetNextWindowSize(ImVec2(400.0f, 600.0f));
+        ImGui::Begin("Test", nullptr, ImGuiWindowFlags_NoDecoration);
+        ImGui::SetCursorScreenPos(ImVec2(300.0f, 20.0f));
+        ui::drawMenuButton(m_Menus, m_State, ImVec2(34.0f, 32.0f));
+        const ImVector<ImDrawVert>& vertices = ImGui::GetWindowDrawList()->VtxBuffer;
+        const ImVec2 corner = vertices[vertices.Size - 4].pos;
+        ImGui::End();
+        ImGui::PopStyleVar();
+        ImGui::Render();
+        return corner;
+    };
+
+    iconCorner(0.0f); // The window is hidden on its first frame.
+    const ImVec2 bare   = iconCorner(0.0f);
+    const ImVec2 padded = iconCorner(14.0f); // More than the button has room for.
+
+    EXPECT_FLOAT_EQ(padded.x, bare.x);
+    EXPECT_FLOAT_EQ(padded.y, bare.y);
+}
+
 TEST_F(MenuTest, ADisabledOptionPostsNothingAndSaysWhy)
 {
     m_Menus = { { .label = "Tools",
