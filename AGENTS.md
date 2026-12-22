@@ -14,24 +14,28 @@ Sortly is a sorting algorithm visualizer for desktop (Windows, Linux, macOS) and
 
 ## Architecture
 
-| Component | Responsibility |
-| --- | --- |
-| `SessionManager` | Builds a `sortrace` session: algorithm, dataset and seed |
-| `RunController` | Owns the runs. Computes recordings within a per-frame time budget and drives playback. No UI code |
-| `GuiApplication` | Main loop, workspace layout, execution of `AppCommand`s |
-| `Platform` (`Platform.hpp`) | Window, input and frame interface. Implemented by `DesktopBackend.cpp` and `WebBackend.cpp` |
-| `Panels/`, `Widgets/`, `Kit/` | Workspace panels and windows, composite widgets, basic UI primitives |
-| `Layout/` | `LayoutSolver` (pure math, no ImGui calls) and `WorkspaceLayout` (ImGui side) |
-| `Menu/`, `Commands.hpp` | Menu model and the commands that menus, buttons and shortcuts post |
-| `Model/`, `RunSettings` | Run data, metrics, comparison, user settings |
-| `Animation/`, `Theme/` | Bar motion and visual state; palette, fonts, themes, textures |
+The code is split into two static libraries. `libs/core` (`Sortly::Core`) holds logic and models and links no ImGui, GLFW or OpenGL. `libs/ui` (`Sortly::Ui`) holds the interface and builds on it.
+
+| Component | Library | Responsibility |
+| --- | --- | --- |
+| `SessionManager` | core | Builds a `sortrace` session: algorithm, dataset and seed |
+| `RunController` | core | Owns the runs. Computes recordings within a per-frame time budget and drives playback |
+| `Model/`, `RunSettings` | core | Run data, metrics, comparison, number formatting, user settings |
+| `Animation/` | core | Bar motion and visual state |
+| `Menu/`, `Commands.hpp` | core | Menu model and the commands that menus, buttons and shortcuts post |
+| `Layout/LayoutSolver`, `Layout/Metrics.hpp` | core | Panel positions, computed from plain numbers |
+| `GuiApplication` | ui | Main loop, execution of `AppCommand`s |
+| `Platform` (`Platform.hpp`) | ui | Window, input and frame interface. Implemented by `DesktopBackend.cpp` and `WebBackend.cpp` |
+| `Panels/`, `Widgets/`, `Kit/` | ui | Workspace panels and windows, composite widgets, basic UI primitives |
+| `Layout/WorkspaceLayout` | ui | Places the panels with ImGui |
+| `Theme/` | ui | Palette, fonts, themes, textures |
 
 Frame order (`GuiApplication::tickFrame()`): poll events → rescale if the display scale changed → theme update → execute posted commands → `RunController::update()` → visuals update → `renderFrame()`.
 
 Rules that hold the design together:
 
-- `libs/core` never depends on `apps/`. Platform-specific code goes behind `Platform.hpp`; a new function there needs both a desktop and a web implementation.
-- Computation stays separate from rendering. Keep logic testable without an ImGui context, as `LayoutSolver` and `MenuModel` do.
+- Neither library depends on `apps/`, and `libs/core` never depends on `libs/ui`. Platform-specific code goes behind `Platform.hpp`; a new function there needs both a desktop and a web implementation.
+- Computation stays separate from rendering. Logic goes in `libs/core`, where including ImGui does not compile.
 - Panels post an `AppCommand` and `GuiApplication` executes it at the start of the next frame. New runs are queued with `requestStart()` and applied on the next `update()`, so sessions never change mid-frame.
 - Panels draw their own content only. The workspace layout decides their position.
 - All algorithms in a run sort the same dataset (same seed).
@@ -42,9 +46,10 @@ Rules that hold the design together:
 ```txt
 apps/desktop/          Native app: main, GLFW window, ImGui backend, icons
 apps/web/              Emscripten app: main, HTML shell, public files
-libs/core/include/     Public headers (Sortly/...)
-libs/core/src/         Implementation and private headers (Panels/*.hpp)
-tests/                 Unit tests (test_*.cpp)
+libs/core/             Logic and models: include/Sortly/ and src/
+libs/ui/               Interface: include/Sortly/, src/ (private headers in src/Panels/), resources/
+tests/core/            Tests of Sortly::Core (test_*.cpp)
+tests/ui/              Tests of Sortly::Ui
 cmake/dependencies/    Third-party setup (core, gui, gtest)
 cmake/helpers/         build_helpers.cmake, test_helpers.cmake
 assets/                Fonts, built-in themes (JSON), branding
@@ -100,7 +105,7 @@ Fix the cause of a warning. Do not silence it or relax these flags without appro
 
 ## Testing
 
-GoogleTest, one executable (`SortlyTests`) linked against `Sortly::Core`. Add tests as `tests/test_<subject>.cpp` with `TEST(<Subject>Test, <Behavior>)`; they are picked up automatically.
+GoogleTest, two executables: `SortlyCoreTests` (`tests/core/`, links `Sortly::Core`) and `SortlyUiTests` (`tests/ui/`, links `Sortly::Ui`). Add tests as `test_<subject>.cpp` in the folder of the library under test, with `TEST(<Subject>Test, <Behavior>)`; they are picked up automatically.
 
 ```bash
 # Full suite (build the matching preset first)
@@ -122,7 +127,7 @@ ctest --preset windows-vs-dev-debug -R LayoutSolver
 - **Naming:** types and enum values `PascalCase`; functions, variables and public fields `camelCase`; private members `m_PascalCase`; constants `kPascalCase`; function-local statics `s_camelCase`; interfaces `IName`; macros `SORTLY_*`.
 - **Files:** `PascalCase.hpp` / `PascalCase.cpp`. Start each with the copyright and `SPDX-License-Identifier: MIT` lines used across the project.
 - **Namespaces:** `Sortly`, `Sortly::ui`, `Sortly::ui::layout`, `Sortly::animation`. File-local code goes in an anonymous namespace.
-- **Headers:** `#pragma once`. Shared headers go in `libs/core/include/Sortly/`; headers of concrete panels and windows stay in `libs/core/src/Panels/`.
+- **Headers:** `#pragma once`. Shared headers go in `include/Sortly/` of their library; headers of concrete panels and windows stay in `libs/ui/src/Panels/`.
 - **Include order:** own header, `"Sortly/..."`, private headers, third-party, standard library, with a blank line between groups.
 - **Format:** 4 spaces in C++, 2 in CMake, JSON and YAML. Opening braces on their own line for types, functions and control flow; on the same line for namespaces and lambdas.
 - **API style:** `[[nodiscard]]` on queries, `std::span` and `std::string_view` for non-owning parameters, `///` Doxygen comments. Comments explain why, not what.
