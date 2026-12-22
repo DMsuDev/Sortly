@@ -4,7 +4,7 @@
 #include "Sortly/ConsoleLog.hpp"
 #include "Sortly/UiState.hpp"
 
-#include "../libs/ui/src/Panels/ConsoleWindow.hpp"
+#include "../../libs/ui/src/Panels/ConsoleWindow.hpp"
 
 #include <imgui.h>
 #include <imgui_internal.h>
