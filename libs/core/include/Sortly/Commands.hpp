@@ -25,7 +25,6 @@ enum class AppCommand
     ToggleSmoothMotion,
     TogglePreview,      ///< Preview mode shows only the header and the charts.
     ToggleConsole,
-    ToggleSettings,
     ToggleShortcuts,
     ToggleAbout,
     ExitPreview,

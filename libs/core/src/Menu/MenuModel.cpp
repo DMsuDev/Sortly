@@ -43,10 +43,6 @@ std::vector<Menu> buildMenus(const MenuContext& context)
                             .icon    = ICON_TERMINAL,
                             .command = { .id = AppCommand::ToggleConsole, .arg = {} },
                             .checked = context.consoleOpen, });
-    tools.items.push_back({ .label   = "Settings",
-                            .icon    = ICON_SETTINGS,
-                            .command = { .id = AppCommand::ToggleSettings, .arg = {} },
-                            .checked = context.settingsOpen, });
     tools.items.push_back({ .label          = "Dev Tools",
                             .icon           = ICON_CPU,
                             .command        = {},

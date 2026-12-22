@@ -1,7 +1,6 @@
 // Copyright (c) 2026 Dayron Mustelier (@DMsuDev)
 // SPDX-License-Identifier: MIT
 
-#include "Sortly/RunSettings.hpp"
 #include "Sortly/UiState.hpp"
 
 #include "../../libs/ui/src/Panels/ToolWindows.hpp"
@@ -37,7 +36,7 @@ protected:
         for (int i = 0; i < 2; ++i)
         {
             ImGui::NewFrame();
-            drawToolWindows(m_Settings, m_State, true, "Test system");
+            drawToolWindows(m_State, true, "Test system");
             ImGui::Render();
         }
     }
@@ -48,8 +47,7 @@ protected:
         return window != nullptr && window->WasActive;
     }
 
-    RunSettings m_Settings;
-    UiState     m_State;
+    UiState m_State;
 };
 
 } // namespace
@@ -60,16 +58,14 @@ TEST_F(ToolWindowsTest, DrawsOnlyTheOpenWindows)
     frames();
 
     EXPECT_TRUE(shown("Keyboard shortcuts"));
-    EXPECT_FALSE(shown("Settings"));
     EXPECT_FALSE(shown("About Sortly"));
 }
 
-TEST_F(ToolWindowsTest, AllThreeCanBeOpenAtOnce)
+TEST_F(ToolWindowsTest, BothCanBeOpenAtOnce)
 {
-    m_State.settingsOpen = m_State.shortcutsOpen = m_State.aboutOpen = true;
+    m_State.shortcutsOpen = m_State.aboutOpen = true;
     frames();
 
-    EXPECT_TRUE(shown("Settings"));
     EXPECT_TRUE(shown("Keyboard shortcuts"));
     EXPECT_TRUE(shown("About Sortly"));
 }

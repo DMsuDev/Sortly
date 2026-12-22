@@ -24,8 +24,6 @@ constexpr auto kKeyBindings = std::to_array<KeyBinding>({
     { .chord = ImGuiKey_Escape, .command = AppCommand::ExitPreview, .label = "Esc", .action = "Leave preview mode" },
     { .chord = ImGuiMod_Ctrl | ImGuiKey_GraveAccent, .command = AppCommand::ToggleConsole, .label = "Ctrl+`",
       .action = "Open or close the console" },
-    { .chord = ImGuiMod_Ctrl | ImGuiKey_Comma, .command = AppCommand::ToggleSettings, .label = "Ctrl+,",
-      .action = "Open or close the settings" },
 });
 
 } // namespace

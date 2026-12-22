@@ -29,7 +29,6 @@ struct UiState
     bool preview = false;       ///< Only the header and the charts are on screen.
     std::size_t tab = 0;        ///< Panel on screen when the window is too narrow for all of them.
     ConsoleView console;
-    bool settingsOpen  = false;
     bool shortcutsOpen = false;
     bool aboutOpen     = false;
     std::string notice;             ///< Shown under the header while noticeSeconds lasts.

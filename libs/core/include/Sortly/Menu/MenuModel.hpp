@@ -35,7 +35,6 @@ struct MenuContext
     bool                     preview       = false;
     bool                     smoothMotion  = false;
     bool                     consoleOpen   = false;
-    bool                     settingsOpen  = false;
     bool                     shortcutsOpen = false;
     bool                     aboutOpen     = false;
     std::string              currentTheme;

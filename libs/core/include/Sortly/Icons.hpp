@@ -46,9 +46,7 @@
 #define ICON_EYE           "\xee\x82\xba"  // U+e0ba
 #define ICON_MENU          "\xee\x84\x95"  // U+e115
 #define ICON_TRASH         "\xee\x86\x8d"  // U+e18d (trash-2)
-#define ICON_PALETTE       "\xee\x87\x9d"  // U+e1dd
 #define ICON_TERMINAL      "\xee\x86\x81"  // U+e181
-#define ICON_SETTINGS      "\xee\x85\x94"  // U+e154
 #define ICON_KEYBOARD      "\xee\x8a\x84"  // U+e284
 #define ICON_IMPORT        "\xEE\x8C\xAA"  // U+E32A (file-up)
 

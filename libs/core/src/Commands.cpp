@@ -66,7 +66,6 @@ bool applyRunCommand(AppCommand command, RunSettings& settings, RunController& r
         case AppCommand::MinimizeWindow:
         case AppCommand::ToggleAbout:
         case AppCommand::ToggleConsole:
-        case AppCommand::ToggleSettings:
         case AppCommand::ToggleShortcuts:
             break;
     }

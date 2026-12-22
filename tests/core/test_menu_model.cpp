@@ -85,7 +85,7 @@ TEST(MenuModelTest, ViewOffersPreviewModeAndShowsWhetherItIsOn)
     EXPECT_TRUE(preview->checked);
 }
 
-TEST(MenuModelTest, ToolsOpensTheConsoleAndTheSettingsAndChecksTheOpenOnes)
+TEST(MenuModelTest, ToolsOpensTheConsoleAndChecksItWhileOpen)
 {
     ui::MenuContext open = context();
     open.consoleOpen     = true;
@@ -93,11 +93,9 @@ TEST(MenuModelTest, ToolsOpensTheConsoleAndTheSettingsAndChecksTheOpenOnes)
 
     ASSERT_EQ(menus.size(), 4u);
     const auto& tools = menus[2].items;
-    ASSERT_EQ(tools.size(), 3u);
+    ASSERT_EQ(tools.size(), 2u); // The console and the disabled Dev Tools.
     EXPECT_EQ(tools[0].command.id, AppCommand::ToggleConsole);
     EXPECT_TRUE(tools[0].checked);
-    EXPECT_EQ(tools[1].command.id, AppCommand::ToggleSettings);
-    EXPECT_FALSE(tools[1].checked);
 }
 
 TEST(MenuModelTest, DevToolsIsDisabledWithItsReasonAndNoCommand)

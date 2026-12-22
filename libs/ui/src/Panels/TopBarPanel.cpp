@@ -439,7 +439,6 @@ void drawActions(UiState& state, bool labelled)
                             .preview       = ctx.state.preview,
                             .smoothMotion  = ctx.settings.smoothMotion,
                             .consoleOpen   = ctx.state.console.open,
-                            .settingsOpen  = ctx.state.settingsOpen,
                             .shortcutsOpen = ctx.state.shortcutsOpen,
                             .aboutOpen     = ctx.state.aboutOpen,
                             .currentTheme  = ui::ThemeManager::getCurrentThemeName(),

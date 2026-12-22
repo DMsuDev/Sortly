@@ -238,7 +238,7 @@ void GuiApplication::drawUi()
 
     ui::drawNotice(m_State.notice, m_State.noticeSeconds);
     drawConsoleWindow(m_State);
-    drawToolWindows(m_Settings, m_State, Platform::canToggleFullscreen(), m_SystemName);
+    drawToolWindows(m_State, Platform::canToggleFullscreen(), m_SystemName);
 }
 
 void GuiApplication::drawWorkspace()
@@ -278,7 +278,6 @@ void GuiApplication::executeCommands()
             case AppCommand::TogglePreview:  m_State.preview = !m_State.preview; break;
             case AppCommand::ExitPreview:    m_State.preview = false; break;
             case AppCommand::ToggleConsole:  m_State.console.open = !m_State.console.open; break;
-            case AppCommand::ToggleSettings: m_State.settingsOpen = !m_State.settingsOpen; break;
             case AppCommand::ToggleShortcuts: m_State.shortcutsOpen = !m_State.shortcutsOpen; break;
             case AppCommand::ToggleAbout:    m_State.aboutOpen = !m_State.aboutOpen; break;
             case AppCommand::NextTheme:      ui::ThemeManager::requestNext(); break;
