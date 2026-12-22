@@ -33,6 +33,9 @@ ThemeSnapshot s_native;
 
 std::string s_current;
 std::optional<std::string> s_pending;
+std::optional<ThemeTransition> s_fade;
+
+constexpr float kFadeSeconds = 0.18f;
 
 float scaleOf(const ThemeManager::Style& style)
 {
@@ -275,6 +278,7 @@ void ThemeManager::clearHandlers()
     s_themeHandlers.clear();
     s_styleHandlers.clear();
     s_native = {};
+    s_fade.reset();
 }
 
 // ================================================
@@ -333,6 +337,8 @@ bool ThemeManager::changeTheme(const std::string& name)
         return false;
     }
 
+    // A running fade would overwrite what is applied here on its next step.
+    s_fade.reset();
     restoreNative();
 
     std::vector<std::string> chain;
@@ -365,14 +371,31 @@ void ThemeManager::requestNext()
     s_pending = names[next % names.size()];
 }
 
-void ThemeManager::update()
+void ThemeManager::update(float deltaTime)
 {
-    if (!s_pending)
+    if (s_pending)
+    {
+        const std::string name = std::move(*s_pending);
+        s_pending.reset();
+
+        const bool    hadTheme = !s_current.empty();
+        ThemeSnapshot from     = capture();
+        if (changeTheme(name) && hadTheme)
+        {
+            // changeTheme() applied the new theme: keep it as the target and go back.
+            ThemeSnapshot to = capture();
+            apply(from);
+            s_fade.emplace(std::move(from), std::move(to), kFadeSeconds);
+        }
+        return;
+    }
+
+    if (!s_fade)
         return;
 
-    const std::string name = std::move(*s_pending);
-    s_pending.reset();
-    changeTheme(name);
+    apply(s_fade->advance(deltaTime));
+    if (s_fade->done())
+        s_fade.reset();
 }
 
 // ================================================

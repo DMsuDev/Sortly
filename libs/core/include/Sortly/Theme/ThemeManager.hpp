@@ -77,8 +77,9 @@ public:
     static void requestChange(const std::string& name);
     static void requestNext();
 
-    /// @brief Applies a pending request. Call once per frame, before beginFrame().
-    static void update();
+    /// @brief Starts a fade to a requested theme and advances it. Call once per frame, before
+    /// beginFrame(). changeTheme() and reapplyCurrentTheme() cancel a running fade.
+    static void update(float deltaTime);
 
     // --- Queries / export -----------------------------------------------------
 

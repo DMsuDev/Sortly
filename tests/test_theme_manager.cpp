@@ -73,6 +73,49 @@ TEST_F(ThemeManagerTest, EachThemeStartsFromTheNativeValues)
     EXPECT_FLOAT_EQ(m_Pad, 8.0f);
 }
 
+TEST_F(ThemeManagerTest, RequestedThemeFadesIn)
+{
+    ThemeManager::requestChange("TestB");
+    ThemeManager::update(0.016f);
+    EXPECT_FLOAT_EQ(m_Pad, 10.0f); // Still the old values on the first frame.
+    ThemeManager::update(0.09f);
+    EXPECT_GT(m_Pad, 10.0f);
+    EXPECT_LT(m_Pad, 20.0f);
+    ThemeManager::update(1.0f);
+    EXPECT_FLOAT_EQ(m_Pad, 20.0f);
+    EXPECT_FLOAT_EQ(m_Color.x, 1.0f);
+}
+
+TEST_F(ThemeManagerTest, ReapplyingDuringAFadeKeepsTheNewScale)
+{
+    ThemeManager::requestChange("TestB");
+    ThemeManager::update(0.016f);
+    ThemeManager::update(0.016f);
+    System::impl::setGlobalScale(2.0f);
+    ThemeManager::reapplyCurrentTheme();
+    ThemeManager::update(1.0f);
+    EXPECT_FLOAT_EQ(m_Pad, 40.0f);
+}
+
+TEST_F(ThemeManagerTest, UnknownThemeChangesNothing)
+{
+    ThemeManager::requestChange("Missing");
+    ThemeManager::update(0.016f);
+    ThemeManager::update(1.0f);
+    EXPECT_EQ(ThemeManager::getCurrentThemeName(), "TestA");
+    EXPECT_FLOAT_EQ(m_Pad, 10.0f);
+}
+
+TEST_F(ThemeManagerTest, UnknownThemeDoesNotStopARunningFade)
+{
+    ThemeManager::requestChange("TestB");
+    ThemeManager::update(0.016f);
+    ThemeManager::requestChange("Missing");
+    ThemeManager::update(0.016f);
+    ThemeManager::update(1.0f);
+    EXPECT_FLOAT_EQ(m_Pad, 20.0f);
+}
+
 TEST_F(ThemeManagerTest, ExportStoresSizesUnscaled)
 {
     System::impl::setGlobalScale(2.0f);

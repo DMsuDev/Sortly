@@ -160,7 +160,7 @@ void GuiApplication::tickFrame()
     const float deltaTime = std::min(rawDelta, kMaxFrameSeconds);
     m_LastFrameTime       = now;
 
-    ui::ThemeManager::update();
+    ui::ThemeManager::update(deltaTime);
 
     m_Run.setDelayMs(m_Settings.stepDelayMs());
     m_Run.update(deltaTime);
