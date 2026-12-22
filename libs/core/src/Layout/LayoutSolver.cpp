@@ -15,7 +15,7 @@ std::vector<Rect> solveLayout(std::span<const PanelSpec> panels, const LayoutInp
 
     const float scale  = std::max(input.scale, 0.1f);
     const float gap    = kPanelGap * scale;
-    const float margin = std::max(kContentMargin, input.edgeInset) * scale;
+    const float margin = kContentMargin * scale;
 
     float topHeight = 0.0f;
     for (std::size_t i = 0; i < panels.size(); ++i)
@@ -39,42 +39,51 @@ std::vector<Rect> solveLayout(std::span<const PanelSpec> panels, const LayoutInp
         return std::min(panel.height * scale, height * kMaxStackedShare);
     };
 
-    // The height the stacked panels take decides how tall the columns are.
-    float rowHeight = height;
-    for (const PanelSpec& panel : panels)
-        if (stacked(panel))
-            rowHeight -= stackedHeight(panel) + gap;
-    rowHeight = std::max(rowHeight, 1.0f);
-
-    float stackedY = top + rowHeight + gap;
-    float left     = margin;
-    float right    = margin + width;
+    // Columns keep the whole height. Stacked panels go under the Fill panel and take it from there.
+    float left  = margin;
+    float right = margin + width;
     for (std::size_t i = 0; i < panels.size(); ++i)
     {
         const PanelSpec& panel = panels[i];
         const float      w     = panel.width * scale;
 
         if (stacked(panel))
+            continue;
+
+        if (panel.region == Region::Left)
         {
-            rects[i] = { .x = margin, .y = stackedY, .w = width, .h = stackedHeight(panel) };
-            stackedY += rects[i].h + gap;
-        }
-        else if (panel.region == Region::Left)
-        {
-            rects[i] = { .x = left, .y = top, .w = w, .h = rowHeight };
+            rects[i] = { .x = left, .y = top, .w = w, .h = height };
             left += w + gap;
         }
         else if (panel.region == Region::Right)
         {
             right -= w;
-            rects[i] = { .x = right, .y = top, .w = w, .h = rowHeight };
+            rects[i] = { .x = right, .y = top, .w = w, .h = height };
             right -= gap;
         }
     }
 
+    const float fillWidth = std::max(right - left, 1.0f);
+
+    float fillHeight = height;
+    for (const PanelSpec& panel : panels)
+        if (stacked(panel))
+            fillHeight -= stackedHeight(panel) + gap;
+    fillHeight = std::max(fillHeight, 1.0f);
+
+    float stackedY = top + fillHeight + gap;
     for (std::size_t i = 0; i < panels.size(); ++i)
-        if (panels[i].region == Region::Fill)
-            rects[i] = { .x = left, .y = top, .w = std::max(right - left, 1.0f), .h = rowHeight };
+    {
+        if (stacked(panels[i]))
+        {
+            rects[i] = { .x = left, .y = stackedY, .w = fillWidth, .h = stackedHeight(panels[i]) };
+            stackedY += rects[i].h + gap;
+        }
+        else if (panels[i].region == Region::Fill)
+        {
+            rects[i] = { .x = left, .y = top, .w = fillWidth, .h = fillHeight };
+        }
+    }
 
     return rects;
 }

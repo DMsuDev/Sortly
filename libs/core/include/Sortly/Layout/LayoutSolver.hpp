@@ -31,7 +31,7 @@ struct PanelSpec
     Region region     = Region::Fill;
     float  width      = 0.0f; ///< Of a Left or Right column.
     float  height     = 0.0f; ///< Of a Top bar, or of a column once stacked.
-    float  stackBelow = 0.0f; ///< At this window width or less a column moves to the bottom; 0 = never.
+    float  stackBelow = 0.0f; ///< At this window width or less a column moves under Fill; 0 = never.
 };
 
 struct LayoutInput
@@ -39,7 +39,6 @@ struct LayoutInput
     float width     = 0.0f; ///< Window size in screen pixels.
     float height    = 0.0f;
     float scale     = 1.0f; ///< Screen pixels per design pixel.
-    float edgeInset = 0.0f; ///< Resize border of the window, in design pixels.
 };
 
 /// @brief Positions every panel inside the window. Top bars touch its edges; the rest keep a margin.

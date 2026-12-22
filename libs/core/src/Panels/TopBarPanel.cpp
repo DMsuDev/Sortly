@@ -74,16 +74,17 @@ constexpr const char* kExitFullscreen  = "Exit fullscreen";
 struct ViewOption
 {
     const char* label;
+    const char* shortLabel; // When the long ones do not fit between the brand and the actions.
     const char* tooltip;
     ViewMode    mode;
 };
 
 // Add or reorder entries here; the selector adapts on its own.
 constexpr auto kViewOptions = std::to_array<ViewOption>({
-    { .label = ICON_SINGLE    "  Single",    .tooltip = "One algorithm, full size",    .mode = ViewMode::Single   },
-    { .label = ICON_COLUMNS_2 "  Compare 2", .tooltip = "Two algorithms side by side", .mode = ViewMode::Compare2 },
-    { .label = ICON_COLUMNS_3 "  Compare 3", .tooltip = "Three algorithms at once",    .mode = ViewMode::Compare3 },
-    { .label = ICON_GRID      "  Compare 4", .tooltip = "Four algorithms in a grid",   .mode = ViewMode::Compare4 },
+    { .label = ICON_SINGLE    "  Single",    .shortLabel = ICON_SINGLE    "  1", .tooltip = "One algorithm, full size",    .mode = ViewMode::Single   },
+    { .label = ICON_COLUMNS_2 "  Compare 2", .shortLabel = ICON_COLUMNS_2 "  2", .tooltip = "Two algorithms side by side", .mode = ViewMode::Compare2 },
+    { .label = ICON_COLUMNS_3 "  Compare 3", .shortLabel = ICON_COLUMNS_3 "  3", .tooltip = "Three algorithms at once",    .mode = ViewMode::Compare3 },
+    { .label = ICON_GRID      "  Compare 4", .shortLabel = ICON_GRID      "  4", .tooltip = "Four algorithms in a grid",   .mode = ViewMode::Compare4 },
 });
 
 // =============================================================================
@@ -169,11 +170,11 @@ void drawThemeBadge(UiState& state, ImVec2 position, float size)
         IM_COL32(255, 255, 255, alpha));
 }
 
-void drawWordmark(float x)
+void drawWordmark(float x, bool caption)
 {
     const float titleHeight = lineHeight(ui::fonts::Title);
     const float gap         = ui::scaled(layout::kCaptionGap);
-    const float y           = centeredY(titleHeight + gap + lineHeight(ui::fonts::Label));
+    const float y           = centeredY(caption ? titleHeight + gap + lineHeight(ui::fonts::Label) : titleHeight);
 
     ImGui::SetCursorPos(ImVec2(x, y));
     {
@@ -181,18 +182,35 @@ void drawWordmark(float x)
         ImGui::TextUnformatted(text::kTitle);
     }
 
+    if (!caption)
+        return;
+
     ImGui::SetCursorPos(ImVec2(x, y + titleHeight + gap));
     const ui::ScopedFont font(ui::fonts::Label);
     ImGui::TextDisabled("%s", text::kCaption);
 }
 
-void drawBrand(UiState& state)
+[[nodiscard]] float textWidth(const char* label, ImFont* font)
+{
+    const ui::ScopedFont scoped(font);
+    return ImGui::CalcTextSize(label).x;
+}
+
+// Right edge of the brand, with or without the caption under the name.
+[[nodiscard]] float brandEnd(bool caption)
+{
+    const float words = std::max(textWidth(text::kTitle, ui::fonts::Title),
+                                 caption ? textWidth(text::kCaption, ui::fonts::Label) : 0.0f);
+    return ui::scaled(layout::kBrandMargin + layout::kBadgeSize + layout::kBrandTextGap) + words;
+}
+
+void drawBrand(UiState& state, bool caption)
 {
     const float size   = ui::scaled(layout::kBadgeSize);
     const float margin = ui::scaled(layout::kBrandMargin);
 
     drawThemeBadge(state, ImVec2(margin, centeredY(size)), size);
-    drawWordmark(margin + size + ui::scaled(layout::kBrandTextGap));
+    drawWordmark(margin + size + ui::scaled(layout::kBrandTextGap), caption);
 }
 
 // =============================================================================
@@ -200,19 +218,20 @@ void drawBrand(UiState& state)
 // =============================================================================
 
 // Equal-width segments: the widest label decides, and bigger fonts grow them.
-[[nodiscard]] ImVec2 segmentSize()
+[[nodiscard]] ImVec2 segmentSize(bool shortLabels)
 {
     ImVec2 size(0.0f, ui::compactButtonHeight());
     for (const ViewOption& option : kViewOptions)
     {
-        const ImVec2 natural = ui::calculateButtonSize(option.label, ui::fonts::Body);
+        const ImVec2 natural =
+            ui::calculateButtonSize(shortLabels ? option.shortLabel : option.label, ui::fonts::Body);
         size.x = std::max(size.x, natural.x);
         size.y = std::max(size.y, natural.y);
     }
     return size;
 }
 
-void drawViewButton(UiContext& ctx, const ViewOption& option, ImVec2 size)
+void drawViewButton(UiContext& ctx, const ViewOption& option, const char* label, ImVec2 size)
 {
     RunSettings& settings  = ctx.settings;
     const bool   active    = settings.view == option.mode;
@@ -222,7 +241,7 @@ void drawViewButton(UiContext& ctx, const ViewOption& option, ImVec2 size)
     {
         const ui::ScopedColor transparent(ImGuiCol_Button, ImVec4(0.0f, 0.0f, 0.0f, 0.0f), !active);
         ImGui::BeginDisabled(!available);
-        pressed = ui::iconButton(option.label, size,
+        pressed = ui::iconButton(label, size,
                                  active ? ui::ButtonKind::Primary : ui::ButtonKind::Secondary,
                                  ui::fonts::Body);
         ImGui::EndDisabled();
@@ -244,17 +263,53 @@ void drawViewButton(UiContext& ctx, const ViewOption& option, ImVec2 size)
     ctx.state.post(AppCommand::ResetAll);
 }
 
-void drawViewSelector(UiContext& ctx)
+[[nodiscard]] float selectorWidth(float segment)
+{
+    const auto count = static_cast<float>(kViewOptions.size());
+    return segment * count + ui::scaled(layout::kViewGap) * (count - 1.0f);
+}
+
+struct IdentityRow
+{
+    bool caption     = true;
+    bool shortLabels = false;
+};
+
+// Drops the caption first and then the long labels, until the centered selector touches nothing.
+[[nodiscard]] IdentityRow fitIdentityRow()
+{
+    const float width  = ImGui::GetWindowWidth();
+    const float margin = ui::scaled(layout::kActionMargin);
+    const float pill =
+        Platform::canToggleFullscreen() ? ui::pillButtonWidth(text::kExitFullscreen, ICON_MINIMIZE_2) : 0.0f;
+
+    constexpr auto kByPreference = std::to_array<IdentityRow>({
+        { .caption = true, .shortLabels = false },
+        { .caption = false, .shortLabels = false },
+        { .caption = true, .shortLabels = true },
+        { .caption = false, .shortLabels = true },
+    });
+
+    for (const IdentityRow& row : kByPreference)
+    {
+        const float total = selectorWidth(segmentSize(row.shortLabels).x);
+        const float x     = (width - total) * 0.5f;
+        if (x >= brandEnd(row.caption) + margin && x + total + margin <= width - margin - pill)
+            return row;
+    }
+    return kByPreference.back();
+}
+
+void drawViewSelector(UiContext& ctx, bool shortLabels)
 {
     ImGui::PushStyleVar(ImGuiStyleVar_FramePadding,
                         ui::scaled(layout::kViewPaddingX, layout::kViewPaddingY));
     ImGui::PushStyleVar(ImGuiStyleVar_FrameRounding, ui::scaled(layout::kViewRound));
 
-    const ImVec2 size    = segmentSize();
+    const ImVec2 size    = segmentSize(shortLabels);
     const float  gap     = ui::scaled(layout::kViewGap);
     const float  padding = ui::scaled(layout::kTrackPadding);
-    const auto   count   = static_cast<float>(kViewOptions.size());
-    const float  total   = size.x * count + gap * (count - 1.0f);
+    const float  total   = selectorWidth(size.x);
 
     ImGui::SetCursorPos(ImVec2((ImGui::GetWindowWidth() - total) * 0.5f, centeredY(size.y)));
 
@@ -268,7 +323,8 @@ void drawViewSelector(UiContext& ctx)
     {
         if (i > 0)
             ImGui::SameLine(0.0f, gap);
-        drawViewButton(ctx, kViewOptions[i], size);
+        const ViewOption& option = kViewOptions[i];
+        drawViewButton(ctx, option, shortLabels ? option.shortLabel : option.label, size);
     }
 
     ImGui::PopStyleVar(2);
@@ -296,7 +352,7 @@ void drawViewSelector(UiContext& ctx)
     if (ImGui::IsItemHovered(ImGuiHoveredFlags_ForTooltip))
         ui::setTooltip("%s", tooltip);
 
-    return pressed;
+    return pressed && !Platform::isOnResizeEdge(); // A resize from the corner must not close.
 }
 
 void drawFullscreenPill(UiState& state, ImVec2 size)
@@ -422,7 +478,7 @@ void TopBarPanel::draw(UiContext& ctx)
                                     palette::withAlpha(palette::getColor(palette::Color::Clear),
                                                        layout::kMenuRowShade));
 
-        ImGui::BeginChild("TopBar", ImVec2(0.0f, menuRowHeight() + identityRowHeight()), ImGuiChildFlags_None,
+        ImGui::BeginChild("TopBar", ImVec2(ctx.width, ctx.height), ImGuiChildFlags_None,
                           ImGuiWindowFlags_MenuBar | ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse);
         ImGui::PopStyleVar();
         drawMenuBar(ctx);
@@ -430,8 +486,14 @@ void TopBarPanel::draw(UiContext& ctx)
     }
     ImGui::PopStyleVar(2);
 
-    drawBrand(ctx.state);
-    drawViewSelector(ctx);
+    // The frame padding the selector draws with decides how wide its labels are.
+    ImGui::PushStyleVar(ImGuiStyleVar_FramePadding,
+                        ui::scaled(layout::kViewPaddingX, layout::kViewPaddingY));
+    const IdentityRow row = fitIdentityRow();
+    ImGui::PopStyleVar();
+
+    drawBrand(ctx.state, row.caption);
+    drawViewSelector(ctx, row.shortLabels);
     drawFullscreenAction(ctx.state);
     handleWindowDrag(ctx.state);
 

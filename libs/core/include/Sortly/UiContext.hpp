@@ -17,7 +17,8 @@ struct UiContext
     RunVisuals& visuals;
     UiState& state;
 
-    float width = 0.0f;
+    float width  = 0.0f; // The place the workspace gave the panel.
+    float height = 0.0f;
 };
 
 } // namespace Sortly

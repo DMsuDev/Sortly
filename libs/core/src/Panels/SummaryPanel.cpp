@@ -249,15 +249,13 @@ void drawWinner(std::span<const Run> runs, std::span<const RunStats> stats)
 
 } // namespace
 
-float SummaryPanel::width() const { return ui::scaled(330.0f); }
-
 void SummaryPanel::draw(UiContext& ctx)
 {
     const auto runs = ctx.run.runs();
     const auto stats = collectStats(runs);
 
-    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ui::scaled(16.0f, 18.0f));
-    ImGui::BeginChild("Summary", ImVec2(ctx.width, 0.0f),
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ui::scaled(16.0f, 14.0f));
+    ImGui::BeginChild("Summary", ImVec2(ctx.width, ctx.height),
                       ImGuiChildFlags_Borders | ImGuiChildFlags_AlwaysUseWindowPadding);
     ImGui::PopStyleVar();
 

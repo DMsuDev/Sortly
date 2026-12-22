@@ -4,15 +4,13 @@
 #pragma once
 
 #include "Sortly/Animation/RunVisuals.hpp"
-#include "Sortly/Panels/IPanel.hpp"
+#include "Sortly/Layout/WorkspaceLayout.hpp"
 #include "Sortly/RunController.hpp"
 #include "Sortly/RunSettings.hpp"
 #include "Sortly/SessionManager.hpp"
 #include "Sortly/UiState.hpp"
 
 #include <chrono>
-#include <memory>
-#include <vector>
 
 namespace Sortly {
 
@@ -41,7 +39,6 @@ private:
     void renderFrame();
     void drawUi();
     void executeCommands();
-    void layoutPanels(UiContext& ctx);
 
     RunSettings    m_Settings;
     SessionManager m_Sessions;
@@ -49,7 +46,7 @@ private:
     RunVisuals     m_Visuals;
     UiState        m_State;
 
-    std::vector<std::unique_ptr<IPanel>> m_Panels;
+    ui::layout::WorkspaceLayout m_Workspace;
 
     std::chrono::steady_clock::time_point m_LastFrameTime = std::chrono::steady_clock::now();
     bool                                  m_Initialized   = false;

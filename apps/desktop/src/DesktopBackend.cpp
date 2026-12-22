@@ -96,6 +96,7 @@ bool isMaximized() noexcept         { return s_window.isMaximized(); }
 bool isFullscreen() noexcept        { return s_window.isFullscreen(); }
 bool canToggleFullscreen() noexcept { return true; }
 bool hasNativeFrame() noexcept      { return s_window.hasOsFrame(); }
+bool isOnResizeEdge() noexcept      { return s_window.activeEdges() != Window::kEdgeNone; }
 bool consumeScaleChange() noexcept  { return s_window.consumeScaleChange(); }
 
 void requestClose() noexcept       { s_window.requestClose(); }

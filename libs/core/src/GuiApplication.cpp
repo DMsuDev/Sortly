@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 #include "Sortly/GuiApplication.hpp"
+#include "Sortly/Layout/Metrics.hpp"
 #include "Sortly/Platform.hpp"
 #include "Sortly/Scaling.hpp"
 #include "Sortly/Shortcuts.hpp"
@@ -30,7 +31,7 @@ namespace {
 
 constexpr int         kWindowWidth   = 1440;
 constexpr int         kWindowHeight  = 900;
-constexpr int         kMinWidth      = 1180;
+constexpr int         kMinWidth      = 900;
 constexpr int         kMinHeight     = 720;
 constexpr const char* kWindowTitle   = "Sortly - Sorting Lab";
 constexpr const char* kWorkspaceName = "Sortly Workspace";
@@ -114,11 +115,15 @@ bool GuiApplication::init()
 
         ui::loadTextures();
 
-        // Adding a screen section = one new IPanel (with its dock) + one line here.
-        m_Panels.push_back(std::make_unique<TopBarPanel>());
-        m_Panels.push_back(std::make_unique<ControlsPanel>());
-        m_Panels.push_back(std::make_unique<VisualizationPanel>());
-        m_Panels.push_back(std::make_unique<SummaryPanel>());
+        // Adding a screen section = one new IPanel + one entry here. Sizes are in design pixels.
+        using ui::layout::Region;
+        m_Workspace.add(std::make_unique<TopBarPanel>(),
+                        { .region = Region::Top,
+                          .height = ui::layout::kMenuRowHeight + ui::layout::kIdentityRowHeight, });
+        m_Workspace.add(std::make_unique<ControlsPanel>(), { .region = Region::Left, .width = 260.0f });
+        m_Workspace.add(std::make_unique<VisualizationPanel>(), { .region = Region::Fill });
+        m_Workspace.add(std::make_unique<SummaryPanel>(),
+                        { .region = Region::Right, .width = 300.0f, .height = 240.0f, .stackBelow = 1100.0f });
 
         // Build the default selection up front so the workspace is never empty.
         m_Run.requestStart(m_Settings);
@@ -175,7 +180,7 @@ void GuiApplication::teardown() noexcept
 {
     // Newest first. Every step is safe to repeat, so this can run from
     // a failed init(), from the destructor, or after run().
-    m_Panels.clear();
+    m_Workspace.clear();
     ui::unloadTextures();
     Platform::shutdown();
     m_Initialized = false;
@@ -191,32 +196,29 @@ void GuiApplication::renderFrame()
 
 void GuiApplication::drawUi()
 {
-    const auto& io = ImGui::GetIO();
-    ImGui::SetNextWindowPos(ImVec2(0.0f, 0.0f), ImGuiCond_Always);
-    ImGui::SetNextWindowSize(io.DisplaySize, ImGuiCond_Always);
+    const ImGuiViewport* viewport = ImGui::GetMainViewport();
+    ImGui::SetNextWindowPos(viewport->Pos, ImGuiCond_Always);
+    ImGui::SetNextWindowSize(viewport->Size, ImGuiCond_Always);
 
-    // Only reserve resize-border padding when the window is in custom borderless windowed mode.
-    const bool  needsResizeInset = !Platform::hasNativeFrame() && !Platform::isMaximized() && !Platform::isFullscreen();
-    const float inset            = needsResizeInset ? ui::scaled(kEdgeInset) : 0.0f;
-
-    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(inset, inset));
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(0.0f, 0.0f)); // The layout keeps the margins.
     ImGui::PushStyleVar(ImGuiStyleVar_WindowRounding, 0.0f);
 
     constexpr ImGuiWindowFlags kWorkspaceFlags =
         ImGuiWindowFlags_NoDecoration |
         ImGuiWindowFlags_NoMove |
+        ImGuiWindowFlags_NoScrollWithMouse |
         ImGuiWindowFlags_NoSavedSettings |
         ImGuiWindowFlags_NoBringToFrontOnFocus;
 
     ImGui::Begin(kWorkspaceName, nullptr, kWorkspaceFlags);
+    ImGui::PopStyleVar(2); // Popups and tooltips keep the theme's padding.
 
     ui::postShortcuts(m_State);
 
     UiContext ctx{ .settings = m_Settings, .run = m_Run, .visuals = m_Visuals, .state = m_State };
-    layoutPanels(ctx);
+    m_Workspace.draw(ctx);
 
     ImGui::End();
-    ImGui::PopStyleVar(2);
 }
 
 void GuiApplication::executeCommands()
@@ -241,39 +243,6 @@ void GuiApplication::executeCommands()
         }
     }
     m_State.queue.clear();
-}
-
-void GuiApplication::layoutPanels(UiContext& ctx)
-{
-    // Top panels take a full-width row. Other panels sit side by side on the
-    // row below. Fill panels take whatever the fixed-width Right panels leave over.
-    const float gap = ui::scaled(kPanelGap);
-
-    float reservedRight = 0.0f;
-    for (const auto& panel : m_Panels)
-        if (panel->dock() == PanelDock::Right)
-            reservedRight += gap + panel->width();
-
-    bool rowStarted = false;
-
-    for (auto& panel : m_Panels)
-    {
-        if (panel->dock() == PanelDock::Top)
-        {
-            ctx.width = 0.0f;
-            panel->draw(ctx);
-            rowStarted = false;
-            continue;
-        }
-
-        ctx.width = (panel->dock() == PanelDock::Fill) ? -reservedRight : panel->width();
-
-        if (rowStarted)
-            ImGui::SameLine(0.0f, gap);
-
-        panel->draw(ctx);
-        rowStarted = true;
-    }
 }
 
 } // namespace Sortly

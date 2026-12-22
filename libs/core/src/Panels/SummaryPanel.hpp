@@ -7,12 +7,10 @@
 
 namespace Sortly {
 
-/// @brief Right column: metric table, comparison chart and the winner.
+/// @brief metric table, comparison chart and the winner.
 class SummaryPanel final : public IPanel
 {
 public:
-    [[nodiscard]] PanelDock dock() const override { return PanelDock::Right; }
-    [[nodiscard]] float width() const override;
     void draw(UiContext& ctx) override;
 
 private:

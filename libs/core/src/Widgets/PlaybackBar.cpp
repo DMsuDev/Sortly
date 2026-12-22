@@ -21,11 +21,21 @@ constexpr const char* kBackLabel  = ICON_SKIP_BACK " Back";
 constexpr const char* kNextLabel  = "Next " ICON_SKIP_FORWARD;
 constexpr const char* kResetLabel = ICON_RESET "  Reset all";
 
+// Smaller type when a label would not fit its button in a narrow column.
+ImFont* fontThatFits(float width)
+{
+    const ScopedFont body(fonts::Body);
+    for (const char* label : { kStartLabel, kPauseLabel, kStopLabel })
+        if (ImGui::CalcTextSize(label).x + scaled(4.0f) > width)
+            return fonts::Label;
+    return fonts::Body;
+}
+
 bool toolButton(const char* label, const char* tooltip, float width, bool enabled,
-                ButtonKind kind = ButtonKind::Secondary)
+                ButtonKind kind = ButtonKind::Secondary, ImFont* font = nullptr)
 {
     ImGui::BeginDisabled(!enabled);
-    const bool pressed = iconButton(label, ImVec2(width, compactButtonHeight()), kind, fonts::Body);
+    const bool pressed = iconButton(label, ImVec2(width, compactButtonHeight()), kind, font ? font : fonts::Body);
     ImGui::EndDisabled();
     if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
         ui::setTooltip("%s", tooltip);
@@ -33,17 +43,6 @@ bool toolButton(const char* label, const char* tooltip, float width, bool enable
 }
 
 } // namespace
-
-float minPlaybackWidth()
-{
-    float widest = 0.0f;
-    {
-        const ScopedFont font(fonts::Body); // The font the buttons draw with.
-        for (const char* label : { kStartLabel, kPauseLabel, kStopLabel })
-            widest = std::max(widest, ImGui::CalcTextSize(label).x);
-    }
-    return 3.0f * (widest + scaled(16.0f)) + 2.0f * scaled(8.0f); // frame padding + item spacing
-}
 
 void drawPlaybackControls(const RunController& run, const RunSettings& settings, UiState& state)
 {
@@ -53,17 +52,18 @@ void drawPlaybackControls(const RunController& run, const RunSettings& settings,
     const float half  = (avail - gap) / 2.0f;
 
     const bool hasRuns = run.canDrive(settings);
+    ImFont*    font    = fontThatFits(third);
 
     if (toolButton(kStartLabel, "Play every algorithm (restarts if they all finished)", third, hasRuns,
-                   ButtonKind::Primary))
+                   ButtonKind::Primary, font))
         state.post(AppCommand::Play);
 
     ImGui::SameLine();
-    if (toolButton(kPauseLabel, "Pause every algorithm", third, run.anyPlaying()))
+    if (toolButton(kPauseLabel, "Pause every algorithm", third, run.anyPlaying(), ButtonKind::Secondary, font))
         state.post(AppCommand::Pause);
 
     ImGui::SameLine();
-    if (toolButton(kStopLabel, "Stop and go back to the unsorted data", third, hasRuns))
+    if (toolButton(kStopLabel, "Stop and go back to the unsorted data", third, hasRuns, ButtonKind::Secondary, font))
         state.post(AppCommand::Stop);
 
     if (toolButton(kBackLabel, "Undo one operation in every algorithm", half, hasRuns))

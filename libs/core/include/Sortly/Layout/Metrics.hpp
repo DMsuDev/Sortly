@@ -11,6 +11,6 @@ inline constexpr float kIdentityRowHeight = 58.0f; ///< Header row 2: brand, vie
 
 inline constexpr float kPanelGap        = 14.0f;
 inline constexpr float kContentMargin   = 12.0f; ///< Between the window edge and the panels.
-inline constexpr float kMaxStackedShare = 0.42f; ///< Of the free height, for a panel moved to the bottom.
+inline constexpr float kMaxStackedShare = 0.42f; ///< Of the free height, for a panel moved under the cards.
 
 } // namespace Sortly::ui::layout

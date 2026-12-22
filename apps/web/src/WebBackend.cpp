@@ -66,6 +66,7 @@ bool isMaximized() noexcept         { return true; }
 bool canToggleFullscreen() noexcept { return false; }
 bool isFullscreen() noexcept        { return s_window.isFullscreen(); }
 bool hasNativeFrame() noexcept      { return true; }
+bool isOnResizeEdge() noexcept      { return false; } // The browser owns the borders.
 bool consumeScaleChange() noexcept  { return s_window.consumeScaleChange(); }
 
 void requestClose() noexcept     {}

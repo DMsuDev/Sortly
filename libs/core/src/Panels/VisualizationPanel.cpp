@@ -180,7 +180,7 @@ void drawGrid(const RunController& run, const RunVisuals& visuals, const ImVec2&
 void VisualizationPanel::draw(UiContext& ctx)
 {
     ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ui::scaled(22.0f, 18.0f));
-    ImGui::BeginChild("Visualization", ImVec2(ctx.width, 0.0f),
+    ImGui::BeginChild("Visualization", ImVec2(ctx.width, ctx.height),
                       ImGuiChildFlags_Borders | ImGuiChildFlags_AlwaysUseWindowPadding,
                       ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse);
     ImGui::PopStyleVar();

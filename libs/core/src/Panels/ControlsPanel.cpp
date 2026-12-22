@@ -116,23 +116,17 @@ void drawSpeed(RunSettings& settings)
 
 } // namespace
 
-float ControlsPanel::width() const
-{
-    const float chrome = 2.0f * ui::scaled(16.0f) + 2.0f; // window padding + border
-    return std::max(ui::scaled(252.0f), ui::minPlaybackWidth() + chrome);
-}
-
 void ControlsPanel::draw(UiContext& ctx)
 {
     ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ui::scaled(16.0f, 14.0f));
-    ImGui::BeginChild("Controls", ImVec2(ctx.width, 0.0f),
+    ImGui::BeginChild("Controls", ImVec2(ctx.width, ctx.height),
                       ImGuiChildFlags_Borders | ImGuiChildFlags_AlwaysUseWindowPadding,
                       ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse);
     ImGui::PopStyleVar();
 
     // Compact metrics for everything in the sidebar: checkboxes, sliders and buttons.
     ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, ui::scaled(8.0f, 4.0f));
-    ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing,  ui::scaled(8.0f, 6.0f));
+    ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing,  ui::scaled(8.0f, 4.0f));
     ImGui::PushStyleVar(ImGuiStyleVar_GrabMinSize,  ui::scaled(10.0f));
 
     RunSettings& settings = ctx.settings;

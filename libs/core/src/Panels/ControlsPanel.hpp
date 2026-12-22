@@ -10,8 +10,6 @@ namespace Sortly {
 class ControlsPanel final : public IPanel
 {
 public:
-    [[nodiscard]] PanelDock dock() const override { return PanelDock::Left; }
-    [[nodiscard]] float width() const override;
     void draw(UiContext& ctx) override;
 
 private:

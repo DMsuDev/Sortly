@@ -34,6 +34,9 @@ namespace Sortly::Platform {
     /// @brief True when the OS or browser manages the window frame (Wayland, Web).
     [[nodiscard]] bool hasNativeFrame() noexcept;
 
+    /// @brief True while the pointer is on a border that resizes the window.
+    [[nodiscard]] bool isOnResizeEdge() noexcept;
+
     /// @brief Returns true once after the display scale changed.
     [[nodiscard]] bool consumeScaleChange() noexcept;
 

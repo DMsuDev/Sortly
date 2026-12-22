@@ -22,7 +22,7 @@ constexpr auto kPanels = std::to_array<PanelSpec>({
 
 std::vector<Rect> solve(float width, float height, float scale = 1.0f)
 {
-    return solveLayout(kPanels, { .width = width, .height = height, .scale = scale, .edgeInset = 8.0f });
+    return solveLayout(kPanels, { .width = width, .height = height, .scale = scale });
 }
 
 void expectRect(const Rect& actual, float x, float y, float w, float h)
@@ -51,13 +51,14 @@ TEST(LayoutSolverTest, ColumnsLeaveTheRestToTheFillPanel)
     expectRect(rects[kRight], 1128.0f, 104.0f, 300.0f, 784.0f);
 }
 
-TEST(LayoutSolverTest, RightPanelStacksBelowItsBreakpoint)
+TEST(LayoutSolverTest, RightPanelStacksUnderTheFillPanelBelowItsBreakpoint)
 {
     const auto narrow = solve(1100.0f, 900.0f);
     const auto wide   = solve(1101.0f, 900.0f);
 
     ASSERT_EQ(narrow.size(), kPanels.size());
-    expectRect(narrow[kRight], 12.0f, 598.0f, 1076.0f, 290.0f);
+    expectRect(narrow[kRight], 286.0f, 598.0f, 802.0f, 290.0f);
+    EXPECT_FLOAT_EQ(narrow[kLeft].h, 784.0f); // The other column keeps the whole height.
     expectRect(narrow[kFill], 286.0f, 104.0f, 802.0f, 480.0f);
     expectRect(wide[kRight], 789.0f, 104.0f, 300.0f, 784.0f);
 }
