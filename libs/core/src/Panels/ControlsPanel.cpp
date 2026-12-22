@@ -74,7 +74,7 @@ bool drawAlgorithmList(RunSettings& settings)
 }
 
 /// @return True if the dataset changed.
-bool drawArraySettings(RunSettings& settings)
+bool drawArraySettings(RunSettings& settings, UiState& state)
 {
     ui::sectionLabel(ICON_SLIDERS, "ARRAY SETTINGS");
     ImGui::Spacing();
@@ -91,10 +91,7 @@ bool drawArraySettings(RunSettings& settings)
 
     ImGui::Spacing();
     if (ui::iconButton(ICON_SHUFFLE "  New array", ImVec2(-1.0f, ui::compactButtonHeight()), ui::ButtonKind::Secondary, ui::fonts::Body))
-    {
-        settings.reshuffle();
-        changed = true;
-    }
+        state.post(AppCommand::NewArray);
     if (ImGui::IsItemHovered())
         ui::setTooltip("Every algorithm sorts the same data, and keeps it until you ask for a new array.");
 
@@ -146,7 +143,7 @@ void ControlsPanel::draw(UiContext& ctx)
     ImGui::BeginChild("##Settings", ImVec2(0.0f, -m_FooterHeight), ImGuiChildFlags_None);
     changed |= drawAlgorithmList(settings);
     sectionSeparator();
-    changed |= drawArraySettings(settings);
+    changed |= drawArraySettings(settings, ctx.state);
     sectionSeparator();
     drawSpeed(settings);
     ImGui::EndChild();
@@ -156,12 +153,12 @@ void ControlsPanel::draw(UiContext& ctx)
     ImGui::Spacing();
     ui::sectionLabel(ICON_PLAY, "CONTROLS");
     ImGui::Spacing();
-    ui::drawPlaybackControls(ctx.run, settings);
+    ui::drawPlaybackControls(ctx.run, settings, ctx.state);
     m_FooterHeight = ImGui::GetCursorPosY() - footerTop;
 
     // The workspace always shows what is selected: changing it rebuilds the runs, ready to play.
-    if (changed && settings.complete())
-        ctx.run.requestStart(settings);
+    if (changed)
+        ctx.state.post(AppCommand::ResetAll);
 
     ImGui::PopStyleVar(3);
     ImGui::EndChild();

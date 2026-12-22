@@ -130,14 +130,14 @@ void drawCenteredIcon(const char* icon, ImVec2 min, ImVec2 max, ImU32 color, con
 // =============================================================================
 //  Brand: logo badge (theme switch) and wordmark
 // =============================================================================
-void drawThemeBadge(ImVec2 position, float size)
+void drawThemeBadge(UiState& state, ImVec2 position, float size)
 {
     const bool canSwitch = ui::ThemeManager::getThemeCount() > 1;
 
     ImGui::SetCursorPos(position);
     ImGui::BeginDisabled(!canSwitch);
     if (ImGui::InvisibleButton("##ThemeSwitch", ImVec2(size, size)))
-        ui::ThemeManager::requestNext();
+        state.post(AppCommand::NextTheme);
     ImGui::EndDisabled();
 
     const bool  hovered  = canSwitch && ImGui::IsItemHovered();
@@ -187,12 +187,12 @@ void drawWordmark(float x)
     ImGui::TextDisabled("%s", text::kCaption);
 }
 
-void drawBrand()
+void drawBrand(UiState& state)
 {
     const float size   = ui::scaled(layout::kBadgeSize);
     const float margin = ui::scaled(layout::kBrandMargin);
 
-    drawThemeBadge(ImVec2(margin, centeredY(size)), size);
+    drawThemeBadge(state, ImVec2(margin, centeredY(size)), size);
     drawWordmark(margin + size + ui::scaled(layout::kBrandTextGap));
 }
 
@@ -242,8 +242,7 @@ void drawViewButton(UiContext& ctx, const ViewOption& option, ImVec2 size)
         return;
 
     settings.setView(option.mode);
-    if (settings.complete())
-        ctx.run.requestStart(settings);
+    ctx.state.post(AppCommand::ResetAll);
 }
 
 void drawViewSelector(UiContext& ctx)
@@ -301,38 +300,38 @@ void drawViewSelector(UiContext& ctx)
     return pressed;
 }
 
-void drawFullscreenPill(ImVec2 size)
+void drawFullscreenPill(UiState& state, ImVec2 size)
 {
     const bool fullscreen = Platform::isFullscreen();
 
     if (ui::pillButton("##Fullscreen", fullscreen ? text::kExitFullscreen : text::kEnterFullscreen,
                        fullscreen ? ICON_MINIMIZE_2 : ICON_FULLSCREEN,
                        palette::getColor(palette::Color::Accent), size))
-        Platform::toggleFullscreen();
+        state.post(AppCommand::ToggleFullscreen);
 
     if (ImGui::IsItemHovered(ImGuiHoveredFlags_ForTooltip))
         ui::setTooltip("%s (F11)", fullscreen ? "Leave fullscreen" : "Fill the whole screen");
 }
 
-void drawFrameButtons(float height)
+void drawFrameButtons(UiState& state, float height)
 {
     const float gap = ui::scaled(layout::kControlGap);
 
     if (windowButton("##Minimize", "Minimize", ICON_MINUS, height))
-        Platform::minimize();
+        state.post(AppCommand::Minimize);
 
     ImGui::SameLine(0.0f, gap);
     const bool maximized = Platform::isMaximized();
     if (windowButton("##Maximize", maximized ? "Restore" : "Maximize",
                      maximized ? ICON_RESTORE : ICON_MAXIMIZE, height))
-        Platform::toggleMaximize();
+        state.post(AppCommand::ToggleMaximize);
 
     ImGui::SameLine(0.0f, gap);
     if (windowButton("##Close", "Close", ICON_X, height, true))
-        Platform::requestClose();
+        state.post(AppCommand::Exit);
 }
 
-void drawWindowControls()
+void drawWindowControls(UiState& state)
 {
     const bool hasFullscreen = Platform::canToggleFullscreen();
     const bool hasButtons    = !Platform::hasNativeFrame();
@@ -355,7 +354,7 @@ void drawWindowControls()
                                centeredY(height)));
 
     if (hasFullscreen)
-        drawFullscreenPill(ImVec2(pillWidth, height));
+        drawFullscreenPill(state, ImVec2(pillWidth, height));
 
     if (hasFullscreen && hasButtons)
     {
@@ -365,19 +364,19 @@ void drawWindowControls()
     }
 
     if (hasButtons)
-        drawFrameButtons(height);
+        drawFrameButtons(state, height);
 }
 
 // Free space in the bar moves the window; double click maximizes it.
 // With an OS frame, the OS handles both.
-void handleWindowDrag()
+void handleWindowDrag(UiState& state)
 {
     if (Platform::hasNativeFrame() || !ImGui::IsWindowHovered() || ImGui::IsAnyItemHovered() ||
         !ImGui::IsMouseClicked(ImGuiMouseButton_Left))
         return;
 
     if (ImGui::IsMouseDoubleClicked(ImGuiMouseButton_Left))
-        Platform::toggleMaximize();
+        state.post(AppCommand::ToggleMaximize);
     else
         Platform::beginWindowDrag();
 }
@@ -388,10 +387,10 @@ void TopBarPanel::draw(UiContext& ctx)
 {
     ImGui::BeginChild("TopBar", ImVec2(0.0f, barHeight()), ImGuiChildFlags_None);
 
-    drawBrand();
+    drawBrand(ctx.state);
     drawViewSelector(ctx);
-    drawWindowControls();
-    handleWindowDrag();
+    drawWindowControls(ctx.state);
+    handleWindowDrag(ctx.state);
 
     ImGui::EndChild();
 }

@@ -45,37 +45,37 @@ float minPlaybackWidth()
     return 3.0f * (widest + scaled(16.0f)) + 2.0f * scaled(8.0f); // frame padding + item spacing
 }
 
-void drawPlaybackControls(RunController& run, const RunSettings& settings)
+void drawPlaybackControls(const RunController& run, const RunSettings& settings, UiState& state)
 {
     const float gap   = ImGui::GetStyle().ItemSpacing.x;
     const float avail = ImGui::GetContentRegionAvail().x;
     const float third = (avail - gap * 2.0f) / 3.0f;
     const float half  = (avail - gap) / 2.0f;
 
-    const bool hasRuns = !run.runs().empty() && settings.complete() && run.matches(settings);
+    const bool hasRuns = run.canDrive(settings);
 
     if (toolButton(kStartLabel, "Play every algorithm (restarts if they all finished)", third, hasRuns,
                    ButtonKind::Primary))
-        run.playAll();
+        state.post(AppCommand::Play);
 
     ImGui::SameLine();
     if (toolButton(kPauseLabel, "Pause every algorithm", third, run.anyPlaying()))
-        run.pauseAll();
+        state.post(AppCommand::Pause);
 
     ImGui::SameLine();
     if (toolButton(kStopLabel, "Stop and go back to the unsorted data", third, hasRuns))
-        run.stopAll();
+        state.post(AppCommand::Stop);
 
     if (toolButton(kBackLabel, "Undo one operation in every algorithm", half, hasRuns))
-        run.stepAll(false);
+        state.post(AppCommand::StepBack);
 
     ImGui::SameLine();
     if (toolButton(kNextLabel, "Apply one operation in every algorithm", half, hasRuns))
-        run.stepAll(true);
+        state.post(AppCommand::StepForward);
 
     if (toolButton(kResetLabel, "Rebuild every algorithm from the current settings", avail,
                    settings.complete()))
-        run.requestStart(settings);
+        state.post(AppCommand::ResetAll);
 }
 
 } // namespace Sortly::ui

@@ -5,6 +5,7 @@
 
 #include "Sortly/RunController.hpp"
 #include "Sortly/RunSettings.hpp"
+#include "Sortly/UiState.hpp"
 #include "Sortly/Animation/RunVisuals.hpp"
 
 namespace Sortly {
@@ -12,8 +13,9 @@ namespace Sortly {
 struct UiContext
 {
     RunSettings& settings;
-    RunController& run;
+    const RunController& run; // Panels only read it; they post commands to change it.
     RunVisuals& visuals;
+    UiState& state;
 
     float width = 0.0f;
 };

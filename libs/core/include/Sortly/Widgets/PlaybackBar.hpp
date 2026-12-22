@@ -5,6 +5,7 @@
 
 #include "Sortly/RunController.hpp"
 #include "Sortly/RunSettings.hpp"
+#include "Sortly/UiState.hpp"
 
 namespace Sortly::ui {
 
@@ -14,6 +15,6 @@ namespace Sortly::ui {
 /// @brief Start / Pause / Stop, step buttons and "Reset all". Every button acts on all the
 /// runs at once.
 /// @param settings Used to rebuild the runs on "Reset all" and to know whether Start is allowed.
-void drawPlaybackControls(RunController& run, const RunSettings& settings);
+void drawPlaybackControls(const RunController& run, const RunSettings& settings, UiState& state);
 
 } // namespace Sortly::ui

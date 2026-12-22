@@ -8,6 +8,7 @@
 #include "Sortly/RunController.hpp"
 #include "Sortly/RunSettings.hpp"
 #include "Sortly/SessionManager.hpp"
+#include "Sortly/UiState.hpp"
 
 #include <chrono>
 #include <memory>
@@ -40,12 +41,14 @@ private:
     void renderFrame();
     void drawUi();
     void handleShortcuts();
+    void executeCommands();
     void layoutPanels(UiContext& ctx);
 
     RunSettings    m_Settings;
     SessionManager m_Sessions;
     RunController  m_Run;
     RunVisuals     m_Visuals;
+    UiState        m_State;
 
     std::vector<std::unique_ptr<IPanel>> m_Panels;
 

@@ -160,6 +160,7 @@ void GuiApplication::tickFrame()
     const float deltaTime = std::min(rawDelta, kMaxFrameSeconds);
     m_LastFrameTime       = now;
 
+    executeCommands();
     ui::ThemeManager::update(deltaTime);
 
     m_Run.setDelayMs(m_Settings.stepDelayMs());
@@ -210,7 +211,7 @@ void GuiApplication::drawUi()
 
     handleShortcuts();
 
-    UiContext ctx{ .settings = m_Settings, .run = m_Run, .visuals = m_Visuals };
+    UiContext ctx{ .settings = m_Settings, .run = m_Run, .visuals = m_Visuals, .state = m_State };
     layoutPanels(ctx);
 
     ImGui::End();
@@ -219,33 +220,44 @@ void GuiApplication::drawUi()
 
 void GuiApplication::handleShortcuts()
 {
-    if (Platform::canToggleFullscreen() && ImGui::IsKeyPressed(ImGuiKey_F11, false))
-        Platform::toggleFullscreen();
+    if (ImGui::IsKeyPressed(ImGuiKey_F11, false))
+        m_State.post(AppCommand::ToggleFullscreen);
 
     if (ImGui::GetIO().WantTextInput)
         return;
 
-    const bool hasMatchingRuns = !m_Run.runs().empty() && m_Settings.complete() && m_Run.matches(m_Settings);
-
     if (ImGui::IsKeyPressed(ImGuiKey_Space, false))
+        m_State.post(AppCommand::TogglePlay);
+    else if (ImGui::IsKeyPressed(ImGuiKey_LeftArrow, true))
+        m_State.post(AppCommand::StepBack);
+    else if (ImGui::IsKeyPressed(ImGuiKey_RightArrow, true))
+        m_State.post(AppCommand::StepForward);
+    else if (ImGui::IsKeyPressed(ImGuiKey_R, false))
+        m_State.post(AppCommand::ResetAll);
+}
+
+void GuiApplication::executeCommands()
+{
+    for (const Command& command : m_State.queue)
     {
-        if (m_Run.anyPlaying())
-            m_Run.pauseAll();
-        else if (hasMatchingRuns)
-            m_Run.playAll();
+        if (applyRunCommand(command.id, m_Settings, m_Run))
+            continue;
+
+        switch (command.id)
+        {
+            case AppCommand::NextTheme:      ui::ThemeManager::requestNext(); break;
+            case AppCommand::ApplyTheme:     ui::ThemeManager::requestChange(command.arg); break;
+            case AppCommand::Minimize:       Platform::minimize(); break;
+            case AppCommand::ToggleMaximize: Platform::toggleMaximize(); break;
+            case AppCommand::Exit:           Platform::requestClose(); break;
+            case AppCommand::ToggleFullscreen:
+                if (Platform::canToggleFullscreen())
+                    Platform::toggleFullscreen();
+                break;
+            default: break; // Run commands, handled above.
+        }
     }
-    else if (ImGui::IsKeyPressed(ImGuiKey_LeftArrow, true) && hasMatchingRuns)
-    {
-        m_Run.stepAll(false);
-    }
-    else if (ImGui::IsKeyPressed(ImGuiKey_RightArrow, true) && hasMatchingRuns)
-    {
-        m_Run.stepAll(true);
-    }
-    else if (ImGui::IsKeyPressed(ImGuiKey_R, false) && m_Settings.complete())
-    {
-        m_Run.requestStart(m_Settings);
-    }
+    m_State.queue.clear();
 }
 
 void GuiApplication::layoutPanels(UiContext& ctx)
