@@ -25,6 +25,7 @@
 
 #include <algorithm>
 #include <exception>
+#include <string>
 
 namespace Sortly {
 
@@ -239,6 +240,10 @@ void GuiApplication::executeCommands()
             case AppCommand::Minimize:       Platform::minimize(); break;
             case AppCommand::ToggleMaximize: Platform::toggleMaximize(); break;
             case AppCommand::Exit:           Platform::requestClose(); break;
+            case AppCommand::MinimizeWindow:
+                if (const ImGuiViewport* window = ImGui::FindViewportByID(static_cast<ImGuiID>(std::stoul(command.arg))))
+                    Platform::minimizeWindow(window->PlatformHandle);
+                break;
             case AppCommand::ToggleFullscreen:
                 if (Platform::canToggleFullscreen())
                     Platform::toggleFullscreen();

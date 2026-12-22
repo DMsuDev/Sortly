@@ -8,6 +8,8 @@ namespace Sortly::ui::layout {
 
 inline constexpr float kMenuRowHeight     = 32.0f; ///< Header row 1: menus and window buttons.
 inline constexpr float kIdentityRowHeight = 58.0f; ///< Header row 2: brand, view selector, actions.
+inline constexpr float kWindowButtonWidth = 44.0f; ///< Minimize, maximize and close.
+inline constexpr float kMenuRowShade      = 0.55f; ///< Opacity of the darkening behind a window's header row.
 
 inline constexpr float kPanelGap        = 14.0f;
 inline constexpr float kContentMargin   = 12.0f; ///< Between the window edge and the panels.

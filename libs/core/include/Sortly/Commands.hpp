@@ -31,6 +31,7 @@ enum class AppCommand
     Minimize,
     ToggleMaximize,
     Exit,
+    MinimizeWindow,     ///< Command::arg is the id of the window's viewport.
 };
 
 struct Command

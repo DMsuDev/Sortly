@@ -6,6 +6,7 @@
 #include "ImGuiBackend.hpp"
 #include "Window.hpp"
 
+#include <GLFW/glfw3.h>
 #include <imgui.h>
 #include <foundry/memory/scope_guard.h>
 #include <foundry/platform/paths.h>
@@ -104,6 +105,12 @@ void minimize() noexcept           { s_window.minimize(); }
 void toggleMaximize() noexcept     { s_window.toggleMaximize(); }
 void toggleFullscreen() noexcept   { s_window.toggleFullscreen(); }
 void beginWindowDrag() noexcept    { s_window.beginDrag(); }
+
+void minimizeWindow(void* handle) noexcept
+{
+    if (handle)
+        glfwIconifyWindow(static_cast<GLFWwindow*>(handle));
+}
 
 } // namespace Platform
 

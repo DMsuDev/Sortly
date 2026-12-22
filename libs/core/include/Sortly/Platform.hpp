@@ -46,4 +46,7 @@ namespace Sortly::Platform {
     void toggleFullscreen() noexcept;
     void beginWindowDrag() noexcept;
 
+    /// @brief Minimizes one of the app's other windows; @p handle is its viewport's PlatformHandle.
+    void minimizeWindow(void* handle) noexcept;
+
 } // namespace Sortly::Platform

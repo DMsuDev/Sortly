@@ -74,6 +74,7 @@ void minimize() noexcept         {}
 void toggleMaximize() noexcept   {}
 void toggleFullscreen() noexcept {}
 void beginWindowDrag() noexcept  {}
+void minimizeWindow(void*) noexcept {} // Windows stay inside the page.
 
 } // namespace Platform
 

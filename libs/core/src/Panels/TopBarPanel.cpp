@@ -63,10 +63,8 @@ constexpr float kViewRound    = 9.0f;
 constexpr float kTrackRound   = 12.0f;
 
 // Right side
-constexpr float kWindowButtonWidth = 44.0f; // Flush with the corner, as tall as the menu row.
 constexpr float kActionMargin      = 16.0f;
 constexpr float kActionGap         = 14.0f; // Between the preview switch and the pill.
-constexpr float kMenuRowShade      = 0.55f; // Darkens the menu row over the header.
 
 } // namespace layout
 
@@ -131,15 +129,6 @@ constexpr auto kViewOptions = std::to_array<ViewOption>({
     return *progress;
 }
 
-// Draws an icon glyph centered inside a rectangle, on top of the last item.
-void drawCenteredIcon(const char* icon, ImVec2 min, ImVec2 max, ImU32 color, const auto& fontStyle)
-{
-    const ui::ScopedFont font(fontStyle);
-    const ImVec2 size = ImGui::CalcTextSize(icon);
-    const ImVec2 position((min.x + max.x - size.x) * 0.5f, (min.y + max.y - size.y) * 0.5f);
-    ImGui::GetWindowDrawList()->AddText(position, color, icon);
-}
-
 // =============================================================================
 //  Brand: logo badge (theme switch) and wordmark
 // =============================================================================
@@ -166,8 +155,8 @@ void drawThemeBadge(UiState& state, ImVec2 position, float size)
 
     if (!ui::textures::Logo.valid())
     {
-        drawCenteredIcon(ICON_CHART, min, max, palette::getColorU32(palette::Color::Accent),
-                         ui::fonts::Title);
+        ui::drawCenteredIcon(ICON_CHART, min, max, palette::getColorU32(palette::Color::Accent),
+                             ui::fonts::Title);
         return;
     }
 
@@ -361,23 +350,11 @@ void drawViewSelector(UiContext& ctx, const char* ViewOption::*label, float cent
 //  With an OS frame (Wayland) only the fullscreen pill is drawn.
 // =============================================================================
 
-// Flat, icon-only button.
-[[nodiscard]] bool windowButton(const char* id, const char* tooltip, const char* icon,
-                                float height, bool isClose = false)
+[[nodiscard]] bool frameButton(const char* id, const char* tooltip, const char* icon,
+                               float height, bool isClose = false)
 {
-    const ui::ScopedColor idle (ImGuiCol_Button, ImVec4(0.0f, 0.0f, 0.0f, 0.0f));
-    const ui::ScopedColor hover(ImGuiCol_ButtonHovered, palette::getColor(palette::Color::CloseHover), isClose);
-    const ui::ScopedColor press(ImGuiCol_ButtonActive,  palette::getColor(palette::Color::CloseActive), isClose);
-
-    const bool pressed     = ImGui::Button(id, ImVec2(ui::scaled(layout::kWindowButtonWidth), height));
-    const bool highlighted = isClose && (ImGui::IsItemHovered() || ImGui::IsItemActive());
-    const ImU32 color      = highlighted ? IM_COL32_WHITE : ImGui::GetColorU32(ImGuiCol_Text);
-
-    drawCenteredIcon(icon, ImGui::GetItemRectMin(), ImGui::GetItemRectMax(), color, ui::fonts::Body);
-
-    if (ImGui::IsItemHovered(ImGuiHoveredFlags_ForTooltip))
-        ui::setTooltip("%s", tooltip);
-
+    const ImVec2 size(ui::scaled(ui::layout::kWindowButtonWidth), height);
+    const bool   pressed = ui::windowButton(id, tooltip, icon, size, isClose);
     return pressed && !Platform::isOnResizeEdge(); // A resize from the corner must not close.
 }
 
@@ -397,7 +374,7 @@ void drawFullscreenPill(UiState& state, ImVec2 size)
 
 [[nodiscard]] float frameButtonsWidth()
 {
-    return Platform::hasNativeFrame() ? 0.0f : ui::scaled(layout::kWindowButtonWidth) * 3.0f;
+    return Platform::hasNativeFrame() ? 0.0f : ui::scaled(ui::layout::kWindowButtonWidth) * 3.0f;
 }
 
 // Minimize, maximize and close, flush with the top right corner.
@@ -408,17 +385,17 @@ void drawFrameButtons(UiState& state, float height)
 
     ImGui::PushStyleVar(ImGuiStyleVar_FrameRounding, 0.0f);
 
-    if (windowButton("##Minimize", "Minimize", ICON_MINUS, height))
+    if (frameButton("##Minimize", "Minimize", ICON_MINUS, height))
         state.post(AppCommand::Minimize);
 
     ImGui::SameLine(0.0f, 0.0f);
     const bool maximized = Platform::isMaximized();
-    if (windowButton("##Maximize", maximized ? "Restore" : "Maximize",
+    if (frameButton("##Maximize", maximized ? "Restore" : "Maximize",
                      maximized ? ICON_RESTORE : ICON_MAXIMIZE, height))
         state.post(AppCommand::ToggleMaximize);
 
     ImGui::SameLine(0.0f, 0.0f);
-    if (windowButton("##Close", "Close", ICON_X, height, true))
+    if (frameButton("##Close", "Close", ICON_X, height, true))
         state.post(AppCommand::Exit);
 
     ImGui::PopStyleVar();
@@ -543,7 +520,7 @@ void drawWideBar(UiContext& ctx)
         ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(0.0f, 0.0f));
         const ui::ScopedColor shade(ImGuiCol_MenuBarBg,
                                     palette::withAlpha(palette::getColor(palette::Color::Clear),
-                                                       layout::kMenuRowShade));
+                                                       ui::layout::kMenuRowShade));
 
         ImGui::BeginChild("TopBar", ImVec2(ctx.width, ctx.height), ImGuiChildFlags_None,
                           ImGuiWindowFlags_MenuBar | ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse);

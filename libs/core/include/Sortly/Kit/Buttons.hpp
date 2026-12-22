@@ -47,4 +47,10 @@ bool toggleSwitch(const char* id, std::string_view label, bool on);
 /// @brief Thin vertical separator that occupies @p height on the current line (draws 60% of it).
 void verticalDivider(float height);
 
+/// @brief Draws an icon glyph centered in the rectangle from @p min to @p max, over the last item.
+void drawCenteredIcon(const char* icon, ImVec2 min, ImVec2 max, ImU32 color, ImFont* font);
+
+/// @brief Flat, icon-only button of a window header. A close button turns red under the pointer.
+bool windowButton(const char* id, const char* tooltip, const char* icon, const ImVec2& size, bool isClose = false);
+
 } // namespace Sortly::ui

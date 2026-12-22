@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 #include "Sortly/Kit/Buttons.hpp"
+#include "Sortly/Kit/Overlay.hpp"
 #include "Sortly/Kit/Scoped.hpp"
 #include "Sortly/Scaling.hpp"
 #include "Sortly/Theme/Palette.hpp"
@@ -194,6 +195,32 @@ void verticalDivider(float height)
     ImGui::GetWindowDrawList()->AddRectFilled(ImVec2(pos.x, pos.y + inset), ImVec2(pos.x + width, pos.y + height - inset),
                                               palette::getColorU32(palette::Color::Border));
     ImGui::Dummy(ImVec2(width, height));
+}
+
+void drawCenteredIcon(const char* icon, ImVec2 min, ImVec2 max, ImU32 color, ImFont* font)
+{
+    const ScopedFont scoped(font);
+    const ImVec2 size = ImGui::CalcTextSize(icon);
+    const ImVec2 position((min.x + max.x - size.x) * 0.5f, (min.y + max.y - size.y) * 0.5f);
+    ImGui::GetWindowDrawList()->AddText(position, color, icon);
+}
+
+bool windowButton(const char* id, const char* tooltip, const char* icon, const ImVec2& size, bool isClose)
+{
+    const ScopedColor idle(ImGuiCol_Button, ImVec4(0.0f, 0.0f, 0.0f, 0.0f));
+    const ScopedColor hover(ImGuiCol_ButtonHovered, palette::getColor(palette::Color::CloseHover), isClose);
+    const ScopedColor press(ImGuiCol_ButtonActive, palette::getColor(palette::Color::CloseActive), isClose);
+
+    const bool  pressed     = ImGui::Button(id, size);
+    const bool  highlighted = isClose && (ImGui::IsItemHovered() || ImGui::IsItemActive());
+    const ImU32 color       = highlighted ? IM_COL32_WHITE : ImGui::GetColorU32(ImGuiCol_Text);
+
+    drawCenteredIcon(icon, ImGui::GetItemRectMin(), ImGui::GetItemRectMax(), color, fonts::Body);
+
+    if (ImGui::IsItemHovered(ImGuiHoveredFlags_ForTooltip))
+        setTooltip("%s", tooltip);
+
+    return pressed;
 }
 
 } // namespace Sortly::ui
