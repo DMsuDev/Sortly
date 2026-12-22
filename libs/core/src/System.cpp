@@ -43,6 +43,12 @@ namespace Sortly::System {
     const std::string& getGLRenderer() noexcept     { return impl::s_glRenderer; }
     const SemanticVersion& getGLVersion() noexcept  { return impl::s_glVersion; }
 
+    std::string toUtf8(const std::filesystem::path& path)
+    {
+        const auto u8 = path.u8string();
+        return { reinterpret_cast<const char*>(u8.data()), u8.size() };
+    }
+
     bool isDebugBuild() noexcept
     {
         #if defined(SORTLY_DEBUG)

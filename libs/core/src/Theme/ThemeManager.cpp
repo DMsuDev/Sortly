@@ -3,6 +3,7 @@
 
 #include "Sortly/Theme/ThemeManager.hpp"
 #include "Sortly/Scaling.hpp"
+#include "Sortly/System.hpp"
 
 #include <vigil/logging/log_system.h>
 
@@ -282,11 +283,11 @@ std::size_t ThemeManager::loadDirectory(const std::filesystem::path& dir)
         if (addTheme(content.str()))
             ++loaded;
         else
-            VIGIL_LOG_WARN("Theme file '{}' skipped", file.filename().string());
+            VIGIL_LOG_WARN("Theme file '{}' skipped", System::toUtf8(file.filename()));
     }
 
     if (loaded > 0)
-        VIGIL_LOG_INFO("Loaded {} custom theme(s) from '{}'", loaded, dir.string());
+        VIGIL_LOG_INFO("Loaded {} custom theme(s) from '{}'", loaded, System::toUtf8(dir));
 
     return loaded;
 }

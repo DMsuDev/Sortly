@@ -33,19 +33,13 @@ State& state()
     return instance;
 }
 
-// ImGui expects UTF-8 paths. On Windows path::string() uses the ANSI code page,
-// which breaks as soon as the install path has an accented character.
 std::string resolve(const std::string& file)
 {
     if (file.empty())
         return {};
 
     const auto found = System::findAsset(file);
-    if (!found)
-        return {};
-
-    const auto u8 = found->u8string();
-    return { reinterpret_cast<const char*>(u8.data()), u8.size() };
+    return found ? System::toUtf8(*found) : std::string{};
 }
 
 ImFont* bake(const std::string& textPath, const std::string& iconPath, const std::vector<ImWchar>& ranges,

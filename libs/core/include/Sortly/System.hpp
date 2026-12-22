@@ -40,6 +40,10 @@ namespace Sortly::System {
 
     [[nodiscard]] bool isDebugBuild() noexcept;
 
+    /// @brief UTF-8 text of @p path. path::string() throws on Windows for characters outside the
+    /// ANSI code page, and ImGui and the logger expect UTF-8.
+    [[nodiscard]] std::string toUtf8(const std::filesystem::path& path);
+
     /// @brief Resolves assets/<relative> next to the executable, falling back to the working directory.
     [[nodiscard]] std::optional<std::filesystem::path> findAsset(std::string_view relative);
 
