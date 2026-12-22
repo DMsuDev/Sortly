@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 #include "Window.hpp"
+#include "AppIcon.hpp"
 
 #include "Sortly/Scaling.hpp"
 #include "Sortly/System.hpp"
@@ -261,6 +262,7 @@ bool Window::create(int width, int height, const char* title, int minWidth, int 
     GLFWwindow* window = m_Handle.get();
     glfwSetWindowOpacity(window, 1.0f);
     glfwSetWindowUserPointer(window, this);
+    setAppIcon(window);
 
     // Scale and geometry. Sizes are given in design pixels; the window is hidden, so resizing is invisible.
     const Rect area = workAreaOf(glfwGetPrimaryMonitor()); // The first window is centered on the primary monitor.
@@ -540,7 +542,8 @@ Window::Edges Window::activeEdges() const noexcept
     glfwGetCursorPos(m_Handle.get(), &cx, &cy);
     glfwGetWindowSize(m_Handle.get(), &w, &h);
 
-    if (cx < 0.0 || cy < 0.0 || cx >= w || cy >= h)
+    // Hovered is false under another window, such as one of the app's own lying over this border.
+    if (cx < 0.0 || cy < 0.0 || cx >= w || cy >= h || glfwGetWindowAttrib(m_Handle.get(), GLFW_HOVERED) != GLFW_TRUE)
         return kEdgeNone;
 
     const double border = static_cast<double>(kResizeBorder) * static_cast<double>(m_UiScale);

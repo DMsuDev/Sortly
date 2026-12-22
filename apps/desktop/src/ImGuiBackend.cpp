@@ -2,10 +2,12 @@
 // SPDX-License-Identifier: MIT
 
 #include "ImGuiBackend.hpp"
+#include "AppIcon.hpp"
 #include "Sortly/Theme/FontManager.hpp"
 #include "Sortly/Theme/ThemeManager.hpp"
 #include "Sortly/Theme/UiTheme.hpp"
 
+#include <GLFW/glfw3.h>
 #include <imgui.h>
 #include <imgui_impl_glfw.h>
 #include <imgui_impl_opengl3.h>
@@ -20,6 +22,14 @@ namespace Sortly {
 namespace {
 
 constexpr const char* kGlslVersion = "#version 330";
+
+void (*s_createBackendWindow)(ImGuiViewport*) = nullptr;
+
+void createWindowWithIcon(ImGuiViewport* viewport)
+{
+    s_createBackendWindow(viewport);
+    setAppIcon(static_cast<GLFWwindow*>(viewport->PlatformHandle));
+}
 
 } // namespace
 
@@ -60,6 +70,14 @@ bool ImGuiBackend::init(GLFWwindow* window)
 
         ImGuiIO &io = ImGui::GetIO();
         io.IniFilename = nullptr; // Disable saving .ini file
+
+        // Lets windows leave the main one. Wayland lets no app place its windows, so there they stay inside.
+        if (glfwGetPlatform() != GLFW_PLATFORM_WAYLAND)
+            io.ConfigFlags |= ImGuiConfigFlags_ViewportsEnable;
+
+        ImGuiPlatformIO& platform = ImGui::GetPlatformIO();
+        s_createBackendWindow          = platform.Platform_CreateWindow;
+        platform.Platform_CreateWindow = createWindowWithIcon;
 
         shutdownGuard.dismiss();
         return true;
@@ -122,6 +140,12 @@ void ImGuiBackend::endFrame()
 {
     ImGui::Render();
     ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());
+
+    // Windows outside the main one draw with their own GL context; the main one must be current again.
+    GLFWwindow* context = glfwGetCurrentContext();
+    ImGui::UpdatePlatformWindows();
+    ImGui::RenderPlatformWindowsDefault();
+    glfwMakeContextCurrent(context);
 }
 
 } // namespace Sortly
