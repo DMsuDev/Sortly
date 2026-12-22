@@ -2,8 +2,11 @@
 // SPDX-License-Identifier: MIT
 
 #include "Sortly/Kit/Overlay.hpp"
+#include "Sortly/Layout/Metrics.hpp"
 #include "Sortly/Scaling.hpp"
 #include "Sortly/Theme/Palette.hpp"
+
+#include <imgui_internal.h>
 
 #include <cstdarg>
 
@@ -67,6 +70,28 @@ void setTooltip(const char* fmt, ...)
     va_end(args);
     ImGui::PopTextWrapPos();
     ImGui::EndTooltip();
+}
+
+void drawNotice(std::string_view text, float& secondsLeft)
+{
+    if (secondsLeft <= 0.0f || text.empty())
+        return;
+    secondsLeft -= ImGui::GetIO().DeltaTime;
+
+    const ImGuiViewport* viewport = ImGui::GetMainViewport();
+    const float top = scaled(layout::kMenuRowHeight + layout::kIdentityRowHeight + layout::kContentMargin);
+    ImGui::SetNextWindowPos(ImVec2(viewport->Pos.x + viewport->Size.x * 0.5f, viewport->Pos.y + top),
+                            ImGuiCond_Always, ImVec2(0.5f, 0.0f));
+    ImGui::SetNextWindowViewport(viewport->ID);
+
+    pushOverlayStyle();
+    ImGui::Begin("##Notice", nullptr,
+                 ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoInputs |
+                     ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoFocusOnAppearing | ImGuiWindowFlags_NoNav);
+    popOverlayStyle();
+    ImGui::BringWindowToDisplayFront(ImGui::GetCurrentWindow());
+    ImGui::TextUnformatted(text.data(), text.data() + text.size());
+    ImGui::End();
 }
 
 } // namespace Sortly::ui

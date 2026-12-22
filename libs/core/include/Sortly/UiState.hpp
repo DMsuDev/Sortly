@@ -32,8 +32,17 @@ struct UiState
     bool settingsOpen  = false;
     bool shortcutsOpen = false;
     bool aboutOpen     = false;
+    std::string notice;             ///< Shown under the header while noticeSeconds lasts.
+    float       noticeSeconds = 0.0f;
 
     void post(AppCommand id, std::string arg = {}) { queue.push_back({ .id = id, .arg = std::move(arg) }); }
+
+    void showNotice(std::string text)
+    {
+        constexpr float kNoticeSeconds = 5.0f;
+        notice        = std::move(text);
+        noticeSeconds = kNoticeSeconds;
+    }
 };
 
 } // namespace Sortly

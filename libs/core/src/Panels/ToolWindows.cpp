@@ -24,7 +24,7 @@ namespace {
 
 namespace palette = ui::palette;
 
-constexpr ImVec2 kSettingsSize(420.0f, 290.0f);
+constexpr ImVec2 kSettingsSize(420.0f, 330.0f);
 constexpr ImVec2 kShortcutsSize(440.0f, 280.0f);
 constexpr ImVec2 kAboutSize(440.0f, 250.0f);
 constexpr float  kSectionGap = 10.0f;
@@ -57,6 +57,9 @@ void drawSettingsWindow(RunSettings& settings, UiState& state)
                 state.post(AppCommand::ApplyTheme, name);
         ImGui::EndCombo();
     }
+    if (ui::iconButton(ICON_IMPORT "  Import theme...", ImVec2(-1.0f, ui::compactButtonHeight()),
+                       ui::ButtonKind::Secondary, ui::fonts::Body))
+        state.post(AppCommand::ImportTheme);
 }
 
 void drawShortcutsWindow(UiState& state, bool canFullscreen)

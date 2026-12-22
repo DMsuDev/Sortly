@@ -33,6 +33,11 @@ std::vector<Menu> buildMenus(const MenuContext& context)
                                  .command = { .id = AppCommand::ApplyTheme, .arg = name },
                                  .checked = name == context.currentTheme, });
 
+    themes.items.push_back({ .label     = "Import theme...",
+                             .icon      = ICON_IMPORT,
+                             .command   = { .id = AppCommand::ImportTheme, .arg = {} },
+                             .separated = true, });
+
     Menu tools{ .label = "Tools", .items = {} };
     tools.items.push_back({ .label   = "Integrated console",
                             .icon    = ICON_TERMINAL,

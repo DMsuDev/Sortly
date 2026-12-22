@@ -160,14 +160,13 @@ TEST_F(MenuTest, TheMenuButtonListsEveryMenuInOnePopup)
     buttonFrame(); // The popup sizes itself on its first frame.
     buttonFrame();
 
-    // The last row is the last theme.
+    // The last row is the last option of Themes.
     const ImGuiWindow* popup = context.OpenPopupStack[0].Window;
     buttonClick(ImVec2(popup->Pos.x + 40.0f,
                        popup->Pos.y + popup->Size.y - popup->WindowPadding.y - ImGui::GetFontSize() * 0.5f));
 
     ASSERT_EQ(m_State.queue.size(), 1u);
-    EXPECT_EQ(m_State.queue[0].id, AppCommand::ApplyTheme);
-    EXPECT_EQ(m_State.queue[0].arg, "Light");
+    EXPECT_EQ(m_State.queue[0].id, AppCommand::ImportTheme);
 }
 
 TEST_F(MenuTest, ADisabledOptionPostsNothingAndSaysWhy)

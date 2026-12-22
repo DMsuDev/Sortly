@@ -17,4 +17,8 @@ namespace Sortly::ui {
 void setTooltip(std::string_view text);
 void setTooltip(const char* fmt, ...) IM_FMTARGS(1);
 
+/// @brief A message under the header, centered, that lets the mouse through. Call every frame.
+/// @param secondsLeft Counts down with the frame time; nothing is drawn once it reaches zero.
+void drawNotice(std::string_view text, float& secondsLeft);
+
 } // namespace Sortly::ui

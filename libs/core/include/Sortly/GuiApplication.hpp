@@ -12,6 +12,7 @@
 
 #include <chrono>
 #include <string>
+#include <string_view>
 
 namespace Sortly {
 
@@ -41,6 +42,7 @@ private:
     void drawUi();
     void drawWorkspace();
     void executeCommands();
+    void importThemeFile(std::string_view content);
 
     RunSettings    m_Settings;
     SessionManager m_Sessions;

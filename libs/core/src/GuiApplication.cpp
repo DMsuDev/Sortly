@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 #include "Sortly/GuiApplication.hpp"
+#include "Sortly/Kit/Overlay.hpp"
 #include "Sortly/ConsoleLog.hpp"
 #include "Sortly/Icons.hpp"
 #include "Sortly/Layout/Metrics.hpp"
@@ -34,6 +35,19 @@
 namespace Sortly {
 
 namespace {
+
+[[nodiscard]] std::string_view themeErrorText(ui::ThemeError error)
+{
+    switch (error)
+    {
+        case ui::ThemeError::Unreadable:  return "That file cannot be read, or it is larger than 1 MB.";
+        case ui::ThemeError::NotATheme:   return "That file is not a Sortly theme.";
+        case ui::ThemeError::BadName:     return "That theme's name cannot be used as a file name.";
+        case ui::ThemeError::BuiltIn:     return "Built-in themes cannot be replaced.";
+        case ui::ThemeError::MissingBase: return "The theme this one is based on is missing.";
+    }
+    return "That theme cannot be imported.";
+}
 
 constexpr int         kWindowWidth   = 1440;
 constexpr int         kWindowHeight  = 900;
@@ -117,6 +131,8 @@ bool GuiApplication::init()
             return false;
 
         ui::loadTextures();
+        if (const auto folder = Platform::userThemesDirectory())
+            ui::ThemeManager::loadDirectory(*folder);
         m_SystemName = std::format("{} {}", System::getOSName(), System::getArchitecture());
 
         // Adding a screen section = one new IPanel + one entry here. Sizes are in design pixels.
@@ -181,6 +197,8 @@ void GuiApplication::tickFrame()
     m_LastFrameTime       = now;
 
     executeCommands();
+    if (const auto file = Platform::takeThemeFile())
+        importThemeFile(*file);
     ui::ThemeManager::update(deltaTime);
 
     m_Run.setDelayMs(m_Settings.stepDelayMs());
@@ -218,6 +236,7 @@ void GuiApplication::drawUi()
     if (!Platform::isMinimized())
         drawWorkspace();
 
+    ui::drawNotice(m_State.notice, m_State.noticeSeconds);
     drawConsoleWindow(m_State);
     drawToolWindows(m_Settings, m_State, Platform::canToggleFullscreen(), m_SystemName);
 }
@@ -264,6 +283,7 @@ void GuiApplication::executeCommands()
             case AppCommand::ToggleAbout:    m_State.aboutOpen = !m_State.aboutOpen; break;
             case AppCommand::NextTheme:      ui::ThemeManager::requestNext(); break;
             case AppCommand::ApplyTheme:     ui::ThemeManager::requestChange(command.arg); break;
+            case AppCommand::ImportTheme:    Platform::requestThemeFile(); break;
             case AppCommand::Minimize:       Platform::minimize(); break;
             case AppCommand::ToggleMaximize: Platform::toggleMaximize(); break;
             case AppCommand::Exit:           Platform::requestClose(); break;
@@ -279,6 +299,26 @@ void GuiApplication::executeCommands()
         }
     }
     m_State.queue.clear();
+}
+
+void GuiApplication::importThemeFile(std::string_view content)
+{
+    const auto folder = Platform::userThemesDirectory();
+    const auto result = ui::ThemeManager::importTheme(content, folder);
+    if (!result)
+    {
+        const std::string_view reason = themeErrorText(result.error());
+        VIGIL_LOG_WARN("Theme not imported: {}", reason);
+        m_State.showNotice(std::string(reason));
+        return;
+    }
+
+    ui::ThemeManager::requestChange(result->name);
+    const bool lost = folder && !result->saved;
+    const std::string message = std::format(R"(Theme "{}" imported{}.)", result->name,
+                                            lost ? ", but it could not be saved" : "");
+    VIGIL_LOG_INFO("{}", message);
+    m_State.showNotice(message);
 }
 
 } // namespace Sortly

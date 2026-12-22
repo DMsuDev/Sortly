@@ -37,7 +37,7 @@ TEST(MenuModelTest, OffersEveryThemeAndChecksTheCurrentOne)
 
     ASSERT_EQ(menus.size(), 4u);
     const auto& themes = menus[1].items;
-    ASSERT_EQ(themes.size(), 2u);
+    ASSERT_EQ(themes.size(), 3u); // The two themes and the import option.
     EXPECT_EQ(themes[0].command.id, AppCommand::ApplyTheme);
     EXPECT_EQ(themes[0].command.arg, "Dark");
     EXPECT_FALSE(themes[0].checked);
@@ -127,4 +127,13 @@ TEST(MenuModelTest, EveryEnabledOptionHasACommand)
     for (const ui::Menu& menu : ui::buildMenus(context()))
         for (const ui::MenuItem& item : menu.items)
             EXPECT_TRUE(item.disabledReason != nullptr || item.command.id != AppCommand::None) << item.label;
+}
+
+TEST(MenuModelTest, ThemesEndsWithImportSetApart)
+{
+    const auto menus = ui::buildMenus(context());
+
+    const ui::MenuItem& last = menus[1].items.back();
+    EXPECT_EQ(last.command.id, AppCommand::ImportTheme);
+    EXPECT_TRUE(last.separated);
 }

@@ -31,6 +31,7 @@ enum class AppCommand
     ExitPreview,
     NextTheme,
     ApplyTheme,         ///< Command::arg is the theme name.
+    ImportTheme,        ///< Ask for a theme file and add it.
     ToggleFullscreen,
     Minimize,
     ToggleMaximize,
