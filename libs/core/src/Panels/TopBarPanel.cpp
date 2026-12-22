@@ -5,6 +5,7 @@
 
 #include "Sortly/Icons.hpp"
 #include "Sortly/Kit/UiKit.hpp"
+#include "Sortly/Layout/Metrics.hpp"
 #include "Sortly/Platform.hpp"
 #include "Sortly/Scaling.hpp"
 #include "Sortly/Shortcuts.hpp"
@@ -19,6 +20,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cmath>
 #include <string>
 
 namespace Sortly {
@@ -31,13 +33,6 @@ namespace palette = ui::palette;
 //  Sizes are unscaled; ui::scaled() is applied where they are used.
 // =============================================================================
 namespace layout {
-
-// Menu bar
-constexpr float kMenuPaddingY = 3.0f;
-
-// Bar
-constexpr float kBarMinHeight = 46.0f;
-constexpr float kBarPaddingY  = 16.0f; // Space around the compact buttons.
 
 // Brand (left)
 constexpr float kBrandMargin  = 20.0f;
@@ -59,11 +54,10 @@ constexpr float kTrackPadding = 3.0f;
 constexpr float kViewRound    = 9.0f;
 constexpr float kTrackRound   = 12.0f;
 
-// Window controls (right)
-constexpr float kControlWidth  = 34.0f;
-constexpr float kControlGap    = 2.0f;
-constexpr float kControlMargin = 10.0f;
-constexpr float kDividerGap    = 10.0f;
+// Right side
+constexpr float kWindowButtonWidth = 44.0f; // Flush with the corner, as tall as the menu row.
+constexpr float kActionMargin      = 16.0f;
+constexpr float kMenuRowShade      = 0.55f; // Darkens the menu row over the header.
 
 } // namespace layout
 
@@ -96,15 +90,14 @@ constexpr auto kViewOptions = std::to_array<ViewOption>({
 //  Helpers
 // =============================================================================
 
-// Tall enough for the controls whatever the font size.
-[[nodiscard]] float barHeight()
-{
-    return std::max(ui::scaled(layout::kBarMinHeight),
-                    ui::compactButtonHeight() + ui::scaled(layout::kBarPaddingY));
-}
+[[nodiscard]] float menuRowHeight() { return ui::scaled(ui::layout::kMenuRowHeight); }
+[[nodiscard]] float identityRowHeight() { return ui::scaled(ui::layout::kIdentityRowHeight); }
 
 // Centers in the row below the menu bar, which the start position already accounts for.
-[[nodiscard]] float centeredY(float height) { return ImGui::GetCursorStartPos().y + (barHeight() - height) * 0.5f; }
+[[nodiscard]] float centeredY(float height)
+{
+    return ImGui::GetCursorStartPos().y + (identityRowHeight() - height) * 0.5f;
+}
 
 [[nodiscard]] float lineHeight(const auto& fontStyle)
 {
@@ -294,7 +287,7 @@ void drawViewSelector(UiContext& ctx)
     const ui::ScopedColor hover(ImGuiCol_ButtonHovered, palette::getColor(palette::Color::CloseHover), isClose);
     const ui::ScopedColor press(ImGuiCol_ButtonActive,  palette::getColor(palette::Color::CloseActive), isClose);
 
-    const bool pressed     = ImGui::Button(id, ImVec2(ui::scaled(layout::kControlWidth), height));
+    const bool pressed     = ImGui::Button(id, ImVec2(ui::scaled(layout::kWindowButtonWidth), height));
     const bool highlighted = isClose && (ImGui::IsItemHovered() || ImGui::IsItemActive());
     const ImU32 color      = highlighted ? IM_COL32_WHITE : ImGui::GetColorU32(ImGuiCol_Text);
 
@@ -320,58 +313,42 @@ void drawFullscreenPill(UiState& state, ImVec2 size)
                        ui::shortcutLabel(AppCommand::ToggleFullscreen));
 }
 
-void drawFrameButtons(UiState& state, float height)
+// Minimize, maximize and close. Call it inside the menu bar.
+void drawFrameButtons(UiState& state)
 {
-    const float gap = ui::scaled(layout::kControlGap);
+    const float height = menuRowHeight();
+    const float width  = ui::scaled(layout::kWindowButtonWidth) * 3.0f;
+    const ImVec2 origin = ImGui::GetWindowPos();
+    ImGui::SetCursorScreenPos(ImVec2(origin.x + ImGui::GetWindowWidth() - width, origin.y));
+
+    ImGui::PushStyleVar(ImGuiStyleVar_FrameRounding, 0.0f);
 
     if (windowButton("##Minimize", "Minimize", ICON_MINUS, height))
         state.post(AppCommand::Minimize);
 
-    ImGui::SameLine(0.0f, gap);
+    ImGui::SameLine(0.0f, 0.0f);
     const bool maximized = Platform::isMaximized();
     if (windowButton("##Maximize", maximized ? "Restore" : "Maximize",
                      maximized ? ICON_RESTORE : ICON_MAXIMIZE, height))
         state.post(AppCommand::ToggleMaximize);
 
-    ImGui::SameLine(0.0f, gap);
+    ImGui::SameLine(0.0f, 0.0f);
     if (windowButton("##Close", "Close", ICON_X, height, true))
         state.post(AppCommand::Exit);
+
+    ImGui::PopStyleVar();
 }
 
-void drawWindowControls(UiState& state)
+void drawFullscreenAction(UiState& state)
 {
-    const bool hasFullscreen = Platform::canToggleFullscreen();
-    const bool hasButtons    = !Platform::hasNativeFrame();
-
-    if (!hasFullscreen && !hasButtons)
+    if (!Platform::canToggleFullscreen())
         return;
 
-    const float height  = ui::compactButtonHeight();
-    const float divider = ui::scaled(layout::kDividerGap);
-
-    // Sized for the longer label, so the group never shifts when the label changes.
-    const float pillWidth =
-        hasFullscreen ? ui::pillButtonWidth(text::kExitFullscreen, ICON_MINIMIZE_2) : 0.0f;
-    const float buttonsWidth =
-        hasButtons ? ui::scaled(layout::kControlWidth) * 3.0f + ui::scaled(layout::kControlGap) * 2.0f : 0.0f;
-    const float dividerWidth = (hasFullscreen && hasButtons) ? divider * 2.0f + 1_scaled : 0.0f;
-    const float total        = pillWidth + dividerWidth + buttonsWidth;
-
-    ImGui::SetCursorPos(ImVec2(ImGui::GetWindowWidth() - ui::scaled(layout::kControlMargin) - total,
-                               centeredY(height)));
-
-    if (hasFullscreen)
-        drawFullscreenPill(state, ImVec2(pillWidth, height));
-
-    if (hasFullscreen && hasButtons)
-    {
-        ImGui::SameLine(0.0f, divider);
-        ui::verticalDivider(height);
-        ImGui::SameLine(0.0f, divider);
-    }
-
-    if (hasButtons)
-        drawFrameButtons(state, height);
+    // Sized for the longer label, so the pill never shifts when the label changes.
+    const ImVec2 size(ui::pillButtonWidth(text::kExitFullscreen, ICON_MINIMIZE_2), ui::compactButtonHeight());
+    ImGui::SetCursorPos(ImVec2(ImGui::GetWindowWidth() - ui::scaled(layout::kActionMargin) - size.x,
+                               centeredY(size.y)));
+    drawFullscreenPill(state, size);
 }
 
 // =============================================================================
@@ -406,6 +383,9 @@ void drawMenuBar(UiContext& ctx)
         ImGui::EndMenu();
     }
 
+    if (!Platform::hasNativeFrame())
+        drawFrameButtons(ctx.state);
+
     ImGui::EndMenuBar();
 }
 
@@ -427,24 +407,38 @@ void handleWindowDrag(UiState& state)
 
 void TopBarPanel::draw(UiContext& ctx)
 {
-    // A short menu bar on top, then the identity row. Its height and its items follow this padding.
-    ImGui::PushStyleVar(ImGuiStyleVar_FramePadding,
-                        ImVec2(ImGui::GetStyle().FramePadding.x, ui::scaled(layout::kMenuPaddingY)));
-    const float height = ImGui::GetFrameHeight() + barHeight();
+    // A flat bar in two rows: a shaded menu bar, then the identity row.
+    ImGui::PushStyleVar(ImGuiStyleVar_ChildRounding, 0.0f);
+    ImGui::PushStyleVar(ImGuiStyleVar_ChildBorderSize, 0.0f);
     {
+        const ui::ScopedFont font(ui::fonts::Label);
+        // The menu bar gets its height from the font and this padding.
+        ImGui::PushStyleVar(ImGuiStyleVar_FramePadding,
+                            ImVec2(ImGui::GetStyle().FramePadding.x,
+                                   std::floor((menuRowHeight() - ImGui::GetFontSize()) * 0.5f)));
         // A child with a menu bar gets vertical window padding; the rows below assume none.
         ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(0.0f, 0.0f));
-        const ui::ScopedColor clear(ImGuiCol_MenuBarBg, ImVec4(0.0f, 0.0f, 0.0f, 0.0f));
-        ImGui::BeginChild("TopBar", ImVec2(0.0f, height), ImGuiChildFlags_None, ImGuiWindowFlags_MenuBar);
+        const ui::ScopedColor shade(ImGuiCol_MenuBarBg,
+                                    palette::withAlpha(palette::getColor(palette::Color::Clear),
+                                                       layout::kMenuRowShade));
+
+        ImGui::BeginChild("TopBar", ImVec2(0.0f, menuRowHeight() + identityRowHeight()), ImGuiChildFlags_None,
+                          ImGuiWindowFlags_MenuBar | ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse);
+        ImGui::PopStyleVar();
+        drawMenuBar(ctx);
         ImGui::PopStyleVar();
     }
-    drawMenuBar(ctx);
-    ImGui::PopStyleVar();
+    ImGui::PopStyleVar(2);
 
     drawBrand(ctx.state);
     drawViewSelector(ctx);
-    drawWindowControls(ctx.state);
+    drawFullscreenAction(ctx.state);
     handleWindowDrag(ctx.state);
+
+    const ImVec2 min = ImGui::GetWindowPos();
+    const float  y   = min.y + ImGui::GetWindowHeight() - 1.0f;
+    ImGui::GetWindowDrawList()->AddLine(ImVec2(min.x, y), ImVec2(min.x + ImGui::GetWindowWidth(), y),
+                                        palette::getColorU32(palette::Color::Border));
 
     ImGui::EndChild();
 }
