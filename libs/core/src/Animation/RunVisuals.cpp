@@ -9,7 +9,8 @@ namespace Sortly {
 
 namespace {
 
-constexpr float kMotionSettle = 0.45f; // Fraction of a step delay the bars take to settle.
+// Easing time constant as a fraction of a step delay: bars cover 95 % of a move in 0.45 of it.
+constexpr float kMotionSettle = 0.15f;
 
 // Builds a vector indicating the step at which each element settles after the last operation affecting it.
 std::vector<std::size_t> buildSettledAt(const SortRecording& recording)
