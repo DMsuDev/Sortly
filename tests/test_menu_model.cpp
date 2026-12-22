@@ -82,3 +82,14 @@ TEST(MenuModelTest, ViewOffersPreviewModeAndShowsWhetherItIsOn)
     ASSERT_NE(preview, menus[0].items.end());
     EXPECT_TRUE(preview->checked);
 }
+
+TEST(MenuModelTest, CompactWindowsHaveNoPreviewOption)
+{
+    ui::MenuContext narrow = context();
+    narrow.compact         = true;
+    const auto menus       = ui::buildMenus(narrow);
+
+    ASSERT_FALSE(menus.empty());
+    for (const ui::MenuItem& item : menus[0].items)
+        EXPECT_NE(item.command.id, AppCommand::TogglePreview);
+}

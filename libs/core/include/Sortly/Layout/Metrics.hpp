@@ -18,6 +18,7 @@ inline constexpr float kMaxStackedShare = 0.42f; ///< Of the free height, for a 
 inline constexpr float kCompactMaxWidth  = 640.0f; ///< Compact at this width or less.
 inline constexpr float kCompactMaxHeight = 500.0f; ///< Compact below this height.
 inline constexpr float kCompactMargin    = 8.0f;
+inline constexpr float kCompactHeaderHeight = 56.0f; ///< Its header is a single row.
 inline constexpr float kTabBarHeight     = 54.0f;
 
 } // namespace Sortly::ui::layout

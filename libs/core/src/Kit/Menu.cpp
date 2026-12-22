@@ -3,6 +3,7 @@
 
 #include "Sortly/Kit/Menu.hpp"
 
+#include "Sortly/Icons.hpp"
 #include "Sortly/Kit/Scoped.hpp"
 #include "Sortly/Scaling.hpp"
 #include "Sortly/Shortcuts.hpp"
@@ -25,6 +26,8 @@ constexpr float kPopupRounding     = 10.0f;
 constexpr float kRowGap            = 12.0f; // Added to the text height: the row's height.
 constexpr float kColumnGap         = 16.0f; // Between label, shortcut and check mark.
 constexpr float kHighlightRounding = 7.0f;
+
+constexpr float kButtonGap         = 4.0f; // Between the menu button and its popup.
 
 constexpr float kOpenAlpha  = 0.20f;
 constexpr float kHoverAlpha = 0.14f;
@@ -71,20 +74,37 @@ void drawItems(const Menu& menu, UiState& state)
         ImGui::CloseCurrentPopup();
 }
 
+/// The popup look, for as long as it lives.
+class MenuStyle
+{
+public:
+    MenuStyle()
+    {
+        ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, scaled(kPopupPadX, kPopupPadY));
+        ImGui::PushStyleVar(ImGuiStyleVar_PopupRounding, scaled(kPopupRounding));
+        ImGui::PushStyleVar(ImGuiStyleVar_PopupBorderSize, scaled(1.0f));
+    }
+    ~MenuStyle() { ImGui::PopStyleVar(3); }
+
+    MenuStyle(const MenuStyle&)            = delete;
+    MenuStyle& operator=(const MenuStyle&) = delete;
+
+private:
+    static constexpr ImVec4 kNone{ 0.0f, 0.0f, 0.0f, 0.0f };
+
+    // ImGui's square highlight is hidden; withRoundedHighlight() draws ours.
+    ScopedColor m_Header{ ImGuiCol_Header, kNone };
+    ScopedColor m_HeaderHovered{ ImGuiCol_HeaderHovered, kNone };
+    ScopedColor m_HeaderActive{ ImGuiCol_HeaderActive, kNone };
+    ScopedColor m_Border{ ImGuiCol_Border, palette::getColor(palette::Color::CardBorder) };
+    ScopedColor m_Background{ ImGuiCol_PopupBg, palette::getColor(palette::Color::SurfaceHi) };
+};
+
 } // namespace
 
 void drawMenus(std::span<const Menu> menus, UiState& state)
 {
-    const ImVec4 none(0.0f, 0.0f, 0.0f, 0.0f);
-    const ScopedColor header(ImGuiCol_Header, none);
-    const ScopedColor headerHovered(ImGuiCol_HeaderHovered, none);
-    const ScopedColor headerActive(ImGuiCol_HeaderActive, none);
-    const ScopedColor border(ImGuiCol_Border, palette::getColor(palette::Color::CardBorder));
-    const ScopedColor background(ImGuiCol_PopupBg, palette::getColor(palette::Color::SurfaceHi));
-
-    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, scaled(kPopupPadX, kPopupPadY));
-    ImGui::PushStyleVar(ImGuiStyleVar_PopupRounding, scaled(kPopupRounding));
-    ImGui::PushStyleVar(ImGuiStyleVar_PopupBorderSize, scaled(1.0f));
+    const MenuStyle style;
 
     for (const Menu& menu : menus)
         withRoundedHighlight([&] {
@@ -96,8 +116,38 @@ void drawMenus(std::span<const Menu> menus, UiState& state)
             }
             return open;
         });
+}
 
-    ImGui::PopStyleVar(3);
+void drawMenuButton(std::span<const Menu> menus, UiState& state, const ImVec2& size)
+{
+    constexpr const char* kPopup = "##AppMenu";
+    const MenuStyle style;
+
+    withRoundedHighlight([&] {
+        const ImVec4 none(0.0f, 0.0f, 0.0f, 0.0f);
+        const ScopedColor idle(ImGuiCol_Button, none);
+        const ScopedColor hovered(ImGuiCol_ButtonHovered, none);
+        const ScopedColor active(ImGuiCol_ButtonActive, none);
+        if (ImGui::Button(ICON_MENU "##MenuButton", size))
+            ImGui::OpenPopup(kPopup);
+        return ImGui::IsPopupOpen(kPopup);
+    });
+
+    // Under the button and aligned to its right edge, so it stays inside a narrow window.
+    ImGui::SetNextWindowPos(ImVec2(ImGui::GetItemRectMax().x, ImGui::GetItemRectMax().y + scaled(kButtonGap)),
+                            ImGuiCond_Always, ImVec2(1.0f, 0.0f));
+    if (!ImGui::BeginPopup(kPopup))
+        return;
+
+    for (const Menu& menu : menus)
+    {
+        {
+            const ScopedFont font(fonts::Label);
+            ImGui::TextDisabled("%s", menu.label);
+        }
+        drawItems(menu, state);
+    }
+    ImGui::EndPopup();
 }
 
 } // namespace Sortly::ui

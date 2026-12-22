@@ -23,6 +23,7 @@
 #include <array>
 #include <cmath>
 #include <string>
+#include <vector>
 
 namespace Sortly {
 namespace {
@@ -34,6 +35,12 @@ namespace palette = ui::palette;
 //  Sizes are unscaled; ui::scaled() is applied where they are used.
 // =============================================================================
 namespace layout {
+
+// Single row of a compact window
+constexpr float kCompactMargin       = 10.0f;
+constexpr float kCompactGap          = 8.0f;
+constexpr float kCompactViewPaddingX = 10.0f;
+constexpr float kCompactMenuWidth    = 34.0f;
 
 // Brand (left)
 constexpr float kBrandMargin  = 20.0f;
@@ -78,16 +85,17 @@ struct ViewOption
 {
     const char* label;
     const char* shortLabel; // When the long ones do not fit between the brand and the actions.
+    const char* digit;      // In a compact window.
     const char* tooltip;
     ViewMode    mode;
 };
 
 // Add or reorder entries here; the selector adapts on its own.
 constexpr auto kViewOptions = std::to_array<ViewOption>({
-    { .label = ICON_SINGLE    "  Single",    .shortLabel = ICON_SINGLE    "  1", .tooltip = "One algorithm, full size",    .mode = ViewMode::Single   },
-    { .label = ICON_COLUMNS_2 "  Compare 2", .shortLabel = ICON_COLUMNS_2 "  2", .tooltip = "Two algorithms side by side", .mode = ViewMode::Compare2 },
-    { .label = ICON_COLUMNS_3 "  Compare 3", .shortLabel = ICON_COLUMNS_3 "  3", .tooltip = "Three algorithms at once",    .mode = ViewMode::Compare3 },
-    { .label = ICON_GRID      "  Compare 4", .shortLabel = ICON_GRID      "  4", .tooltip = "Four algorithms in a grid",   .mode = ViewMode::Compare4 },
+    { .label = ICON_SINGLE    "  Single",    .shortLabel = ICON_SINGLE    "  1", .digit = "1", .tooltip = "One algorithm, full size",    .mode = ViewMode::Single   },
+    { .label = ICON_COLUMNS_2 "  Compare 2", .shortLabel = ICON_COLUMNS_2 "  2", .digit = "2", .tooltip = "Two algorithms side by side", .mode = ViewMode::Compare2 },
+    { .label = ICON_COLUMNS_3 "  Compare 3", .shortLabel = ICON_COLUMNS_3 "  3", .digit = "3", .tooltip = "Three algorithms at once",    .mode = ViewMode::Compare3 },
+    { .label = ICON_GRID      "  Compare 4", .shortLabel = ICON_GRID      "  4", .digit = "4", .tooltip = "Four algorithms in a grid",   .mode = ViewMode::Compare4 },
 });
 
 // =============================================================================
@@ -97,10 +105,12 @@ constexpr auto kViewOptions = std::to_array<ViewOption>({
 [[nodiscard]] float menuRowHeight() { return ui::scaled(ui::layout::kMenuRowHeight); }
 [[nodiscard]] float identityRowHeight() { return ui::scaled(ui::layout::kIdentityRowHeight); }
 
+[[nodiscard]] float compactRowHeight() { return ui::scaled(ui::layout::kCompactHeaderHeight); }
+
 // Centers in the row below the menu bar, which the start position already accounts for.
-[[nodiscard]] float centeredY(float height)
+[[nodiscard]] float centeredY(float height, float rowHeight = identityRowHeight())
 {
-    return ImGui::GetCursorStartPos().y + (identityRowHeight() - height) * 0.5f;
+    return ImGui::GetCursorStartPos().y + (rowHeight - height) * 0.5f;
 }
 
 [[nodiscard]] float lineHeight(const auto& fontStyle)
@@ -221,13 +231,12 @@ void drawBrand(UiState& state, bool caption)
 // =============================================================================
 
 // Equal-width segments: the widest label decides, and bigger fonts grow them.
-[[nodiscard]] ImVec2 segmentSize(bool shortLabels)
+[[nodiscard]] ImVec2 segmentSize(const char* ViewOption::*label)
 {
     ImVec2 size(0.0f, ui::compactButtonHeight());
     for (const ViewOption& option : kViewOptions)
     {
-        const ImVec2 natural =
-            ui::calculateButtonSize(shortLabels ? option.shortLabel : option.label, ui::fonts::Body);
+        const ImVec2 natural = ui::calculateButtonSize(option.*label, ui::fonts::Body);
         size.x = std::max(size.x, natural.x);
         size.y = std::max(size.y, natural.y);
     }
@@ -307,7 +316,7 @@ struct IdentityRow
 
     for (const IdentityRow& row : kByPreference)
     {
-        const float total = selectorWidth(segmentSize(row.shortLabels).x);
+        const float total = selectorWidth(segmentSize(row.shortLabels ? &ViewOption::shortLabel : &ViewOption::label).x);
         const float x     = (width - total) * 0.5f;
         if (x >= brandEnd(row.caption) + margin && x + total + margin <= width - actionsWidth(row.previewLabel))
             return row;
@@ -315,18 +324,20 @@ struct IdentityRow
     return kByPreference.back();
 }
 
-void drawViewSelector(UiContext& ctx, bool shortLabels)
+// Centered between @p left and @p right, in a row @p rowHeight tall.
+void drawViewSelector(UiContext& ctx, const char* ViewOption::*label, float left, float right, float rowHeight)
 {
     ImGui::PushStyleVar(ImGuiStyleVar_FramePadding,
-                        ui::scaled(layout::kViewPaddingX, layout::kViewPaddingY));
+                        ui::scaled(ctx.compact ? layout::kCompactViewPaddingX : layout::kViewPaddingX,
+                                   layout::kViewPaddingY));
     ImGui::PushStyleVar(ImGuiStyleVar_FrameRounding, ui::scaled(layout::kViewRound));
 
-    const ImVec2 size    = segmentSize(shortLabels);
+    const ImVec2 size    = segmentSize(label);
     const float  gap     = ui::scaled(layout::kViewGap);
     const float  padding = ui::scaled(layout::kTrackPadding);
     const float  total   = selectorWidth(size.x);
 
-    ImGui::SetCursorPos(ImVec2((ImGui::GetWindowWidth() - total) * 0.5f, centeredY(size.y)));
+    ImGui::SetCursorPos(ImVec2((left + right - total) * 0.5f, centeredY(size.y, rowHeight)));
 
     const ImVec2 origin = ImGui::GetCursorScreenPos();
     ImGui::GetWindowDrawList()->AddRectFilled(
@@ -339,7 +350,7 @@ void drawViewSelector(UiContext& ctx, bool shortLabels)
         if (i > 0)
             ImGui::SameLine(0.0f, gap);
         const ViewOption& option = kViewOptions[i];
-        drawViewButton(ctx, option, shortLabels ? option.shortLabel : option.label, size);
+        drawViewButton(ctx, option, option.*label, size);
     }
 
     ImGui::PopStyleVar(2);
@@ -384,13 +395,16 @@ void drawFullscreenPill(UiState& state, ImVec2 size)
                        ui::shortcutLabel(AppCommand::ToggleFullscreen));
 }
 
-// Minimize, maximize and close. Call it inside the menu bar.
-void drawFrameButtons(UiState& state)
+[[nodiscard]] float frameButtonsWidth()
 {
-    const float height = menuRowHeight();
-    const float width  = ui::scaled(layout::kWindowButtonWidth) * 3.0f;
+    return Platform::hasNativeFrame() ? 0.0f : ui::scaled(layout::kWindowButtonWidth) * 3.0f;
+}
+
+// Minimize, maximize and close, flush with the top right corner.
+void drawFrameButtons(UiState& state, float height)
+{
     const ImVec2 origin = ImGui::GetWindowPos();
-    ImGui::SetCursorScreenPos(ImVec2(origin.x + ImGui::GetWindowWidth() - width, origin.y));
+    ImGui::SetCursorScreenPos(ImVec2(origin.x + ImGui::GetWindowWidth() - frameButtonsWidth(), origin.y));
 
     ImGui::PushStyleVar(ImGuiStyleVar_FrameRounding, 0.0f);
 
@@ -435,21 +449,26 @@ void drawActions(UiState& state, bool labelled)
 // =============================================================================
 //  Menu bar
 // =============================================================================
+[[nodiscard]] std::vector<ui::Menu> menusFor(const UiContext& ctx)
+{
+    return ui::buildMenus({ .fullscreen    = Platform::isFullscreen(),
+                            .canFullscreen = Platform::canToggleFullscreen(),
+                            .preview       = ctx.state.preview,
+                            .compact       = ctx.compact,
+                            .smoothMotion  = ctx.settings.smoothMotion,
+                            .currentTheme  = ui::ThemeManager::getCurrentThemeName(),
+                            .themes        = ui::ThemeManager::getThemeNames(), });
+}
+
 void drawMenuBar(UiContext& ctx)
 {
     if (!ImGui::BeginMenuBar())
         return;
 
-    ui::drawMenus(ui::buildMenus({ .fullscreen    = Platform::isFullscreen(),
-                                   .canFullscreen = Platform::canToggleFullscreen(),
-                                   .preview       = ctx.state.preview,
-                                   .smoothMotion  = ctx.settings.smoothMotion,
-                                   .currentTheme  = ui::ThemeManager::getCurrentThemeName(),
-                                   .themes        = ui::ThemeManager::getThemeNames(), }),
-                  ctx.state);
+    ui::drawMenus(menusFor(ctx), ctx.state);
 
     if (!Platform::hasNativeFrame())
-        drawFrameButtons(ctx.state);
+        drawFrameButtons(ctx.state, menuRowHeight());
 
     ImGui::EndMenuBar();
 }
@@ -468,11 +487,49 @@ void handleWindowDrag(UiState& state)
         Platform::beginWindowDrag();
 }
 
-} // namespace
-
-void TopBarPanel::draw(UiContext& ctx)
+// Closes the bar that either layout opened: it drags the window and ends in a line.
+void endBar(UiState& state)
 {
-    // A flat bar in two rows: a shaded menu bar, then the identity row.
+    handleWindowDrag(state);
+
+    const ImVec2 min = ImGui::GetWindowPos();
+    const float  y   = min.y + ImGui::GetWindowHeight() - 1.0f;
+    ImGui::GetWindowDrawList()->AddLine(ImVec2(min.x, y), ImVec2(min.x + ImGui::GetWindowWidth(), y),
+                                        palette::getColorU32(palette::Color::Border));
+
+    ImGui::EndChild();
+}
+
+// One row: logo, view digits, menu button and window buttons.
+void drawCompactBar(UiContext& ctx)
+{
+    ImGui::PushStyleVar(ImGuiStyleVar_ChildRounding, 0.0f);
+    ImGui::PushStyleVar(ImGuiStyleVar_ChildBorderSize, 0.0f);
+    ImGui::BeginChild("CompactBar", ImVec2(ctx.width, ctx.height), ImGuiChildFlags_None,
+                      ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse);
+    ImGui::PopStyleVar(2);
+
+    const float margin = ui::scaled(layout::kCompactMargin);
+    const float gap    = ui::scaled(layout::kCompactGap);
+    const float badge  = ui::scaled(layout::kBadgeSize);
+    const ImVec2 menu  = ui::scaled(layout::kCompactMenuWidth, ui::layout::kMenuRowHeight);
+    const float menuX  = ctx.width - (Platform::hasNativeFrame() ? margin : frameButtonsWidth()) - menu.x;
+
+    drawThemeBadge(ctx.state, ImVec2(margin, centeredY(badge, compactRowHeight())), badge);
+    drawViewSelector(ctx, &ViewOption::digit, margin + badge + gap, menuX - gap, compactRowHeight());
+
+    ImGui::SetCursorPos(ImVec2(menuX, centeredY(menu.y, compactRowHeight())));
+    ui::drawMenuButton(menusFor(ctx), ctx.state, menu);
+
+    if (!Platform::hasNativeFrame())
+        drawFrameButtons(ctx.state, compactRowHeight());
+
+    endBar(ctx.state);
+}
+
+// A flat bar in two rows: a shaded menu bar, then the identity row.
+void drawWideBar(UiContext& ctx)
+{
     ImGui::PushStyleVar(ImGuiStyleVar_ChildRounding, 0.0f);
     ImGui::PushStyleVar(ImGuiStyleVar_ChildBorderSize, 0.0f);
     {
@@ -502,16 +559,20 @@ void TopBarPanel::draw(UiContext& ctx)
     ImGui::PopStyleVar();
 
     drawBrand(ctx.state, row.caption);
-    drawViewSelector(ctx, row.shortLabels);
+    drawViewSelector(ctx, row.shortLabels ? &ViewOption::shortLabel : &ViewOption::label, 0.0f,
+                     ImGui::GetWindowWidth(), identityRowHeight());
     drawActions(ctx.state, row.previewLabel);
-    handleWindowDrag(ctx.state);
+    endBar(ctx.state);
+}
 
-    const ImVec2 min = ImGui::GetWindowPos();
-    const float  y   = min.y + ImGui::GetWindowHeight() - 1.0f;
-    ImGui::GetWindowDrawList()->AddLine(ImVec2(min.x, y), ImVec2(min.x + ImGui::GetWindowWidth(), y),
-                                        palette::getColorU32(palette::Color::Border));
+} // namespace
 
-    ImGui::EndChild();
+void TopBarPanel::draw(UiContext& ctx)
+{
+    if (ctx.compact)
+        drawCompactBar(ctx);
+    else
+        drawWideBar(ctx);
 }
 
 } // namespace Sortly

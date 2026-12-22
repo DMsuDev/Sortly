@@ -3,6 +3,8 @@
 
 #include "Sortly/Kit/Menu.hpp"
 
+#include "Sortly/Theme/UiTheme.hpp"
+
 #include <imgui.h>
 #include <imgui_internal.h>
 
@@ -24,10 +26,17 @@ protected:
         unsigned char* pixels = nullptr;
         int width  = 0;
         int height = 0;
+        // The app always has fonts: without them a font scope pushes nothing, and an
+        // unbalanced one would go unnoticed.
+        ui::fonts::Body = ui::fonts::Label = io.Fonts->AddFontDefault();
         io.Fonts->GetTexDataAsRGBA32(&pixels, &width, &height);
     }
 
-    void TearDown() override { ImGui::DestroyContext(); }
+    void TearDown() override
+    {
+        ui::fonts::Body = ui::fonts::Label = nullptr;
+        ImGui::DestroyContext();
+    }
 
     void frame()
     {
@@ -114,4 +123,44 @@ TEST_F(MenuTest, EscapeClosesTheOpenMenu)
     frame();
 
     EXPECT_EQ(ImGui::GetCurrentContext()->OpenPopupStack.Size, 0);
+}
+
+TEST_F(MenuTest, TheMenuButtonListsEveryMenuInOnePopup)
+{
+    const auto buttonFrame = [this] {
+        ImGui::NewFrame();
+        ImGui::SetNextWindowPos(ImVec2(0.0f, 0.0f));
+        ImGui::SetNextWindowSize(ImVec2(400.0f, 600.0f));
+        ImGui::Begin("Test");
+        ImGui::SetCursorScreenPos(ImVec2(300.0f, 20.0f)); // The popup opens leftwards.
+        ui::drawMenuButton(m_Menus, m_State, ImVec2(34.0f, 32.0f));
+        ImGui::End();
+        ImGui::Render();
+    };
+    const auto buttonClick = [&](const ImVec2& at) {
+        ImGuiIO& io = ImGui::GetIO();
+        io.AddMousePosEvent(at.x, at.y);
+        buttonFrame();
+        io.AddMouseButtonEvent(ImGuiMouseButton_Left, true);
+        buttonFrame();
+        io.AddMouseButtonEvent(ImGuiMouseButton_Left, false);
+        buttonFrame();
+    };
+
+    buttonFrame();
+    buttonClick(ImVec2(317.0f, 36.0f));
+
+    const ImGuiContext& context = *ImGui::GetCurrentContext();
+    ASSERT_EQ(context.OpenPopupStack.Size, 1);
+    buttonFrame(); // The popup sizes itself on its first frame.
+    buttonFrame();
+
+    // The last row is the last theme.
+    const ImGuiWindow* popup = context.OpenPopupStack[0].Window;
+    buttonClick(ImVec2(popup->Pos.x + 40.0f,
+                       popup->Pos.y + popup->Size.y - popup->WindowPadding.y - ImGui::GetFontSize() * 0.5f));
+
+    ASSERT_EQ(m_State.queue.size(), 1u);
+    EXPECT_EQ(m_State.queue[0].id, AppCommand::ApplyTheme);
+    EXPECT_EQ(m_State.queue[0].arg, "Light");
 }

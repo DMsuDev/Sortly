@@ -112,8 +112,9 @@ bool GuiApplication::init()
         // Adding a screen section = one new IPanel + one entry here. Sizes are in design pixels.
         using ui::layout::Region;
         m_Workspace.add(std::make_unique<TopBarPanel>(),
-                        { .region = Region::Top,
-                          .height = ui::layout::kMenuRowHeight + ui::layout::kIdentityRowHeight, });
+                        { .region        = Region::Top,
+                          .height        = ui::layout::kMenuRowHeight + ui::layout::kIdentityRowHeight,
+                          .compactHeight = ui::layout::kCompactHeaderHeight, });
         // A narrow window shows them as tabs, in this order.
         m_Workspace.add(std::make_unique<VisualizationPanel>(),
                         { .region = Region::Fill, .tab = ICON_CHART "  Visualizer" });
