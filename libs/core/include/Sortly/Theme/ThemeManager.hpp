@@ -6,16 +6,35 @@
 #include <imgui.h>
 #include <nlohmann/json.hpp>
 
+#include <cstddef>
 #include <cstdint>
+#include <expected>
 #include <filesystem>
 #include <functional>
 #include <map>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <variant>
 #include <vector>
 
 namespace Sortly::ui {
+
+/// @brief Why a theme file cannot be imported.
+enum class ThemeError : std::uint8_t
+{
+    Unreadable,  ///< Empty, or larger than ThemeManager::kMaxThemeBytes.
+    NotATheme,   ///< Not a JSON object with a text "name".
+    BadName,     ///< The name cannot be used as a file name.
+    BuiltIn,     ///< A built-in theme has that name.
+    MissingBase, ///< Its "base" does not exist, or leads back to itself.
+};
+
+struct ImportedTheme
+{
+    std::string name;
+    bool        saved = false; ///< Written to the folder, so it is there on the next start.
+};
 
 /// @brief Loads, applies and exports themes.
 class ThemeManager
@@ -62,6 +81,16 @@ public:
     /// @brief Adds a theme from JSON text. Replaces one with the same name.
     /// @return False if the JSON is not an object with a "name".
     static bool addTheme(const std::string& content);
+
+    /// @brief Like addTheme(), for a theme that imported files cannot replace.
+    static void addBuiltInTheme(const std::string& content);
+
+    static constexpr std::size_t kMaxThemeBytes = std::size_t{ 1024 } * 1024;
+
+    /// @brief Adds a theme the user brought in, after checking it can be used.
+    /// @param folder Where to keep a copy, named after the theme; none keeps it for this run only.
+    [[nodiscard]] static std::expected<ImportedTheme, ThemeError>
+    importTheme(std::string_view content, const std::optional<std::filesystem::path>& folder);
 
     /// @brief Adds every *.json of @p dir. Returns how many were added.
     static std::size_t loadDirectory(const std::filesystem::path& dir);

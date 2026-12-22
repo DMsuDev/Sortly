@@ -16,7 +16,7 @@ void applyTheme()
     registerThemeHandlers();
 
     for (std::string_view json : kBuiltinThemes)
-        ThemeManager::addTheme(std::string(json));
+        ThemeManager::addBuiltInTheme(std::string(json));
 
     if (const auto dir = System::findAsset("themes"))
         ThemeManager::loadDirectory(*dir);

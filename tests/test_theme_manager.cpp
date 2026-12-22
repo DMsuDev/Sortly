@@ -9,6 +9,8 @@
 
 #include <filesystem>
 #include <fstream>
+#include <iterator>
+#include <string>
 
 using namespace Sortly;
 using namespace Sortly::ui;
@@ -124,4 +126,104 @@ TEST_F(ThemeManagerTest, ExportStoresSizesUnscaled)
     const auto theme = ThemeManager::exportCurrentTheme("Copy");
     EXPECT_FLOAT_EQ(theme["styles"]["Test"]["Pad"].get<float>(), 20.0f);
     EXPECT_EQ(theme["colors"]["Test"]["ink"], "#FFFFFFFF");
+}
+
+namespace {
+
+// A folder of its own for each test, removed afterwards.
+class ThemeImportTest : public ThemeManagerTest
+{
+protected:
+    void SetUp() override
+    {
+        ThemeManagerTest::SetUp();
+        m_Folder = std::filesystem::temp_directory_path() /
+                   (std::string("sortly-import-") + ::testing::UnitTest::GetInstance()->current_test_info()->name());
+        std::filesystem::remove_all(m_Folder);
+    }
+
+    void TearDown() override
+    {
+        std::filesystem::remove_all(m_Folder);
+        ThemeManagerTest::TearDown();
+    }
+
+    [[nodiscard]] std::optional<ThemeError> errorOf(const std::string& content) const
+    {
+        const auto result = ThemeManager::importTheme(content, m_Folder);
+        return result ? std::nullopt : std::optional(result.error());
+    }
+
+    std::filesystem::path m_Folder;
+};
+
+} // namespace
+
+TEST_F(ThemeImportTest, SavesTheFileUnderTheThemeName)
+{
+    const std::string content = R"({"name":"Sea Green","colors":{"Test":{"ink":"#00FF00"}}})";
+
+    const auto result = ThemeManager::importTheme(content, m_Folder);
+
+    ASSERT_TRUE(result.has_value());
+    EXPECT_EQ(result->name, "Sea Green");
+    EXPECT_TRUE(result->saved);
+    std::ifstream file(m_Folder / "Sea Green.json", std::ios::binary);
+    EXPECT_EQ(std::string(std::istreambuf_iterator<char>(file), {}), content);
+    EXPECT_TRUE(ThemeManager::changeTheme("Sea Green"));
+    EXPECT_FLOAT_EQ(m_Color.y, 1.0f);
+}
+
+TEST_F(ThemeImportTest, WithoutAFolderTheThemeLastsTheSession)
+{
+    const auto result = ThemeManager::importTheme(R"({"name":"Passing"})", std::nullopt);
+
+    ASSERT_TRUE(result.has_value());
+    EXPECT_FALSE(result->saved);
+    EXPECT_TRUE(ThemeManager::changeTheme("Passing"));
+}
+
+TEST_F(ThemeImportTest, RejectsWhatCannotBeRead)
+{
+    EXPECT_EQ(errorOf(""), ThemeError::Unreadable);
+    EXPECT_EQ(errorOf(std::string(ThemeManager::kMaxThemeBytes + 1, ' ')), ThemeError::Unreadable);
+}
+
+TEST_F(ThemeImportTest, RejectsWhatIsNotATheme)
+{
+    EXPECT_EQ(errorOf("not json"), ThemeError::NotATheme);
+    EXPECT_EQ(errorOf("[]"), ThemeError::NotATheme);
+    EXPECT_EQ(errorOf("{}"), ThemeError::NotATheme);
+    EXPECT_EQ(errorOf(R"({"name":7})"), ThemeError::NotATheme);
+}
+
+TEST_F(ThemeImportTest, RejectsNamesThatCannotBeAFileName)
+{
+    EXPECT_EQ(errorOf(R"({"name":""})"), ThemeError::BadName);
+    EXPECT_EQ(errorOf(R"({"name":"../up"})"), ThemeError::BadName);
+    EXPECT_EQ(errorOf(R"({"name":"a:b"})"), ThemeError::BadName);
+    EXPECT_EQ(errorOf(R"({"name":"tab\there"})"), ThemeError::BadName);
+    EXPECT_EQ(errorOf("{\"name\":\"" + std::string(41, 'x') + "\"}"), ThemeError::BadName);
+    EXPECT_FALSE(std::filesystem::exists(m_Folder)); // Nothing was written.
+}
+
+TEST_F(ThemeImportTest, BuiltInThemesCannotBeReplaced)
+{
+    ThemeManager::addBuiltInTheme(R"({"name":"Shipped","colors":{"Test":{"ink":"#000000"}}})");
+
+    EXPECT_EQ(errorOf(R"({"name":"Shipped","colors":{"Test":{"ink":"#FFFFFF"}}})"), ThemeError::BuiltIn);
+
+    ThemeManager::changeTheme("Shipped");
+    EXPECT_FLOAT_EQ(m_Color.x, 0.0f);
+}
+
+TEST_F(ThemeImportTest, RejectsABaseThatIsMissingOrLoops)
+{
+    EXPECT_EQ(errorOf(R"({"name":"Orphan","base":"Nobody"})"), ThemeError::MissingBase);
+    EXPECT_EQ(errorOf(R"({"name":"Self","base":"Self"})"), ThemeError::MissingBase);
+    EXPECT_EQ(errorOf(R"({"name":"Odd","base":3})"), ThemeError::MissingBase);
+
+    ASSERT_TRUE(ThemeManager::importTheme(R"({"name":"Parent"})", m_Folder).has_value());
+    ASSERT_TRUE(ThemeManager::importTheme(R"({"name":"Child","base":"Parent"})", m_Folder).has_value());
+    EXPECT_EQ(errorOf(R"({"name":"Parent","base":"Child"})"), ThemeError::MissingBase);
 }

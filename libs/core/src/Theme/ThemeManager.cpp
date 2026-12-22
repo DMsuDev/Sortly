@@ -13,6 +13,7 @@
 #include <cmath>
 #include <cstdio>
 #include <fstream>
+#include <set>
 #include <sstream>
 #include <system_error>
 
@@ -24,6 +25,7 @@ using Json = nlohmann::json;
 using StyleValue = ThemeSnapshot::StyleValue;
 
 std::map<std::string, Json> s_themes;
+std::set<std::string> s_builtIns;
 std::map<std::string, ThemeManager::ThemeHandler> s_themeHandlers;
 std::map<std::string, ThemeManager::StyleHandler> s_styleHandlers;
 
@@ -253,6 +255,55 @@ void applyWithBase(const std::string& name, std::vector<std::string>& chain)
         applyStyles(name, *stylesJson);
 }
 
+// Names become file names: no path or shell characters, and short enough for a menu.
+bool isFileName(std::string_view name)
+{
+    constexpr std::size_t kMaxCharacters = 40;
+
+    std::size_t characters = 0;
+    for (const char c : name)
+    {
+        const auto byte = static_cast<unsigned char>(c);
+        if (byte < 0x20 || std::string_view(R"(\/:*?"<>|)").contains(c))
+            return false;
+        if ((byte & 0xC0u) != 0x80u) // UTF-8 continuation bytes belong to the character before.
+            ++characters;
+    }
+    return characters > 0 && characters <= kMaxCharacters;
+}
+
+// False when following "base" from @p theme reaches a missing theme or @p name again.
+bool hasUsableBase(const Json& theme, const std::string& name)
+{
+    const Json* current = &theme;
+    for (std::size_t steps = 0; steps <= s_themes.size(); ++steps)
+    {
+        const auto base = current->find("base");
+        if (base == current->end())
+            return true;
+        if (!base->is_string() || base->get<std::string>() == name)
+            return false;
+
+        const auto next = s_themes.find(base->get<std::string>());
+        if (next == s_themes.end())
+            return false;
+        current = &next->second;
+    }
+    return false;
+}
+
+bool writeFile(const std::filesystem::path& folder, const std::string& name, std::string_view content)
+{
+    std::error_code ec;
+    std::filesystem::create_directories(folder, ec);
+
+    const std::u8string file = std::u8string(name.begin(), name.end()) + u8".json";
+    std::ofstream out(folder / std::filesystem::path(file), std::ios::binary);
+    out.write(content.data(), static_cast<std::streamsize>(content.size()));
+    out.close();
+    return !out.fail();
+}
+
 } // namespace
 
 // ================================================
@@ -297,6 +348,35 @@ bool ThemeManager::addTheme(const std::string& content)
     const std::string name = theme["name"].get<std::string>();
     s_themes[name] = std::move(theme);
     return true;
+}
+
+void ThemeManager::addBuiltInTheme(const std::string& content)
+{
+    const Json theme = Json::parse(content, nullptr, false);
+    if (addTheme(content))
+        s_builtIns.insert(theme["name"].get<std::string>());
+}
+
+std::expected<ImportedTheme, ThemeError>
+ThemeManager::importTheme(std::string_view content, const std::optional<std::filesystem::path>& folder)
+{
+    if (content.empty() || content.size() > kMaxThemeBytes)
+        return std::unexpected(ThemeError::Unreadable);
+
+    Json theme = Json::parse(content, nullptr, false);
+    if (!theme.is_object() || !theme.contains("name") || !theme["name"].is_string())
+        return std::unexpected(ThemeError::NotATheme);
+
+    const std::string name = theme["name"].get<std::string>();
+    if (!isFileName(name))
+        return std::unexpected(ThemeError::BadName);
+    if (s_builtIns.contains(name))
+        return std::unexpected(ThemeError::BuiltIn);
+    if (!hasUsableBase(theme, name))
+        return std::unexpected(ThemeError::MissingBase);
+
+    s_themes[name] = std::move(theme);
+    return ImportedTheme{ .name = name, .saved = folder && writeFile(*folder, name, content) };
 }
 
 std::size_t ThemeManager::loadDirectory(const std::filesystem::path& dir)
