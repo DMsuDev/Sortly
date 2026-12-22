@@ -49,13 +49,27 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - name: Linux Debug
+          # Clang 19 is the first that lets clang-tidy read this code on Ubuntu 24.04.
+          - name: Linux Clang Debug, clang-tidy
             os: ubuntu-24.04
-            configure_preset: linux-dev
-            build_preset: linux-dev-debug
-            test_preset: linux-dev-debug
+            packages: clang-19 clang-tidy-19
+            configure_preset: linux-ci
+            cmake_args: >-
+              -DCMAKE_C_COMPILER=clang-19
+              -DCMAKE_CXX_COMPILER=clang++-19
+              -DSORTLY_CLANG_TIDY_EXE=/usr/bin/clang-tidy-19
+            build_preset: linux-ci-debug
+            test_preset: linux-ci-debug
 
-          - name: Linux Release
+          - name: Linux GCC Debug
+            os: ubuntu-24.04
+            configure_preset: linux-ci
+            cmake_args: -DSORTLY_ENABLE_CLANG_TIDY=OFF
+            build_preset: linux-ci-debug
+            test_preset: linux-ci-debug
+
+          # Not strict: in Release, GCC 13 reports false null dereferences inside std, GoogleTest and nlohmann.
+          - name: Linux GCC Release
             os: ubuntu-24.04
             configure_preset: linux-dev
             build_preset: linux-dev-release
@@ -63,15 +77,15 @@ jobs:
 
           - name: Windows Debug
             os: windows-latest
-            configure_preset: windows-vs-dev
-            build_preset: windows-vs-dev-debug
-            test_preset: windows-vs-dev-debug
+            configure_preset: windows-vs-ci
+            build_preset: windows-vs-ci-debug
+            test_preset: windows-vs-ci-debug
 
           - name: Windows Release
             os: windows-latest
-            configure_preset: windows-vs-dev
-            build_preset: windows-vs-dev-release
-            test_preset: windows-vs-dev-release
+            configure_preset: windows-vs-ci
+            build_preset: windows-vs-ci-release
+            test_preset: windows-vs-ci-release
 
     runs-on: ${{ matrix.os }}
 
@@ -93,10 +107,11 @@ jobs:
             libxi-dev \
             libgl1-mesa-dev \
             libwayland-dev \
-            libxkbcommon-dev
+            libxkbcommon-dev \
+            ${{ matrix.packages }}
 
       - name: Configure
-        run: cmake --preset "${{ matrix.configure_preset }}"
+        run: cmake --preset "${{ matrix.configure_preset }}" ${{ matrix.cmake_args }}
 
       - name: Build
         run: cmake --build --preset "${{ matrix.build_preset }}" --parallel
@@ -124,8 +139,9 @@ jobs:
         with:
           version: latest
 
+      # The distribution preset: it is strict, and it is what gets published.
       - name: Configure
-        run: cmake --preset web-dev
+        run: cmake --preset web-dist
 
       - name: Build
-        run: cmake --build --preset web-dev-debug --parallel
+        run: cmake --build --preset web-dist --parallel

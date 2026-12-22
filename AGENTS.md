@@ -71,6 +71,8 @@ Configure presets are named `<platform>-<profile>`:
 | `windows-ninja`, `linux`, `macos` | yes | strict warnings + clang-tidy | LTO, no tests |
 | `web` | yes, no tests | not available | LTO, no tests |
 
+On Linux, a `ci` preset with clang-tidy needs Clang 19 or newer (`-DCMAKE_CXX_COMPILER=clang++-19`). To build it with GCC, pass `-DSORTLY_ENABLE_CLANG_TIDY=OFF`.
+
 Build presets add the configuration: `-debug`, `-release`, and `-relwithdebinfo` for native `dev`. `dist` has a single build preset with no suffix.
 
 ```bash
