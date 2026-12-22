@@ -36,6 +36,14 @@ bool chip(const char* label, const ImVec4& accent, bool selected, const ImVec2& 
 /// @param id Unique within the ID stack, e.g. "##Fullscreen".
 bool pillButton(const char* id, std::string_view label, std::string_view icon, const ImVec4& tint, const ImVec2& size);
 
+/// @brief Size of a switch with @p label; use it to align the control.
+[[nodiscard]] ImVec2 toggleSwitchSize(std::string_view label);
+
+/// @brief Label and on/off switch drawn as one button.
+/// @param on What the switch shows; the caller owns the value and changes it.
+/// @return True if it was clicked.
+bool toggleSwitch(const char* id, std::string_view label, bool on);
+
 /// @brief Thin vertical separator that occupies @p height on the current line (draws 60% of it).
 void verticalDivider(float height);
 

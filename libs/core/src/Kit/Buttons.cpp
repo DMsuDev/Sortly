@@ -7,6 +7,8 @@
 #include "Sortly/Theme/Palette.hpp"
 #include "Sortly/Theme/UiTheme.hpp"
 
+#include <algorithm>
+
 namespace Sortly::ui {
 
 namespace {
@@ -20,6 +22,12 @@ constexpr float kChipDotX      = 14.0f;
 constexpr float kChipDotRadius = 4.0f;
 constexpr float kChipTextX     = 28.0f;
 constexpr float kChipPadRight  = 6.0f;
+
+// toggleSwitch metrics.
+constexpr float kSwitchWidth  = 34.0f;
+constexpr float kSwitchHeight = 18.0f;
+constexpr float kSwitchGap    = 8.0f;
+constexpr float kSwitchKnobPad = 3.0f;
 
 // Padding added to one text line to get a compact button height.
 constexpr float kCompactPadY = 12.0f;
@@ -134,6 +142,46 @@ bool pillButton(const char* id, std::string_view label, std::string_view icon, c
     if (!label.empty())
         dl->AddText(ImVec2(startX + iconSize.x + gap, centerY - textSize.y * 0.5f), tintU32, label.data(), label.data() + label.size());
 
+    return pressed;
+}
+
+ImVec2 toggleSwitchSize(std::string_view label)
+{
+    const ScopedFont font(fonts::Body);
+    const ImVec2     text = calcTextSize(label);
+    return { text.x + scaled(kSwitchGap + kSwitchWidth),
+             std::max(scaled(kSwitchHeight), ImGui::GetTextLineHeight()) };
+}
+
+bool toggleSwitch(const char* id, std::string_view label, bool on)
+{
+    const ImVec2 pos   = ImGui::GetCursorScreenPos();
+    const ImVec2 size  = toggleSwitchSize(label);
+    const ImVec2 track = scaled(kSwitchWidth, kSwitchHeight);
+
+    const ScopedFont font(fonts::Body);
+    const ImVec2     text = calcTextSize(label);
+
+    const bool pressed = ImGui::InvisibleButton(id, size);
+    const bool hovered = ImGui::IsItemHovered();
+    if (hovered)
+        ImGui::SetMouseCursor(ImGuiMouseCursor_Hand);
+
+    ImDrawList* dl   = ImGui::GetWindowDrawList();
+    const float midY = pos.y + size.y * 0.5f;
+    dl->AddText(ImVec2(pos.x, midY - text.y * 0.5f),
+                palette::getColorU32(hovered ? palette::Color::TextBright : palette::Color::Muted),
+                label.data(), label.data() + label.size());
+
+    const ImVec2 min(pos.x + size.x - track.x, midY - track.y * 0.5f);
+    const ImVec2 max(pos.x + size.x, midY + track.y * 0.5f);
+    dl->AddRectFilled(min, max, palette::getColorU32(on ? palette::Color::Accent : palette::Color::Track),
+                      track.y * 0.5f);
+    dl->AddRect(min, max, palette::getColorU32(palette::Color::Border), track.y * 0.5f);
+
+    const float knobX = on ? max.x - track.y * 0.5f : min.x + track.y * 0.5f;
+    dl->AddCircleFilled(ImVec2(knobX, midY), track.y * 0.5f - scaled(kSwitchKnobPad),
+                        palette::getColorU32(on ? palette::Color::OnAccent : palette::Color::Muted));
     return pressed;
 }
 

@@ -58,6 +58,7 @@ constexpr float kTrackRound   = 12.0f;
 // Right side
 constexpr float kWindowButtonWidth = 44.0f; // Flush with the corner, as tall as the menu row.
 constexpr float kActionMargin      = 16.0f;
+constexpr float kActionGap         = 14.0f; // Between the preview switch and the pill.
 constexpr float kMenuRowShade      = 0.55f; // Darkens the menu row over the header.
 
 } // namespace layout
@@ -67,6 +68,7 @@ namespace text {
 constexpr const char* kTitle   = "Sortly";
 constexpr const char* kCaption = "SORTING LAB  \xC2\xB7  VISUALIZER";
 
+constexpr const char* kPreview         = "Preview";
 constexpr const char* kEnterFullscreen = "Fullscreen";
 constexpr const char* kExitFullscreen  = "Exit fullscreen";
 
@@ -272,30 +274,42 @@ void drawViewButton(UiContext& ctx, const ViewOption& option, const char* label,
 
 struct IdentityRow
 {
-    bool caption     = true;
-    bool shortLabels = false;
+    bool caption      = true;
+    bool shortLabels  = false;
+    bool previewLabel = true;
 };
 
-// Drops the caption first and then the long labels, until the centered selector touches nothing.
+[[nodiscard]] const char* previewLabel(bool visible) { return visible ? text::kPreview : ""; }
+
+// Room the preview switch and the fullscreen pill take, up to the right edge.
+[[nodiscard]] float actionsWidth(bool labelled)
+{
+    float width = ui::scaled(layout::kActionMargin) + ui::toggleSwitchSize(previewLabel(labelled)).x;
+    if (Platform::canToggleFullscreen())
+        width += ui::scaled(layout::kActionGap) + ui::pillButtonWidth(text::kExitFullscreen, ICON_MINIMIZE_2);
+    return width;
+}
+
+// Drops the caption, the long labels and the switch label, in that order of preference, until the
+// centered selector touches nothing.
 [[nodiscard]] IdentityRow fitIdentityRow()
 {
     const float width  = ImGui::GetWindowWidth();
     const float margin = ui::scaled(layout::kActionMargin);
-    const float pill =
-        Platform::canToggleFullscreen() ? ui::pillButtonWidth(text::kExitFullscreen, ICON_MINIMIZE_2) : 0.0f;
 
     constexpr auto kByPreference = std::to_array<IdentityRow>({
         { .caption = true, .shortLabels = false },
         { .caption = false, .shortLabels = false },
         { .caption = true, .shortLabels = true },
         { .caption = false, .shortLabels = true },
+        { .caption = false, .shortLabels = true, .previewLabel = false },
     });
 
     for (const IdentityRow& row : kByPreference)
     {
         const float total = selectorWidth(segmentSize(row.shortLabels).x);
         const float x     = (width - total) * 0.5f;
-        if (x >= brandEnd(row.caption) + margin && x + total + margin <= width - margin - pill)
+        if (x >= brandEnd(row.caption) + margin && x + total + margin <= width - actionsWidth(row.previewLabel))
             return row;
     }
     return kByPreference.back();
@@ -396,15 +410,25 @@ void drawFrameButtons(UiState& state)
     ImGui::PopStyleVar();
 }
 
-void drawFullscreenAction(UiState& state)
+void drawActions(UiState& state, bool labelled)
 {
+    const float height = ui::compactButtonHeight();
+    const float x      = ImGui::GetWindowWidth() - actionsWidth(labelled);
+
+    ImGui::SetCursorPos(ImVec2(x, centeredY(ui::toggleSwitchSize(previewLabel(labelled)).y)));
+    if (ui::toggleSwitch("##Preview", previewLabel(labelled), state.preview))
+        state.post(AppCommand::TogglePreview);
+    if (ImGui::IsItemHovered(ImGuiHoveredFlags_ForTooltip))
+        ui::setTooltip("Hide the side panels and show only the charts. (%s)",
+                       ui::shortcutLabel(AppCommand::TogglePreview));
+
     if (!Platform::canToggleFullscreen())
         return;
 
     // Sized for the longer label, so the pill never shifts when the label changes.
-    const ImVec2 size(ui::pillButtonWidth(text::kExitFullscreen, ICON_MINIMIZE_2), ui::compactButtonHeight());
+    const ImVec2 size(ui::pillButtonWidth(text::kExitFullscreen, ICON_MINIMIZE_2), height);
     ImGui::SetCursorPos(ImVec2(ImGui::GetWindowWidth() - ui::scaled(layout::kActionMargin) - size.x,
-                               centeredY(size.y)));
+                               centeredY(height)));
     drawFullscreenPill(state, size);
 }
 
@@ -479,7 +503,7 @@ void TopBarPanel::draw(UiContext& ctx)
 
     drawBrand(ctx.state, row.caption);
     drawViewSelector(ctx, row.shortLabels);
-    drawFullscreenAction(ctx.state);
+    drawActions(ctx.state, row.previewLabel);
     handleWindowDrag(ctx.state);
 
     const ImVec2 min = ImGui::GetWindowPos();
