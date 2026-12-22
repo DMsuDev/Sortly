@@ -4,6 +4,7 @@
 #include "Sortly/Theme/ThemeManager.hpp"
 #include "Sortly/Scaling.hpp"
 #include "Sortly/System.hpp"
+#include "Sortly/Theme/ThemeSnapshot.hpp"
 
 #include <vigil/logging/log_system.h>
 
@@ -20,16 +21,15 @@ namespace Sortly::ui {
 namespace {
 
 using Json = nlohmann::json;
-using StyleValue = std::variant<float, ImVec2>;
+using StyleValue = ThemeSnapshot::StyleValue;
 
 std::map<std::string, Json> s_themes;
 std::map<std::string, ThemeManager::ThemeHandler> s_themeHandlers;
 std::map<std::string, ThemeManager::StyleHandler> s_styleHandlers;
 
-// What every handler held when it was registered: the library's own defaults. Each theme
-// change starts from them, so a theme never inherits what the previous one set.
-std::map<std::string, std::map<std::string, ImVec4>> s_nativeColors;
-std::map<std::string, std::map<std::string, StyleValue>> s_nativeStyles;
+// What every handler held when it was registered: the library's own defaults, with sizes in
+// design pixels. Each theme change starts from them, so a theme never inherits the previous one.
+ThemeSnapshot s_native;
 
 std::string s_current;
 std::optional<std::string> s_pending;
@@ -52,40 +52,87 @@ void writeVector(const ThemeManager::Style& style, ImVec2* target, const ImVec2&
                      std::clamp(design.y, style.min, style.max) * scale);
 }
 
-void restoreNative()
+std::map<std::string, ImVec4> colorsOf(const ThemeManager::ThemeHandler& handler)
 {
-    for (const auto& [section, values] : s_nativeColors)
+    std::map<std::string, ImVec4> values;
+    for (const auto& [key, id] : handler.colorMap)
+        values[key] = handler.getFunction(id);
+    return values;
+}
+
+std::map<std::string, StyleValue> stylesOf(const ThemeManager::StyleHandler& handler)
+{
+    std::map<std::string, StyleValue> values;
+    for (const auto& [key, style] : handler.styleMap)
+    {
+        if (const auto* scalar = std::get_if<float*>(&style.value))
+            values[key] = **scalar;
+        else if (const auto* vector = std::get_if<ImVec2*>(&style.value))
+            values[key] = **vector;
+    }
+    return values;
+}
+
+// Everything the handlers hold now, sizes in display pixels.
+ThemeSnapshot capture()
+{
+    ThemeSnapshot snapshot;
+    for (const auto& [section, handler] : s_themeHandlers)
+        snapshot.colors[section] = colorsOf(handler);
+    for (const auto& [section, handler] : s_styleHandlers)
+        snapshot.styles[section] = stylesOf(handler);
+    return snapshot;
+}
+
+// Writes the values as they are. Sections and keys nobody registered are ignored.
+void apply(const ThemeSnapshot& snapshot)
+{
+    for (const auto& [section, values] : snapshot.colors)
     {
         const auto handler = s_themeHandlers.find(section);
         if (handler == s_themeHandlers.end())
             continue;
 
         for (const auto& [key, color] : values)
-            handler->second.setFunction(handler->second.colorMap.at(key), color);
+            if (const auto id = handler->second.colorMap.find(key); id != handler->second.colorMap.end())
+                handler->second.setFunction(id->second, color);
     }
 
-    for (const auto& [section, values] : s_nativeStyles)
+    for (const auto& [section, values] : snapshot.styles)
     {
         const auto handler = s_styleHandlers.find(section);
         if (handler == s_styleHandlers.end())
             continue;
 
-        for (const auto& [key, native] : values)
+        for (const auto& [key, value] : values)
         {
-            const ThemeManager::Style& style = handler->second.styleMap.at(key);
-            const float scale = scaleOf(style);
+            const auto style = handler->second.styleMap.find(key);
+            if (style == handler->second.styleMap.end())
+                continue;
 
-            if (const auto* scalar = std::get_if<float*>(&style.value))
-            {
-                **scalar = std::get<float>(native) * scale;
-            }
-            else if (const auto* vector = std::get_if<ImVec2*>(&style.value))
-            {
-                const auto& design = std::get<ImVec2>(native);
-                **vector = ImVec2(design.x * scale, design.y * scale);
-            }
+            if (const auto* scalar = std::get_if<float*>(&style->second.value))
+                **scalar = std::get<float>(value);
+            else if (const auto* vector = std::get_if<ImVec2*>(&style->second.value))
+                **vector = std::get<ImVec2>(value);
         }
     }
+}
+
+void restoreNative()
+{
+    ThemeSnapshot native = s_native;
+    for (auto& [section, values] : native.styles)
+    {
+        for (auto& [key, value] : values)
+        {
+            const float scale = scaleOf(s_styleHandlers.at(section).styleMap.at(key));
+            if (auto* scalar = std::get_if<float>(&value))
+                *scalar *= scale;
+            else if (auto* vector = std::get_if<ImVec2>(&value))
+                *vector = ImVec2(vector->x * scale, vector->y * scale);
+        }
+    }
+    apply(native);
 }
 
 void applyColors(const std::string& theme, const Json& colorsJson)
@@ -214,34 +261,20 @@ void ThemeManager::addThemeHandler(const std::string& name, const ColorMap& colo
                                    const std::function<void(std::uint32_t, ImVec4)>& setter)
 {
     s_themeHandlers[name] = { .colorMap = colors, .getFunction = getter, .setFunction = setter };
-
-    auto& native = s_nativeColors[name];
-    native.clear();
-    for (const auto& [key, id] : colors)
-        native[key] = getter(id);
+    s_native.colors[name] = colorsOf(s_themeHandlers[name]);
 }
 
 void ThemeManager::addStyleHandler(const std::string& name, const StyleMap& styleMap)
 {
     s_styleHandlers[name] = { styleMap };
-
-    auto& native = s_nativeStyles[name];
-    native.clear();
-    for (const auto& [key, style] : styleMap)
-    {
-        if (const auto* scalar = std::get_if<float*>(&style.value))
-            native[key] = **scalar;
-        else if (const auto* vector = std::get_if<ImVec2*>(&style.value))
-            native[key] = **vector;
-    }
+    s_native.styles[name] = stylesOf(s_styleHandlers[name]);
 }
 
 void ThemeManager::clearHandlers()
 {
     s_themeHandlers.clear();
     s_styleHandlers.clear();
-    s_nativeColors.clear();
-    s_nativeStyles.clear();
+    s_native = {};
 }
 
 // ================================================
@@ -372,21 +405,22 @@ Json ThemeManager::exportCurrentTheme(const std::string& name)
     theme["colors"] = Json::object();
     theme["styles"] = Json::object();
 
-    for (const auto& [section, handler] : s_themeHandlers)
-        for (const auto& [key, id] : handler.colorMap)
-            theme["colors"][section][key] = colorToString(handler.getFunction(id));
+    const ThemeSnapshot current = capture();
+    for (const auto& [section, values] : current.colors)
+        for (const auto& [key, color] : values)
+            theme["colors"][section][key] = colorToString(color);
 
     const float scale = scaled(1.0f);
-    for (const auto& [section, handler] : s_styleHandlers)
+    for (const auto& [section, values] : current.styles)
     {
-        for (const auto& [key, style] : handler.styleMap)
+        for (const auto& [key, value] : values)
         {
-            const float divisor = style.needsScaling ? scale : 1.0f;
+            const float divisor = s_styleHandlers.at(section).styleMap.at(key).needsScaling ? scale : 1.0f;
 
-            if (const auto* scalar = std::get_if<float*>(&style.value))
-                theme["styles"][section][key] = **scalar / divisor;
-            else if (const auto* vector = std::get_if<ImVec2*>(&style.value))
-                theme["styles"][section][key] = { (*vector)->x / divisor, (*vector)->y / divisor };
+            if (const auto* scalar = std::get_if<float>(&value))
+                theme["styles"][section][key] = *scalar / divisor;
+            else if (const auto* vector = std::get_if<ImVec2>(&value))
+                theme["styles"][section][key] = { vector->x / divisor, vector->y / divisor };
         }
     }
 
