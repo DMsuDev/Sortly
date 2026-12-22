@@ -25,9 +25,9 @@ namespace {
 
 void sectionSeparator()
 {
-    ImGui::Dummy(ImVec2(0.0f, ui::scaled(4.0f)));
+    ImGui::Dummy(ImVec2(0.0f, ui::scaled(2.0f)));
     ImGui::Separator();
-    ImGui::Dummy(ImVec2(0.0f, ui::scaled(4.0f)));
+    ImGui::Dummy(ImVec2(0.0f, ui::scaled(2.0f)));
 }
 
 /// @return True if the selection changed.

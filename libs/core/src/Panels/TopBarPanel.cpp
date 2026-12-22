@@ -19,6 +19,7 @@
 
 #include <algorithm>
 #include <array>
+#include <string>
 
 namespace Sortly {
 namespace {
@@ -31,9 +32,12 @@ namespace palette = ui::palette;
 // =============================================================================
 namespace layout {
 
+// Menu bar
+constexpr float kMenuPaddingY = 3.0f;
+
 // Bar
-constexpr float kBarMinHeight = 60.0f;
-constexpr float kBarPaddingY  = 24.0f; // Space around the compact buttons.
+constexpr float kBarMinHeight = 46.0f;
+constexpr float kBarPaddingY  = 16.0f; // Space around the compact buttons.
 
 // Brand (left)
 constexpr float kBrandMargin  = 20.0f;
@@ -99,7 +103,8 @@ constexpr auto kViewOptions = std::to_array<ViewOption>({
                     ui::compactButtonHeight() + ui::scaled(layout::kBarPaddingY));
 }
 
-[[nodiscard]] float centeredY(float height) { return (barHeight() - height) * 0.5f; }
+// Centers in the row below the menu bar, which the start position already accounts for.
+[[nodiscard]] float centeredY(float height) { return ImGui::GetCursorStartPos().y + (barHeight() - height) * 0.5f; }
 
 [[nodiscard]] float lineHeight(const auto& fontStyle)
 {
@@ -369,6 +374,41 @@ void drawWindowControls(UiState& state)
         drawFrameButtons(state, height);
 }
 
+// =============================================================================
+//  Menu bar
+// =============================================================================
+void menuItem(UiState& state, const char* label, AppCommand command, bool checked)
+{
+    if (ImGui::MenuItem(label, ui::shortcutLabel(command), checked))
+        state.post(command);
+}
+
+void drawMenuBar(UiContext& ctx)
+{
+    if (!ImGui::BeginMenuBar())
+        return;
+
+    if (ImGui::BeginMenu("View"))
+    {
+        if (Platform::canToggleFullscreen())
+            menuItem(ctx.state, ICON_FULLSCREEN "  Fullscreen", AppCommand::ToggleFullscreen, Platform::isFullscreen());
+        menuItem(ctx.state, ICON_ACTIVITY "  Smooth bar motion", AppCommand::ToggleSmoothMotion,
+                 ctx.settings.smoothMotion);
+        ImGui::EndMenu();
+    }
+
+    if (ImGui::BeginMenu("Themes"))
+    {
+        const std::string& current = ui::ThemeManager::getCurrentThemeName();
+        for (const std::string& name : ui::ThemeManager::getThemeNames())
+            if (ImGui::MenuItem(name.c_str(), nullptr, name == current))
+                ctx.state.post(AppCommand::ApplyTheme, name);
+        ImGui::EndMenu();
+    }
+
+    ImGui::EndMenuBar();
+}
+
 // Free space in the bar moves the window; double click maximizes it.
 // With an OS frame, the OS handles both.
 void handleWindowDrag(UiState& state)
@@ -387,7 +427,19 @@ void handleWindowDrag(UiState& state)
 
 void TopBarPanel::draw(UiContext& ctx)
 {
-    ImGui::BeginChild("TopBar", ImVec2(0.0f, barHeight()), ImGuiChildFlags_None);
+    // A short menu bar on top, then the identity row. Its height and its items follow this padding.
+    ImGui::PushStyleVar(ImGuiStyleVar_FramePadding,
+                        ImVec2(ImGui::GetStyle().FramePadding.x, ui::scaled(layout::kMenuPaddingY)));
+    const float height = ImGui::GetFrameHeight() + barHeight();
+    {
+        // A child with a menu bar gets vertical window padding; the rows below assume none.
+        ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(0.0f, 0.0f));
+        const ui::ScopedColor clear(ImGuiCol_MenuBarBg, ImVec4(0.0f, 0.0f, 0.0f, 0.0f));
+        ImGui::BeginChild("TopBar", ImVec2(0.0f, height), ImGuiChildFlags_None, ImGuiWindowFlags_MenuBar);
+        ImGui::PopStyleVar();
+    }
+    drawMenuBar(ctx);
+    ImGui::PopStyleVar();
 
     drawBrand(ctx.state);
     drawViewSelector(ctx);
