@@ -31,8 +31,7 @@ struct PanelSpec
 {
     Region region     = Region::Fill;
     float  width      = 0.0f; ///< Of a Left or Right column.
-    float  height     = 0.0f; ///< Of a Top bar, or of a column once stacked.
-    float  stackBelow = 0.0f; ///< At this window width or less a column moves under Fill; 0 = never.
+    float  height     = 0.0f; ///< Of a Top bar.
     float  compactHeight = 0.0f;       ///< Of a Top bar in a compact window; 0 = same as height.
     const char* tab      = nullptr;    ///< Name in the tab bar of a compact window.
 };
@@ -56,5 +55,9 @@ struct LayoutResult
 /// @brief Positions every panel inside the window. Top bars touch its edges; the rest keep a margin.
 /// @return Rectangles in screen pixels from the window's corner. An empty one is not shown.
 [[nodiscard]] LayoutResult solveLayout(std::span<const PanelSpec> panels, const LayoutInput& input);
+
+/// @brief Cards in each row of a compact window: two while each stays wide enough to read.
+/// @param width Room for the cards, in screen pixels.
+[[nodiscard]] std::size_t compactCardsPerRow(float width, std::size_t count, float scale);
 
 } // namespace Sortly::ui::layout

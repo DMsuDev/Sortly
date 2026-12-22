@@ -17,7 +17,7 @@ constexpr auto kPanels = std::to_array<PanelSpec>({
     { .region = Region::Top, .height = 90.0f, .compactHeight = 56.0f },
     { .region = Region::Left, .width = 260.0f },
     { .region = Region::Fill },
-    { .region = Region::Right, .width = 300.0f, .height = 290.0f, .stackBelow = 1100.0f },
+    { .region = Region::Right, .width = 300.0f },
 });
 
 std::vector<Rect> solve(float width, float height, float scale = 1.0f)
@@ -51,26 +51,6 @@ TEST(LayoutSolverTest, ColumnsLeaveTheRestToTheFillPanel)
     expectRect(rects[kRight], 1128.0f, 104.0f, 300.0f, 784.0f);
 }
 
-TEST(LayoutSolverTest, RightPanelStacksUnderTheFillPanelBelowItsBreakpoint)
-{
-    const auto narrow = solve(1100.0f, 900.0f);
-    const auto wide   = solve(1101.0f, 900.0f);
-
-    ASSERT_EQ(narrow.size(), kPanels.size());
-    expectRect(narrow[kRight], 286.0f, 598.0f, 802.0f, 290.0f);
-    EXPECT_FLOAT_EQ(narrow[kLeft].h, 784.0f); // The other column keeps the whole height.
-    expectRect(narrow[kFill], 286.0f, 104.0f, 802.0f, 480.0f);
-    expectRect(wide[kRight], 789.0f, 104.0f, 300.0f, 784.0f);
-}
-
-TEST(LayoutSolverTest, StackedPanelNeverTakesMoreThan42PercentOfTheHeight)
-{
-    const auto rects = solve(1000.0f, 500.0f);
-
-    ASSERT_EQ(rects.size(), kPanels.size());
-    EXPECT_FLOAT_EQ(rects[kRight].h, 0.42f * 384.0f); // 500 - header 90 - gap 14 - margin 12.
-}
-
 TEST(LayoutSolverTest, PositionsScaleWithTheDisplay)
 {
     const auto one = solve(1440.0f, 900.0f);
@@ -99,11 +79,11 @@ TEST(LayoutSolverTest, NarrowOrShortWindowsAreCompact)
         return solveLayout(kPanels, { .width = width, .height = height, .scale = scale }).compact;
     };
 
-    EXPECT_TRUE(compact(640.0f, 900.0f));
-    EXPECT_FALSE(compact(641.0f, 900.0f));
-    EXPECT_TRUE(compact(1000.0f, 499.0f));
-    EXPECT_FALSE(compact(1000.0f, 500.0f));
-    EXPECT_TRUE(compact(1280.0f, 1800.0f, 2.0f)); // Design pixels, not screen pixels.
+    EXPECT_TRUE(compact(1160.0f, 900.0f));
+    EXPECT_FALSE(compact(1161.0f, 900.0f));
+    EXPECT_TRUE(compact(1400.0f, 499.0f));
+    EXPECT_FALSE(compact(1400.0f, 500.0f));
+    EXPECT_TRUE(compact(2200.0f, 1800.0f, 2.0f)); // Design pixels, not screen pixels.
 }
 
 TEST(LayoutSolverTest, CompactWindowShowsOnePanelAboveTheTabBar)
@@ -138,13 +118,22 @@ TEST(LayoutSolverTest, WideWindowHasNoTabBar)
 
 TEST(LayoutSolverTest, PreviewGivesTheColumnsToTheFillPanel)
 {
-    const auto rects = solveLayout(kPanels, { .width = 1000.0f, .height = 900.0f, .preview = true }).panels;
+    const auto rects = solveLayout(kPanels, { .width = 1440.0f, .height = 900.0f, .preview = true }).panels;
 
     ASSERT_EQ(rects.size(), kPanels.size());
-    expectRect(rects[kTop], 0.0f, 0.0f, 1000.0f, 90.0f);
-    expectRect(rects[kFill], 12.0f, 104.0f, 976.0f, 784.0f);
+    expectRect(rects[kTop], 0.0f, 0.0f, 1440.0f, 90.0f);
+    expectRect(rects[kFill], 12.0f, 104.0f, 1416.0f, 784.0f);
     EXPECT_FLOAT_EQ(rects[kLeft].w, 0.0f); // Empty: not shown.
-    EXPECT_FLOAT_EQ(rects[kRight].w, 0.0f); // Also once it would be stacked.
+    EXPECT_FLOAT_EQ(rects[kRight].w, 0.0f);
+}
+
+TEST(LayoutSolverTest, CompactCardsPairUpWhileBothStayReadable)
+{
+    EXPECT_EQ(compactCardsPerRow(374.0f, 4, 1.0f), 1u);
+    EXPECT_EQ(compactCardsPerRow(571.0f, 4, 1.0f), 1u);
+    EXPECT_EQ(compactCardsPerRow(572.0f, 4, 1.0f), 2u);
+    EXPECT_EQ(compactCardsPerRow(800.0f, 1, 1.0f), 1u);
+    EXPECT_EQ(compactCardsPerRow(1000.0f, 4, 2.0f), 1u); // Design pixels, not screen pixels.
 }
 
 } // namespace

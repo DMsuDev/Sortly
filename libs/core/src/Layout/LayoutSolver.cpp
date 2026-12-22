@@ -37,15 +37,16 @@ LayoutResult solveLayout(std::span<const PanelSpec> panels, const LayoutInput& i
     {
         const float edge    = kCompactMargin * scale;
         const float width   = std::max(input.width - edge * 2.0f, 1.0f);
-        const float barTop  = input.height - edge - kTabBarHeight * scale;
+        const float tabs    = kTabBarHeight * scale + edge;
         const float top     = topHeight + edge;
-        const Rect  content = { .x = edge, .y = top, .w = width, .h = std::max(barTop - edge - top, 1.0f) };
+        const Rect  content = { .x = edge, .y = top, .w = width, .h = std::max(input.height - top - edge - tabs, 1.0f) };
 
-        result.tabBar = { .x = edge, .y = barTop, .w = width, .h = kTabBarHeight * scale };
+        result.tabBar = { .x = edge, .y = input.height - edge - kTabBarHeight * scale, .w = width,
+                          .h = kTabBarHeight * scale };
 
-        const auto tabs  = static_cast<std::size_t>(std::ranges::count_if(
+        const auto count = static_cast<std::size_t>(std::ranges::count_if(
             panels, [](const PanelSpec& panel) { return panel.region != Region::Top; }));
-        const auto shown = input.tab < tabs ? input.tab : 0;
+        const auto shown = input.tab < count ? input.tab : 0;
 
         std::size_t tab = 0;
         for (std::size_t i = 0; i < panels.size(); ++i)
@@ -59,18 +60,6 @@ LayoutResult solveLayout(std::span<const PanelSpec> panels, const LayoutInput& i
     const float width  = std::max(input.width - margin * 2.0f, 1.0f);
     const float height = std::max(input.height - top - margin, 1.0f);
 
-    const auto column = [](const PanelSpec& panel) {
-        return panel.region == Region::Left || panel.region == Region::Right;
-    };
-    const auto hidden  = [&](const PanelSpec& panel) { return input.preview && column(panel); };
-    const auto stacked = [&](const PanelSpec& panel) {
-        return column(panel) && !hidden(panel) && input.width / scale <= panel.stackBelow;
-    };
-    const auto stackedHeight = [&](const PanelSpec& panel) {
-        return std::min(panel.height * scale, height * kMaxStackedShare);
-    };
-
-    // Columns keep the whole height. Stacked panels go under the Fill panel and take it from there.
     float left  = margin;
     float right = margin + width;
     for (std::size_t i = 0; i < panels.size(); ++i)
@@ -78,8 +67,8 @@ LayoutResult solveLayout(std::span<const PanelSpec> panels, const LayoutInput& i
         const PanelSpec& panel = panels[i];
         const float      w     = panel.width * scale;
 
-        if (hidden(panel) || stacked(panel))
-            continue;
+        if (input.preview)
+            continue; // The columns are left out.
 
         if (panel.region == Region::Left)
         {
@@ -94,29 +83,17 @@ LayoutResult solveLayout(std::span<const PanelSpec> panels, const LayoutInput& i
         }
     }
 
-    const float fillWidth = std::max(right - left, 1.0f);
-
-    float fillHeight = height;
-    for (const PanelSpec& panel : panels)
-        if (stacked(panel))
-            fillHeight -= stackedHeight(panel) + gap;
-    fillHeight = std::max(fillHeight, 1.0f);
-
-    float stackedY = top + fillHeight + gap;
     for (std::size_t i = 0; i < panels.size(); ++i)
-    {
-        if (stacked(panels[i]))
-        {
-            rects[i] = { .x = left, .y = stackedY, .w = fillWidth, .h = stackedHeight(panels[i]) };
-            stackedY += rects[i].h + gap;
-        }
-        else if (panels[i].region == Region::Fill)
-        {
-            rects[i] = { .x = left, .y = top, .w = fillWidth, .h = fillHeight };
-        }
-    }
+        if (panels[i].region == Region::Fill)
+            rects[i] = { .x = left, .y = top, .w = std::max(right - left, 1.0f), .h = height };
 
     return result;
+}
+
+std::size_t compactCardsPerRow(float width, std::size_t count, float scale)
+{
+    const float pair = (kCompactCardMinWidth * 2.0f + kCardGap) * std::max(scale, 0.1f);
+    return count > 1 && width >= pair ? 2 : 1;
 }
 
 } // namespace Sortly::ui::layout

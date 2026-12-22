@@ -15,7 +15,8 @@ namespace Sortly::ui {
 void drawPlaybackControls(const RunController& run, const RunSettings& settings, UiState& state);
 
 /// @brief The same buttons in one row, for when the settings column is not on screen.
-/// Back, Next and Reset show only their icon. Centered when the area is wide.
-void drawPlaybackStrip(const RunController& run, const RunSettings& settings, UiState& state);
+/// Back, Next and Reset show only their icon. Drawn at the cursor.
+/// @param width Room for the whole row, in screen pixels.
+void drawPlaybackStrip(const RunController& run, const RunSettings& settings, UiState& state, float width);
 
 } // namespace Sortly::ui

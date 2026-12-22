@@ -131,11 +131,7 @@ bool GuiApplication::init()
         m_Workspace.add(std::make_unique<ControlsPanel>(),
                         { .region = Region::Left, .width = 260.0f, .tab = ICON_SLIDERS "  Settings" });
         m_Workspace.add(std::make_unique<SummaryPanel>(),
-                        { .region     = Region::Right,
-                          .width      = 300.0f,
-                          .height     = 240.0f,
-                          .stackBelow = 1100.0f,
-                          .tab        = ICON_TROPHY "  Summary", });
+                        { .region = Region::Right, .width = 300.0f, .tab = ICON_TROPHY "  Summary" });
 
         // Build the default selection up front so the workspace is never empty.
         m_Run.requestStart(m_Settings);

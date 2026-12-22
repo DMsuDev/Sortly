@@ -7,7 +7,6 @@
 #include "Sortly/Icons.hpp"
 #include "Sortly/Theme/UiTheme.hpp"
 
-#include <algorithm>
 #include <imgui.h>
 
 namespace Sortly::ui {
@@ -20,8 +19,6 @@ constexpr const char* kStopLabel  = ICON_STOP " Stop";
 constexpr const char* kBackLabel  = ICON_SKIP_BACK " Back";
 constexpr const char* kNextLabel  = "Next " ICON_SKIP_FORWARD;
 constexpr const char* kResetLabel = ICON_RESET "  Reset all";
-
-constexpr float kStripMaxWidth = 560.0f; // Design pixels.
 
 // Smaller type when a label would not fit its button in a narrow column.
 ImFont* fontThatFits(float width)
@@ -80,19 +77,15 @@ void drawPlaybackControls(const RunController& run, const RunSettings& settings,
         state.post(AppCommand::ResetAll);
 }
 
-void drawPlaybackStrip(const RunController& run, const RunSettings& settings, UiState& state)
+void drawPlaybackStrip(const RunController& run, const RunSettings& settings, UiState& state, float width)
 {
-    const float full  = ImGui::GetContentRegionAvail().x;
-    const float avail = std::min(full, scaled(kStripMaxWidth));
-    ImGui::SetCursorPosX(ImGui::GetCursorPosX() + (full - avail) * 0.5f);
-
     // The same tight metrics as the settings column, wherever the strip is drawn.
     ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, scaled(8.0f, 4.0f));
     ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, scaled(6.0f, 4.0f));
 
     const float gap   = ImGui::GetStyle().ItemSpacing.x;
     const float icon  = compactButtonHeight();
-    const float third = (avail - icon * 3.0f - gap * 5.0f) / 3.0f;
+    const float third = (width - icon * 3.0f - gap * 5.0f) / 3.0f;
 
     const bool hasRuns = run.canDrive(settings);
     ImFont*    font    = fontThatFits(third);
