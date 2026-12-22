@@ -7,6 +7,14 @@ struct GLFWwindow;
 
 namespace Sortly {
 
+/// @brief What differs between the desktop and web apps.
+struct ImGuiBackendOptions
+{
+    const char* glslVersion     = nullptr;            ///< For example "#version 330"; nullptr lets ImGui pick.
+    bool        windowsCanLeave = false;              ///< Windows may move outside the main one.
+    void (*onWindowCreated)(GLFWwindow*) = nullptr;   ///< Called for each window outside the main one.
+};
+
 /// @brief ImGui and ImPlot contexts plus their GLFW/OpenGL3 backends.
 /// Must be destroyed before the window whose GL context it uses.
 class ImGuiBackend final
@@ -19,7 +27,7 @@ public:
     ImGuiBackend& operator=(const ImGuiBackend&) = delete;
 
     /// @brief The GL context of `window` must be current. On failure nothing stays alive.
-    [[nodiscard]] bool init(GLFWwindow* window);
+    [[nodiscard]] bool init(GLFWwindow* window, const ImGuiBackendOptions& options);
 
     /// @brief Tears down only what was built, newest first. Safe to call repeatedly.
     void shutdown() noexcept;

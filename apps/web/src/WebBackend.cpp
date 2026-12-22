@@ -1,9 +1,9 @@
 // Copyright (c) 2026 Dayron Mustelier (@DMsuDev)
 // SPDX-License-Identifier: MIT
 
+#include "Sortly/ImGuiBackend.hpp"
 #include "Sortly/Platform.hpp"
 #include "Sortly/System.hpp"
-#include "WebImGuiBackend.hpp"
 #include "WebWindow.hpp"
 
 #include <foundry/memory/scope_guard.h>
@@ -49,7 +49,7 @@ namespace Platform {
 namespace {
 
 WebWindow       s_window;
-WebImGuiBackend s_gui;
+ImGuiBackend s_gui;
 
 } // namespace
 
@@ -62,7 +62,7 @@ bool init(int width, int height, const char* title, int /*minWidth*/, int /*minH
 
     System::impl::setGlobalScale(s_window.uiScale());
 
-    if (!s_gui.init(s_window.handle()))
+    if (!s_gui.init(s_window.handle(), { .glslVersion = "#version 300 es" }))
         return false;
 
     rollback.dismiss();

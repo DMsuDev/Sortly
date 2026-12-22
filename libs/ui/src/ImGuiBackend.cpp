@@ -1,8 +1,7 @@
 // Copyright (c) 2026 Dayron Mustelier (@DMsuDev)
 // SPDX-License-Identifier: MIT
 
-#include "ImGuiBackend.hpp"
-#include "AppIcon.hpp"
+#include "Sortly/ImGuiBackend.hpp"
 #include "Sortly/Theme/FontManager.hpp"
 #include "Sortly/Theme/ThemeManager.hpp"
 #include "Sortly/Theme/UiTheme.hpp"
@@ -21,19 +20,19 @@ namespace Sortly {
 
 namespace {
 
-constexpr const char* kGlslVersion = "#version 330";
-
+// ImGui calls a plain function pointer, so the callback cannot live in the object.
 void (*s_createBackendWindow)(ImGuiViewport*) = nullptr;
+void (*s_onWindowCreated)(GLFWwindow*)        = nullptr;
 
-void createWindowWithIcon(ImGuiViewport* viewport)
+void createBackendWindowAndReport(ImGuiViewport* viewport)
 {
     s_createBackendWindow(viewport);
-    setAppIcon(static_cast<GLFWwindow*>(viewport->PlatformHandle));
+    s_onWindowCreated(static_cast<GLFWwindow*>(viewport->PlatformHandle));
 }
 
 } // namespace
 
-bool ImGuiBackend::init(GLFWwindow* window)
+bool ImGuiBackend::init(GLFWwindow* window, const ImGuiBackendOptions& options)
 {
     shutdown();
     FOUNDRY_SCOPE_EXIT_NAMED(shutdownGuard) { shutdown(); };
@@ -59,7 +58,7 @@ bool ImGuiBackend::init(GLFWwindow* window)
         }
         m_Stage = Stage::GlfwBackend;
 
-        if (!ImGui_ImplOpenGL3_Init(kGlslVersion))
+        if (!ImGui_ImplOpenGL3_Init(options.glslVersion))
         {
             VIGIL_LOG_ERROR("ImGui OpenGL3 backend initialization failed");
             return false;
@@ -71,13 +70,16 @@ bool ImGuiBackend::init(GLFWwindow* window)
         ImGuiIO &io = ImGui::GetIO();
         io.IniFilename = nullptr; // Disable saving .ini file
 
-        // Lets windows leave the main one. Wayland lets no app place its windows, so there they stay inside.
-        if (glfwGetPlatform() != GLFW_PLATFORM_WAYLAND)
+        if (options.windowsCanLeave)
             io.ConfigFlags |= ImGuiConfigFlags_ViewportsEnable;
 
-        ImGuiPlatformIO& platform = ImGui::GetPlatformIO();
-        s_createBackendWindow          = platform.Platform_CreateWindow;
-        platform.Platform_CreateWindow = createWindowWithIcon;
+        s_onWindowCreated = options.onWindowCreated;
+        if (s_onWindowCreated != nullptr)
+        {
+            ImGuiPlatformIO& platform      = ImGui::GetPlatformIO();
+            s_createBackendWindow          = platform.Platform_CreateWindow;
+            platform.Platform_CreateWindow = createBackendWindowAndReport;
+        }
 
         shutdownGuard.dismiss();
         return true;
@@ -140,6 +142,9 @@ void ImGuiBackend::endFrame()
 {
     ImGui::Render();
     ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());
+
+    if ((ImGui::GetIO().ConfigFlags & ImGuiConfigFlags_ViewportsEnable) == 0)
+        return;
 
     // Windows outside the main one draw with their own GL context; the main one must be current again.
     GLFWwindow* context = glfwGetCurrentContext();

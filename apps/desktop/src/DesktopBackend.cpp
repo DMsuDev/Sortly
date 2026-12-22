@@ -1,9 +1,10 @@
 // Copyright (c) 2026 Dayron Mustelier (@DMsuDev)
 // SPDX-License-Identifier: MIT
 
+#include "Sortly/ImGuiBackend.hpp"
 #include "Sortly/Platform.hpp"
 #include "Sortly/System.hpp"
-#include "ImGuiBackend.hpp"
+#include "AppIcon.hpp"
 #include "ThemeFiles.hpp"
 #include "Window.hpp"
 
@@ -70,7 +71,13 @@ bool init(int width, int height, const char* title, int minWidth, int minHeight)
 
     System::impl::setGlobalScale(s_window.uiScale());
 
-    if (!s_gui.init(s_window.handle()))
+    const ImGuiBackendOptions gui{
+        .glslVersion     = "#version 330",
+        // Wayland lets no app place its windows, so there they stay inside the main one.
+        .windowsCanLeave = glfwGetPlatform() != GLFW_PLATFORM_WAYLAND,
+        .onWindowCreated = setAppIcon,
+    };
+    if (!s_gui.init(s_window.handle(), gui))
         return false;
 
     rollback.dismiss();
