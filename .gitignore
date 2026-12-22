@@ -235,3 +235,17 @@ $RECYCLE.BIN/
 *.env
 .env.local
 !.env.example
+
+# ============================================================================
+# AI tooling (repository root only)
+# ============================================================================
+
+# AI agent instructions (AGENTS.md is versioned)
+/CLAUDE.md
+
+# AI tools, skills and local caches
+/.claude/
+/.superpowers/
+/specs/
+/.cache/
+/.clangd/
