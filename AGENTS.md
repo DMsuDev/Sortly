@@ -29,6 +29,7 @@ The code is split into two static libraries. `libs/core` (`Sortly::Core`) holds 
 | `Panels/`, `Widgets/`, `Kit/` | ui | Workspace panels and windows, composite widgets, basic UI primitives |
 | `Layout/WorkspaceLayout` | ui | Places the panels with ImGui |
 | `Theme/` | ui | Palette, fonts, themes, textures |
+| `ImGuiBackend` | ui | ImGui and ImPlot contexts and their GLFW/OpenGL3 backends, shared by both apps |
 
 Frame order (`GuiApplication::tickFrame()`): poll events → rescale if the display scale changed → theme update → execute posted commands → `RunController::update()` → visuals update → `renderFrame()`.
 
@@ -44,7 +45,7 @@ Rules that hold the design together:
 ## Repository Structure
 
 ```txt
-apps/desktop/          Native app: main, GLFW window, ImGui backend, icons
+apps/desktop/          Native app: main, GLFW window, theme file dialog, icons
 apps/web/              Emscripten app: main, HTML shell, public files
 libs/core/             Logic and models: include/Sortly/ and src/
 libs/ui/               Interface: include/Sortly/, src/ (private headers in src/Panels/), resources/
@@ -101,7 +102,7 @@ Set by `sortly_configure_warnings()` in `cmake/helpers/build_helpers.cmake`. `SO
 - **GCC and Clang:** `-Wall -Wextra -Wpedantic -Wshadow -Wnon-virtual-dtor -Wold-style-cast -Wcast-align -Woverloaded-virtual -Wconversion -Wsign-conversion -Wnull-dereference -Wdouble-promotion -Wformat=2`
 - **Clang only:** `-Wno-missing-designated-field-initializers`
 - **GCC only:** `-Wmisleading-indentation -Wduplicated-cond -Wduplicated-branches -Wlogical-op -Wuseless-cast -Wno-missing-field-initializers`
-- **MSVC:** `/W4 /w14242 /w14254 /w14263 /w14265 /w14287 /w14296 /w14311 /w14546 /w14555 /w14826 /w14928 /wd4127`, plus `/permissive-` from `sortly_configure_compiler()`
+- **MSVC:** `/W4 /w14062 /w14242 /w14254 /w14263 /w14265 /w14287 /w14296 /w14311 /w14546 /w14555 /w14826 /w14928 /wd4127`, plus `/permissive-` from `sortly_configure_compiler()`
 
 Fix the cause of a warning. Do not silence it or relax these flags without approval.
 
@@ -117,6 +118,17 @@ ctest --preset windows-vs-dev-debug -R LayoutSolver
 ```
 
 `ci` test presets follow the same naming, for example `windows-vs-ci-debug`.
+
+## Continuous Integration
+
+`.github/workflows/sortly-build.yml` runs on pushes and pull requests to `main`:
+
+- Linux Debug with `linux-ci`, once with Clang 19 and clang-tidy and once with GCC.
+- Linux Release with `linux-dev`. It is not strict because GCC 13 reports false `-Wnull-dereference` warnings inside standard and third-party headers.
+- Windows Debug and Release with `windows-vs-ci`.
+- Web with `web-dist`.
+
+On `main`, the same workflow then publishes that web build to GitHub Pages, only if every job passed.
 
 ## Code Quality
 
@@ -143,6 +155,11 @@ ctest --preset windows-vs-dev-debug -R LayoutSolver
 - **New sorting algorithm:** it is added in the `sortrace` repository, not here: implementation, `AlgorithmType` value, registry entry and `factory.hpp` case. Then update the submodule. The algorithm list in the UI comes from `sortrace::algorithms()`.
 - **New palette color:** add the enumerator in `Palette.hpp` and the matching entry in `Palette.cpp`, in the same order. Keep `Count` last.
 - **New built-in theme:** add a JSON file to `assets/themes/`. CMake embeds it; the limit is 16,000 bytes per file.
+- **New menu option:** add it in `buildMenus()` (`Menu/MenuModel.cpp`). Give it `disabledReason` to show it greyed out with a tooltip.
+- **New action or shortcut:** add the `AppCommand`, handle it in `GuiApplication` or `applyRunCommand()` (the switch in `Commands.cpp` must list every command) and add its binding in `Shortcuts.cpp`.
+- **New workspace panel:** an `IPanel` in `libs/ui/src/Panels/` and one `m_Workspace.add()` in `GuiApplication::init()`.
+- **New separate window:** draw inside `ui::ToolWindow`, and add the command and menu option that open it.
+- **Sizes and the narrow layout:** `Layout/Metrics.hpp`.
 
 ## Workflow & Skills
 
