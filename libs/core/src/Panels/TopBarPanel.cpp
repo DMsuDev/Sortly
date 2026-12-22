@@ -7,6 +7,7 @@
 #include "Sortly/Kit/UiKit.hpp"
 #include "Sortly/Platform.hpp"
 #include "Sortly/Scaling.hpp"
+#include "Sortly/Shortcuts.hpp"
 #include "Sortly/Theme/Palette.hpp"
 #include "Sortly/Theme/ThemeManager.hpp"
 #include "Sortly/Theme/UiTextures.hpp"
@@ -310,7 +311,8 @@ void drawFullscreenPill(UiState& state, ImVec2 size)
         state.post(AppCommand::ToggleFullscreen);
 
     if (ImGui::IsItemHovered(ImGuiHoveredFlags_ForTooltip))
-        ui::setTooltip("%s (F11)", fullscreen ? "Leave fullscreen" : "Fill the whole screen");
+        ui::setTooltip("%s (%s)", fullscreen ? "Leave fullscreen" : "Fill the whole screen",
+                       ui::shortcutLabel(AppCommand::ToggleFullscreen));
 }
 
 void drawFrameButtons(UiState& state, float height)

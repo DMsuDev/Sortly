@@ -40,7 +40,6 @@ public:
 private:
     void renderFrame();
     void drawUi();
-    void handleShortcuts();
     void executeCommands();
     void layoutPanels(UiContext& ctx);
 

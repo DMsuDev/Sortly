@@ -4,6 +4,7 @@
 #include "Sortly/GuiApplication.hpp"
 #include "Sortly/Platform.hpp"
 #include "Sortly/Scaling.hpp"
+#include "Sortly/Shortcuts.hpp"
 #include "Sortly/System.hpp"
 #include "Sortly/Theme/Palette.hpp"
 #include "Sortly/Theme/ThemeManager.hpp"
@@ -209,31 +210,13 @@ void GuiApplication::drawUi()
 
     ImGui::Begin(kWorkspaceName, nullptr, kWorkspaceFlags);
 
-    handleShortcuts();
+    ui::postShortcuts(m_State);
 
     UiContext ctx{ .settings = m_Settings, .run = m_Run, .visuals = m_Visuals, .state = m_State };
     layoutPanels(ctx);
 
     ImGui::End();
     ImGui::PopStyleVar(2);
-}
-
-void GuiApplication::handleShortcuts()
-{
-    if (ImGui::IsKeyPressed(ImGuiKey_F11, false))
-        m_State.post(AppCommand::ToggleFullscreen);
-
-    if (ImGui::GetIO().WantTextInput)
-        return;
-
-    if (ImGui::IsKeyPressed(ImGuiKey_Space, false))
-        m_State.post(AppCommand::TogglePlay);
-    else if (ImGui::IsKeyPressed(ImGuiKey_LeftArrow, true))
-        m_State.post(AppCommand::StepBack);
-    else if (ImGui::IsKeyPressed(ImGuiKey_RightArrow, true))
-        m_State.post(AppCommand::StepForward);
-    else if (ImGui::IsKeyPressed(ImGuiKey_R, false))
-        m_State.post(AppCommand::ResetAll);
 }
 
 void GuiApplication::executeCommands()
