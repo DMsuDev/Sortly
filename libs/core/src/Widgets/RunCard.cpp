@@ -357,7 +357,6 @@ void drawBody(const Run& run, const RunVisual* visual, const ImVec4& color)
     const ArrayPlotState plotState{
         .playback  = run.ready() ? &run.playback : nullptr,
         .motion    = visual ? &visual->motion : nullptr,
-        .settledAt = visual ? std::span<const std::size_t>(visual->settledAt) : std::span<const std::size_t>{},
         .sweep     = visual ? visual->sweepProgress() : 1.0f
     };
 

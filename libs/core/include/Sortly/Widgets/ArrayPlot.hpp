@@ -19,7 +19,6 @@ struct ArrayPlotState
 {
     const SortPlayback*          playback  = nullptr; // Active playback; nullptr draws plain unsorted bars.
     const BarMotion*             motion    = nullptr; // Animated bar positions; nullptr snaps to slots.
-    std::span<const std::size_t> settledAt = {};      // Last mutating operation index per slot.
     float                        sweep     = 1.0f;    // 0..1 completion sweep fraction once sorted.
 };
 

@@ -12,30 +12,6 @@ namespace {
 // Easing time constant as a fraction of a step delay: bars cover 95 % of a move in 0.45 of it.
 constexpr float kMotionSettle = 0.15f;
 
-// Builds a vector indicating the step at which each element settles after the last operation affecting it.
-std::vector<std::size_t> buildSettledAt(const SortRecording& recording)
-{
-    std::vector<std::size_t> settledAt(recording.initial.size(), 0);
-
-    for (std::size_t i = 0; i < recording.operations.size(); ++i)
-    {
-        const auto& operation = recording.operations[i];
-        const std::size_t settledStep = i + 1;
-
-        if (operation.type == SortOperationType::Swap)
-        {
-            settledAt[static_cast<std::size_t>(operation.indexA)] = settledStep;
-            settledAt[static_cast<std::size_t>(operation.indexB)] = settledStep;
-        }
-        else if (operation.type == SortOperationType::Overwrite)
-        {
-            settledAt[static_cast<std::size_t>(operation.indexA)] = settledStep;
-        }
-    }
-
-    return settledAt;
-}
-
 } // namespace
 
 void RunVisuals::update(std::span<const Run> runs, float deltaTime, float stepDelayMs, bool smooth)
@@ -49,16 +25,7 @@ void RunVisuals::update(std::span<const Run> runs, float deltaTime, float stepDe
             continue;
 
         const SortPlayback& playback = run.playback;
-        auto [entry, inserted] = m_Visuals.try_emplace(run.session->getSessionId());
-
-        RunVisual& visual = entry->second;
-
-        if (inserted)
-        {
-            const auto recording = run.session->getRecording();
-            if (recording)
-                visual.settledAt = buildSettledAt(*recording);
-        }
+        RunVisual& visual = m_Visuals[run.session->getSessionId()];
 
         visual.motion.update(playback, deltaTime, easeSeconds, smooth);
 

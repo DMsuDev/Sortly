@@ -52,7 +52,6 @@ struct PlotContext
     int                  pivotIndex = -1;
     bool                 sorted     = false;
     std::size_t          sweptCount = 0;
-    std::size_t          stepIndex  = 0;
     bool                 hasSteps   = false;
 };
 
@@ -76,7 +75,6 @@ struct PlotContext
 
     ctx.operation  = pb->getCurrentOperation();
     ctx.pivotIndex = pb->getMarkIndex(sortrace::MarkRole::Pivot);
-    ctx.stepIndex  = pb->getCurrentOperationIndex();
     ctx.hasSteps   = true;
     return ctx;
 }
@@ -88,9 +86,9 @@ struct PlotContext
 }
 
 [[nodiscard]] bool isPlaced(const BarMotion* motion, std::span<const SortValue> data, std::size_t slot,
-                            const PlotContext& ctx, std::span<const std::size_t> settledAt)
+                            const PlotContext& ctx, const SortPlayback* playback)
 {
-    if (!ctx.hasSteps || slot >= settledAt.size() || ctx.stepIndex < settledAt[slot])
+    if (!ctx.hasSteps || !playback->isSettled(slot))
         return false;
     if (!motion)
         return true;
@@ -102,7 +100,7 @@ struct PlotContext
 
 [[nodiscard]] BarState classify(std::size_t slot, std::span<const SortValue> data,
                                 const PlotContext& ctx, const BarMotion* motion,
-                                std::span<const std::size_t> settledAt)
+                                const SortPlayback* playback)
 {
     if (ctx.sorted)
         return slot < ctx.sweptCount ? BarState::Sorted : BarState::Placed;
@@ -113,7 +111,7 @@ struct PlotContext
     if (touchesSlot(ctx.operation, slot))
         return BarState::Active;
 
-    if (isPlaced(motion, data, slot, ctx, settledAt))
+    if (isPlaced(motion, data, slot, ctx, playback))
         return BarState::Placed;
 
     return BarState::Idle;
@@ -150,7 +148,7 @@ void renderBars(std::span<const SortValue> data, const ArrayPlotState& state, co
     BarBatches& batches = acquireBatches();
     for (std::size_t slot = 0uz; slot < data.size(); ++slot)
     {
-        const BarState barState = classify(slot, data, ctx, motion, state.settledAt);
+        const BarState barState = classify(slot, data, ctx, motion, state.playback);
         batches[std::to_underlying(barState)].add(barPosition(motion, data, slot));
     }
 

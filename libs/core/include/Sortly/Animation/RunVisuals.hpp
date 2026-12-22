@@ -19,7 +19,6 @@ struct RunVisual
     static constexpr float kSweepSeconds = 0.9f; // Total time to paint every bar green, left to right.
 
     BarMotion motion;
-    std::vector<std::size_t> settledAt;
     float sweepSeconds = 0.0f; // Time since the playback finished; 0 while it has not.
 
     /// @brief 0..1 fraction of the sweep already played.
