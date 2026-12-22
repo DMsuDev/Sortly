@@ -4,6 +4,7 @@
 #include "TopBarPanel.hpp"
 
 #include "Sortly/Icons.hpp"
+#include "Sortly/Kit/Menu.hpp"
 #include "Sortly/Kit/UiKit.hpp"
 #include "Sortly/Layout/Metrics.hpp"
 #include "Sortly/Platform.hpp"
@@ -410,34 +411,17 @@ void drawFullscreenAction(UiState& state)
 // =============================================================================
 //  Menu bar
 // =============================================================================
-void menuItem(UiState& state, const char* label, AppCommand command, bool checked)
-{
-    if (ImGui::MenuItem(label, ui::shortcutLabel(command), checked))
-        state.post(command);
-}
-
 void drawMenuBar(UiContext& ctx)
 {
     if (!ImGui::BeginMenuBar())
         return;
 
-    if (ImGui::BeginMenu("View"))
-    {
-        if (Platform::canToggleFullscreen())
-            menuItem(ctx.state, ICON_FULLSCREEN "  Fullscreen", AppCommand::ToggleFullscreen, Platform::isFullscreen());
-        menuItem(ctx.state, ICON_ACTIVITY "  Smooth bar motion", AppCommand::ToggleSmoothMotion,
-                 ctx.settings.smoothMotion);
-        ImGui::EndMenu();
-    }
-
-    if (ImGui::BeginMenu("Themes"))
-    {
-        const std::string& current = ui::ThemeManager::getCurrentThemeName();
-        for (const std::string& name : ui::ThemeManager::getThemeNames())
-            if (ImGui::MenuItem(name.c_str(), nullptr, name == current))
-                ctx.state.post(AppCommand::ApplyTheme, name);
-        ImGui::EndMenu();
-    }
+    ui::drawMenus(ui::buildMenus({ .fullscreen    = Platform::isFullscreen(),
+                                   .canFullscreen = Platform::canToggleFullscreen(),
+                                   .smoothMotion  = ctx.settings.smoothMotion,
+                                   .currentTheme  = ui::ThemeManager::getCurrentThemeName(),
+                                   .themes        = ui::ThemeManager::getThemeNames(), }),
+                  ctx.state);
 
     if (!Platform::hasNativeFrame())
         drawFrameButtons(ctx.state);
