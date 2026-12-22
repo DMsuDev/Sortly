@@ -7,4 +7,4 @@
 #  See LICENSE file in the project root for full license text.
 # ==============================================================================
 
-sortly_add_tests(SortlyTests LIBS Sortly::Core)
+sortly_add_tests(SortlyTests LIBS Sortly::Ui)

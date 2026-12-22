@@ -54,7 +54,7 @@ target_include_directories(SortlyDesktop
 
 target_link_libraries(SortlyDesktop
   PRIVATE
-    Sortly::Core
+    Sortly::Ui
     Sortly::StbImage
     glfw::glfw
     $<$<PLATFORM_ID:Windows>:ntdll>

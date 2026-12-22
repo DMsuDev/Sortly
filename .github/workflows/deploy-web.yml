@@ -6,6 +6,7 @@ on:
     paths:
       - "apps/web/**"
       - "libs/core/**"
+      - "libs/ui/**"
       - "assets/**"
       - "third_party/**"
       - "cmake/**"
