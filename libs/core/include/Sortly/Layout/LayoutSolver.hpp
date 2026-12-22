@@ -32,7 +32,7 @@ struct PanelSpec
     Region region     = Region::Fill;
     float  width      = 0.0f; ///< Of a Left or Right column.
     float  height     = 0.0f; ///< Of a Top bar.
-    float  compactHeight = 0.0f;       ///< Of a Top bar in a compact window; 0 = same as height.
+    float  compactHeight = 0.0f;       ///< Of a Top bar in a compact window or in preview; 0 = same as height.
     const char* tab      = nullptr;    ///< Name in the tab bar of a compact window.
 };
 
@@ -41,7 +41,7 @@ struct LayoutInput
     float width     = 0.0f; ///< Window size in screen pixels.
     float height    = 0.0f;
     float scale     = 1.0f; ///< Screen pixels per design pixel.
-    bool  preview   = false; ///< Show only the Top bars and the Fill panel.
+    bool  preview   = false; ///< Show only the Top bars, in one row, and the Fill panel.
     std::size_t tab = 0;     ///< In a compact window, which non-Top panel is on screen.
 };
 

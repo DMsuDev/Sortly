@@ -116,15 +116,26 @@ TEST(LayoutSolverTest, WideWindowHasNoTabBar)
     EXPECT_FLOAT_EQ(layout.tabBar.w, 0.0f);
 }
 
-TEST(LayoutSolverTest, PreviewGivesTheColumnsToTheFillPanel)
+TEST(LayoutSolverTest, PreviewGivesEverythingUnderAOneRowHeaderToTheFillPanel)
 {
-    const auto rects = solveLayout(kPanels, { .width = 1440.0f, .height = 900.0f, .preview = true }).panels;
+    const auto layout = solveLayout(kPanels, { .width = 1440.0f, .height = 900.0f, .preview = true });
 
-    ASSERT_EQ(rects.size(), kPanels.size());
-    expectRect(rects[kTop], 0.0f, 0.0f, 1440.0f, 90.0f);
-    expectRect(rects[kFill], 12.0f, 104.0f, 1416.0f, 784.0f);
-    EXPECT_FLOAT_EQ(rects[kLeft].w, 0.0f); // Empty: not shown.
-    EXPECT_FLOAT_EQ(rects[kRight].w, 0.0f);
+    ASSERT_EQ(layout.panels.size(), kPanels.size());
+    expectRect(layout.panels[kTop], 0.0f, 0.0f, 1440.0f, 56.0f);
+    expectRect(layout.panels[kFill], 8.0f, 64.0f, 1424.0f, 828.0f);
+    EXPECT_FLOAT_EQ(layout.panels[kLeft].w, 0.0f); // Empty: not shown.
+    EXPECT_FLOAT_EQ(layout.panels[kRight].w, 0.0f);
+    EXPECT_FLOAT_EQ(layout.tabBar.w, 0.0f);
+}
+
+TEST(LayoutSolverTest, PreviewHidesTheTabBarOfACompactWindow)
+{
+    const auto layout = solveLayout(kPanels, { .width = 390.0f, .height = 700.0f, .preview = true, .tab = 2 });
+
+    ASSERT_EQ(layout.panels.size(), kPanels.size());
+    expectRect(layout.panels[kFill], 8.0f, 64.0f, 374.0f, 628.0f);
+    EXPECT_FLOAT_EQ(layout.panels[kRight].w, 0.0f);
+    EXPECT_FLOAT_EQ(layout.tabBar.w, 0.0f);
 }
 
 TEST(LayoutSolverTest, CompactCardsPairUpWhileBothStayReadable)

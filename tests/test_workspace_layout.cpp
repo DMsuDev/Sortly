@@ -7,10 +7,12 @@
 #include "Sortly/Theme/UiTheme.hpp"
 
 #include <imgui.h>
+#include <imgui_internal.h>
 
 #include <gtest/gtest.h>
 
 #include <memory>
+#include <string_view>
 
 using namespace Sortly;
 
@@ -140,4 +142,27 @@ TEST_F(WorkspaceLayoutTest, NarrowWindowDrawsTheActiveTabAndSwitchesFromTheTabBa
     EXPECT_EQ(m_State.tab, 1u);
     EXPECT_FLOAT_EQ(first.size.x, 0.0f);
     EXPECT_FLOAT_EQ(second.size.x, 374.0f);
+}
+
+TEST_F(WorkspaceLayoutTest, PreviewDrawsNoTabBarInACompactWindow)
+{
+    ImGui::GetIO().DisplaySize = ImVec2(390.0f, 700.0f);
+    m_State.preview            = true;
+
+    Placement fill;
+    ui::layout::WorkspaceLayout workspace;
+    workspace.add(std::make_unique<RecordingPanel>(fill), { .region = ui::layout::Region::Fill, .tab = "One" });
+
+    UiContext ctx{ .settings = m_Settings, .run = m_Run, .visuals = m_Visuals, .state = m_State };
+    ImGui::NewFrame();
+    ImGui::SetNextWindowPos(ImVec2(0.0f, 0.0f));
+    ImGui::SetNextWindowSize(ImGui::GetIO().DisplaySize);
+    ImGui::Begin("Test");
+    workspace.draw(ctx);
+    ImGui::End();
+    ImGui::Render();
+
+    EXPECT_GT(fill.size.x, 0.0f);
+    for (const ImGuiWindow* window : ImGui::GetCurrentContext()->Windows)
+        EXPECT_EQ(std::string_view(window->Name).find("##Tabs"), std::string_view::npos) << window->Name;
 }

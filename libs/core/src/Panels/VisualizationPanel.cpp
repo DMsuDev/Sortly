@@ -240,8 +240,8 @@ bool drawToolbar(UiContext& ctx)
 
 void VisualizationPanel::draw(UiContext& ctx)
 {
-    // Short of room, the title goes and the charts get its space.
-    const bool focused = ctx.compact;
+    // Short of room or in preview, the title goes and the charts get its space.
+    const bool focused = ctx.compact || ctx.state.preview;
 
     ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding,
                         focused ? ui::scaled(14.0f, 12.0f) : ui::scaled(22.0f, 18.0f));
@@ -263,7 +263,7 @@ void VisualizationPanel::draw(UiContext& ctx)
     else
     {
         // The settings column holds the playback buttons; without it they go above the cards.
-        const bool legendOnTop = (ctx.state.preview || ctx.compact) && drawToolbar(ctx);
+        const bool legendOnTop = focused && drawToolbar(ctx);
 
         const float legendH = legendOnTop ? 0.0f : ui::scaled(34.0f);
         const float gridH   = std::max(ui::scaled(120.0f), ImGui::GetContentRegionAvail().y - legendH);

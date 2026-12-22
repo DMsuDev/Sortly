@@ -41,6 +41,7 @@ constexpr float kCompactMargin       = 10.0f;
 constexpr float kCompactGap          = 8.0f;
 constexpr float kCompactViewPaddingX = 10.0f;
 constexpr float kCompactMenuWidth    = 34.0f;
+constexpr float kPreviewSwitchMinWidth = 420.0f;
 
 // Brand (left)
 constexpr float kBrandMargin  = 20.0f;
@@ -401,17 +402,22 @@ void drawFrameButtons(UiState& state, float height)
     ImGui::PopStyleVar();
 }
 
+void drawPreviewSwitch(UiState& state, const char* label)
+{
+    if (ui::toggleSwitch("##Preview", label, state.preview))
+        state.post(AppCommand::TogglePreview);
+    if (ImGui::IsItemHovered(ImGuiHoveredFlags_ForTooltip))
+        ui::setTooltip("Hide the side panels and show only the charts. (%s)",
+                       ui::shortcutLabel(AppCommand::TogglePreview));
+}
+
 void drawActions(UiState& state, bool labelled)
 {
     const float height = ui::compactButtonHeight();
     const float x      = ImGui::GetWindowWidth() - actionsWidth(labelled);
 
     ImGui::SetCursorPos(ImVec2(x, centeredY(ui::toggleSwitchSize(previewLabel(labelled)).y)));
-    if (ui::toggleSwitch("##Preview", previewLabel(labelled), state.preview))
-        state.post(AppCommand::TogglePreview);
-    if (ImGui::IsItemHovered(ImGuiHoveredFlags_ForTooltip))
-        ui::setTooltip("Hide the side panels and show only the charts. (%s)",
-                       ui::shortcutLabel(AppCommand::TogglePreview));
+    drawPreviewSwitch(state, previewLabel(labelled));
 
     if (!Platform::canToggleFullscreen())
         return;
@@ -431,7 +437,6 @@ void drawActions(UiState& state, bool labelled)
     return ui::buildMenus({ .fullscreen    = Platform::isFullscreen(),
                             .canFullscreen = Platform::canToggleFullscreen(),
                             .preview       = ctx.state.preview,
-                            .compact       = ctx.compact,
                             .smoothMotion  = ctx.settings.smoothMotion,
                             .consoleOpen   = ctx.state.console.open,
                             .settingsOpen  = ctx.state.settingsOpen,
@@ -481,7 +486,7 @@ void endBar(UiState& state)
     ImGui::EndChild();
 }
 
-// One row: logo, view digits, menu button and window buttons.
+// One row: logo, view digits, the preview switch while it is on, menu button and window buttons.
 void drawCompactBar(UiContext& ctx)
 {
     ImGui::PushStyleVar(ImGuiStyleVar_ChildRounding, 0.0f);
@@ -498,7 +503,18 @@ void drawCompactBar(UiContext& ctx)
 
     drawThemeBadge(ctx.state, ImVec2(margin, centeredY(badge, compactRowHeight())), badge);
     const float left = margin + badge + gap;
-    drawViewSelector(ctx, &ViewOption::digit, (left + menuX - gap) * 0.5f, menuX - gap, compactRowHeight());
+
+    float right = menuX;
+    // The way out stays in sight where it fits; the menu, Esc and Z work everywhere.
+    if (ctx.state.preview && ctx.width >= ui::scaled(layout::kPreviewSwitchMinWidth))
+    {
+        const char*  label = previewLabel(!ctx.compact);
+        const ImVec2 size  = ui::toggleSwitchSize(label);
+        right              = menuX - gap - size.x;
+        ImGui::SetCursorPos(ImVec2(right, centeredY(size.y, compactRowHeight())));
+        drawPreviewSwitch(ctx.state, label);
+    }
+    drawViewSelector(ctx, &ViewOption::digit, (left + right - gap) * 0.5f, right - gap, compactRowHeight());
 
     ImGui::SetCursorPos(ImVec2(menuX, centeredY(menu.y, compactRowHeight())));
     ui::drawMenuButton(menusFor(ctx), ctx.state, menu);
@@ -553,7 +569,7 @@ void drawWideBar(UiContext& ctx)
 
 void TopBarPanel::draw(UiContext& ctx)
 {
-    if (ctx.compact)
+    if (ctx.compact || ctx.state.preview)
         drawCompactBar(ctx);
     else
         drawWideBar(ctx);

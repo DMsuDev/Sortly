@@ -27,19 +27,28 @@ LayoutResult solveLayout(std::span<const PanelSpec> panels, const LayoutInput& i
         if (panel.region != Region::Top)
             continue;
 
-        const float barHeight = result.compact && panel.compactHeight > 0.0f ? panel.compactHeight : panel.height;
+        const float barHeight = (result.compact || input.preview) && panel.compactHeight > 0.0f ? panel.compactHeight : panel.height;
         rects[i] = { .x = 0.0f, .y = topHeight, .w = input.width, .h = barHeight * scale };
         topHeight += rects[i].h;
     }
 
-    // Compact: every other panel takes the same place, and the tab bar picks which one is there.
-    if (result.compact)
+    // Compact or preview: one panel takes everything under the bar. Preview shows the Fill panel;
+    // a compact window lets the tab bar pick.
+    if (result.compact || input.preview)
     {
-        const float edge    = kCompactMargin * scale;
-        const float width   = std::max(input.width - edge * 2.0f, 1.0f);
-        const float tabs    = kTabBarHeight * scale + edge;
-        const float top     = topHeight + edge;
-        const Rect  content = { .x = edge, .y = top, .w = width, .h = std::max(input.height - top - edge - tabs, 1.0f) };
+        const float edge   = kCompactMargin * scale;
+        const float width  = std::max(input.width - edge * 2.0f, 1.0f);
+        const float tabs   = input.preview ? 0.0f : kTabBarHeight * scale + edge;
+        const float top    = topHeight + edge;
+        const Rect content = { .x = edge, .y = top, .w = width, .h = std::max(input.height - top - edge - tabs, 1.0f) };
+
+        if (input.preview)
+        {
+            for (std::size_t i = 0; i < panels.size(); ++i)
+                if (panels[i].region == Region::Fill)
+                    rects[i] = content;
+            return result;
+        }
 
         result.tabBar = { .x = edge, .y = input.height - edge - kTabBarHeight * scale, .w = width,
                           .h = kTabBarHeight * scale };
@@ -66,9 +75,6 @@ LayoutResult solveLayout(std::span<const PanelSpec> panels, const LayoutInput& i
     {
         const PanelSpec& panel = panels[i];
         const float      w     = panel.width * scale;
-
-        if (input.preview)
-            continue; // The columns are left out.
 
         if (panel.region == Region::Left)
         {

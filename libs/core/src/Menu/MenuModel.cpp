@@ -17,11 +17,10 @@ std::vector<Menu> buildMenus(const MenuContext& context)
                                .icon    = ICON_FULLSCREEN,
                                .command = { .id = AppCommand::ToggleFullscreen, .arg = {} },
                                .checked = context.fullscreen, });
-    if (!context.compact)
-        view.items.push_back({ .label   = "Preview mode",
-                               .icon    = ICON_EYE,
-                               .command = { .id = AppCommand::TogglePreview, .arg = {} },
-                               .checked = context.preview, });
+    view.items.push_back({ .label   = "Preview mode",
+                           .icon    = ICON_EYE,
+                           .command = { .id = AppCommand::TogglePreview, .arg = {} },
+                           .checked = context.preview, });
     view.items.push_back({ .label   = "Smooth bar motion",
                            .icon    = ICON_ACTIVITY,
                            .command = { .id = AppCommand::ToggleSmoothMotion, .arg = {} },

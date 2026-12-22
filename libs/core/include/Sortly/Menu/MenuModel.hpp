@@ -33,7 +33,6 @@ struct MenuContext
     bool                     fullscreen    = false;
     bool                     canFullscreen = false; ///< False on the Web, where the browser owns it.
     bool                     preview       = false;
-    bool                     compact       = false; ///< No side panels to hide.
     bool                     smoothMotion  = false;
     bool                     consoleOpen   = false;
     bool                     settingsOpen  = false;

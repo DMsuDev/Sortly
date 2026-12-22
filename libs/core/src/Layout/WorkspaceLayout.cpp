@@ -50,7 +50,7 @@ void WorkspaceLayout::draw(UiContext& ctx)
         m_Panels[i]->draw(ctx);
     }
 
-    if (layout.compact)
+    if (layout.tabBar.w > 0.0f) // ImGui would stretch an empty child over the window.
         drawTabBar(ctx.state, layout.tabBar, viewport->Pos);
 }
 
