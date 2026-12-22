@@ -196,7 +196,7 @@ void VisualizationPanel::draw(UiContext& ctx)
     else
     {
         // The settings column holds the playback buttons; without it they go above the cards.
-        if (ctx.state.preview)
+        if (ctx.state.preview || ctx.compact)
         {
             ui::drawPlaybackStrip(ctx.run, ctx.settings, ctx.state);
             ImGui::Spacing();

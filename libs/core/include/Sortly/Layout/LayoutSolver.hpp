@@ -3,6 +3,7 @@
 
 #pragma once
 
+#include <cstddef>
 #include <cstdint>
 #include <span>
 #include <vector>
@@ -32,6 +33,8 @@ struct PanelSpec
     float  width      = 0.0f; ///< Of a Left or Right column.
     float  height     = 0.0f; ///< Of a Top bar, or of a column once stacked.
     float  stackBelow = 0.0f; ///< At this window width or less a column moves under Fill; 0 = never.
+    float  compactHeight = 0.0f;       ///< Of a Top bar in a compact window; 0 = same as height.
+    const char* tab      = nullptr;    ///< Name in the tab bar of a compact window.
 };
 
 struct LayoutInput
@@ -40,11 +43,18 @@ struct LayoutInput
     float height    = 0.0f;
     float scale     = 1.0f; ///< Screen pixels per design pixel.
     bool  preview   = false; ///< Show only the Top bars and the Fill panel.
+    std::size_t tab = 0;     ///< In a compact window, which non-Top panel is on screen.
+};
+
+struct LayoutResult
+{
+    std::vector<Rect> panels;         ///< One per panel, in the order given.
+    Rect              tabBar;         ///< Empty unless compact.
+    bool              compact = false; ///< One panel at a time, chosen from the tab bar.
 };
 
 /// @brief Positions every panel inside the window. Top bars touch its edges; the rest keep a margin.
-/// @return One rectangle per panel, in the order given, in screen pixels from the window's corner.
-/// An empty rectangle means the panel is not shown.
-[[nodiscard]] std::vector<Rect> solveLayout(std::span<const PanelSpec> panels, const LayoutInput& input);
+/// @return Rectangles in screen pixels from the window's corner. An empty one is not shown.
+[[nodiscard]] LayoutResult solveLayout(std::span<const PanelSpec> panels, const LayoutInput& input);
 
 } // namespace Sortly::ui::layout

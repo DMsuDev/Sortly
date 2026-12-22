@@ -13,4 +13,11 @@ inline constexpr float kPanelGap        = 14.0f;
 inline constexpr float kContentMargin   = 12.0f; ///< Between the window edge and the panels.
 inline constexpr float kMaxStackedShare = 0.42f; ///< Of the free height, for a panel moved under the cards.
 
+
+// A window this narrow or short shows one panel at a time.
+inline constexpr float kCompactMaxWidth  = 640.0f; ///< Compact at this width or less.
+inline constexpr float kCompactMaxHeight = 500.0f; ///< Compact below this height.
+inline constexpr float kCompactMargin    = 8.0f;
+inline constexpr float kTabBarHeight     = 54.0f;
+
 } // namespace Sortly::ui::layout

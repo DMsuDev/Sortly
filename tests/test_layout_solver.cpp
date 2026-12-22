@@ -14,7 +14,7 @@ using namespace Sortly::ui::layout;
 enum : std::size_t { kTop, kLeft, kFill, kRight };
 
 constexpr auto kPanels = std::to_array<PanelSpec>({
-    { .region = Region::Top, .height = 90.0f },
+    { .region = Region::Top, .height = 90.0f, .compactHeight = 56.0f },
     { .region = Region::Left, .width = 260.0f },
     { .region = Region::Fill },
     { .region = Region::Right, .width = 300.0f, .height = 290.0f, .stackBelow = 1100.0f },
@@ -22,7 +22,7 @@ constexpr auto kPanels = std::to_array<PanelSpec>({
 
 std::vector<Rect> solve(float width, float height, float scale = 1.0f)
 {
-    return solveLayout(kPanels, { .width = width, .height = height, .scale = scale });
+    return solveLayout(kPanels, { .width = width, .height = height, .scale = scale }).panels;
 }
 
 void expectRect(const Rect& actual, float x, float y, float w, float h)
@@ -83,19 +83,62 @@ TEST(LayoutSolverTest, PositionsScaleWithTheDisplay)
 
 TEST(LayoutSolverTest, TinyWindowKeepsPositiveSizes)
 {
-    const auto rects = solve(50.0f, 50.0f);
+    const auto layout = solveLayout(kPanels, { .width = 50.0f, .height = 50.0f });
 
-    ASSERT_EQ(rects.size(), kPanels.size());
-    for (const Rect& rect : rects)
+    ASSERT_EQ(layout.panels.size(), kPanels.size());
+    for (const Rect& rect : { layout.panels[kTop], layout.panels[kLeft], layout.tabBar })
     {
         EXPECT_GT(rect.w, 0.0f);
         EXPECT_GT(rect.h, 0.0f);
     }
 }
 
+TEST(LayoutSolverTest, NarrowOrShortWindowsAreCompact)
+{
+    const auto compact = [](float width, float height, float scale = 1.0f) {
+        return solveLayout(kPanels, { .width = width, .height = height, .scale = scale }).compact;
+    };
+
+    EXPECT_TRUE(compact(640.0f, 900.0f));
+    EXPECT_FALSE(compact(641.0f, 900.0f));
+    EXPECT_TRUE(compact(1000.0f, 499.0f));
+    EXPECT_FALSE(compact(1000.0f, 500.0f));
+    EXPECT_TRUE(compact(1280.0f, 1800.0f, 2.0f)); // Design pixels, not screen pixels.
+}
+
+TEST(LayoutSolverTest, CompactWindowShowsOnePanelAboveTheTabBar)
+{
+    const auto layout = solveLayout(kPanels, { .width = 390.0f, .height = 700.0f });
+
+    ASSERT_EQ(layout.panels.size(), kPanels.size());
+    expectRect(layout.panels[kTop], 0.0f, 0.0f, 390.0f, 56.0f);
+    expectRect(layout.panels[kLeft], 8.0f, 64.0f, 374.0f, 566.0f); // The first panel that is not a bar.
+    EXPECT_FLOAT_EQ(layout.panels[kFill].w, 0.0f);
+    EXPECT_FLOAT_EQ(layout.panels[kRight].w, 0.0f);
+    expectRect(layout.tabBar, 8.0f, 638.0f, 374.0f, 54.0f);
+}
+
+TEST(LayoutSolverTest, TheTabPicksTheCompactPanel)
+{
+    const auto third = solveLayout(kPanels, { .width = 390.0f, .height = 700.0f, .tab = 2 });
+    const auto stale = solveLayout(kPanels, { .width = 390.0f, .height = 700.0f, .tab = 7 });
+
+    EXPECT_GT(third.panels[kRight].w, 0.0f);
+    EXPECT_FLOAT_EQ(third.panels[kLeft].w, 0.0f);
+    EXPECT_GT(stale.panels[kLeft].w, 0.0f); // Out of range shows the first one.
+}
+
+TEST(LayoutSolverTest, WideWindowHasNoTabBar)
+{
+    const auto layout = solveLayout(kPanels, { .width = 1440.0f, .height = 900.0f, .tab = 2 });
+
+    EXPECT_FALSE(layout.compact);
+    EXPECT_FLOAT_EQ(layout.tabBar.w, 0.0f);
+}
+
 TEST(LayoutSolverTest, PreviewGivesTheColumnsToTheFillPanel)
 {
-    const auto rects = solveLayout(kPanels, { .width = 1000.0f, .height = 900.0f, .preview = true });
+    const auto rects = solveLayout(kPanels, { .width = 1000.0f, .height = 900.0f, .preview = true }).panels;
 
     ASSERT_EQ(rects.size(), kPanels.size());
     expectRect(rects[kTop], 0.0f, 0.0f, 1000.0f, 90.0f);

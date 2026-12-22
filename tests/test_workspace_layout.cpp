@@ -4,6 +4,8 @@
 #include "Sortly/Layout/WorkspaceLayout.hpp"
 #include "Sortly/SessionManager.hpp"
 
+#include "Sortly/Theme/UiTheme.hpp"
+
 #include <imgui.h>
 
 #include <gtest/gtest.h>
@@ -48,10 +50,17 @@ protected:
         unsigned char* pixels = nullptr;
         int width  = 0;
         int height = 0;
+        // The app always has fonts: without them a font scope pushes nothing, and an
+        // unbalanced one would go unnoticed.
+        ui::fonts::Body = ui::fonts::Label = io.Fonts->AddFontDefault();
         io.Fonts->GetTexDataAsRGBA32(&pixels, &width, &height);
     }
 
-    void TearDown() override { ImGui::DestroyContext(); }
+    void TearDown() override
+    {
+        ui::fonts::Body = ui::fonts::Label = nullptr;
+        ImGui::DestroyContext();
+    }
 
     SessionManager m_Sessions;
     RunSettings    m_Settings;
@@ -87,4 +96,48 @@ TEST_F(WorkspaceLayoutTest, GivesEachPanelItsSolvedPlaceAndSize)
     EXPECT_FLOAT_EQ(column.size.y, 696.0f);
     EXPECT_FLOAT_EQ(fill.position.x, 286.0f);
     EXPECT_FLOAT_EQ(fill.size.x, 982.0f);
+}
+
+TEST_F(WorkspaceLayoutTest, NarrowWindowDrawsTheActiveTabAndSwitchesFromTheTabBar)
+{
+    ImGui::GetIO().DisplaySize = ImVec2(390.0f, 700.0f);
+
+    Placement first;
+    Placement second;
+    ui::layout::WorkspaceLayout workspace;
+    workspace.add(std::make_unique<RecordingPanel>(first), { .region = ui::layout::Region::Fill, .tab = "One" });
+    workspace.add(std::make_unique<RecordingPanel>(second),
+                  { .region = ui::layout::Region::Left, .width = 260.0f, .tab = "Two" });
+
+    UiContext ctx{ .settings = m_Settings, .run = m_Run, .visuals = m_Visuals, .state = m_State };
+    const auto frame = [&] {
+        first  = {};
+        second = {};
+        ImGui::NewFrame();
+        ImGui::SetNextWindowPos(ImVec2(0.0f, 0.0f));
+        ImGui::SetNextWindowSize(ImGui::GetIO().DisplaySize);
+        ImGui::Begin("Test");
+        workspace.draw(ctx);
+        ImGui::End();
+        ImGui::Render();
+    };
+
+    frame();
+    EXPECT_TRUE(ctx.compact);
+    EXPECT_FLOAT_EQ(first.size.x, 374.0f);
+    EXPECT_FLOAT_EQ(second.size.x, 0.0f);
+
+    // The right half of the bar is the second tab.
+    ImGuiIO& io = ImGui::GetIO();
+    io.AddMousePosEvent(290.0f, 665.0f);
+    frame();
+    io.AddMouseButtonEvent(ImGuiMouseButton_Left, true);
+    frame();
+    io.AddMouseButtonEvent(ImGuiMouseButton_Left, false);
+    frame();
+    frame();
+
+    EXPECT_EQ(m_State.tab, 1u);
+    EXPECT_FLOAT_EQ(first.size.x, 0.0f);
+    EXPECT_FLOAT_EQ(second.size.x, 374.0f);
 }

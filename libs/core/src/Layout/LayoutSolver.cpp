@@ -9,22 +9,50 @@
 
 namespace Sortly::ui::layout {
 
-std::vector<Rect> solveLayout(std::span<const PanelSpec> panels, const LayoutInput& input)
+LayoutResult solveLayout(std::span<const PanelSpec> panels, const LayoutInput& input)
 {
-    std::vector<Rect> rects(panels.size());
+    LayoutResult result{ .panels = std::vector<Rect>(panels.size()), .tabBar = {} };
+    std::vector<Rect>& rects = result.panels;
 
     const float scale  = std::max(input.scale, 0.1f);
     const float gap    = kPanelGap * scale;
     const float margin = kContentMargin * scale;
 
+    result.compact = input.width / scale <= kCompactMaxWidth || input.height / scale < kCompactMaxHeight;
+
     float topHeight = 0.0f;
     for (std::size_t i = 0; i < panels.size(); ++i)
     {
-        if (panels[i].region != Region::Top)
+        const PanelSpec& panel = panels[i];
+        if (panel.region != Region::Top)
             continue;
 
-        rects[i] = { .x = 0.0f, .y = topHeight, .w = input.width, .h = panels[i].height * scale };
+        const float barHeight = result.compact && panel.compactHeight > 0.0f ? panel.compactHeight : panel.height;
+        rects[i] = { .x = 0.0f, .y = topHeight, .w = input.width, .h = barHeight * scale };
         topHeight += rects[i].h;
+    }
+
+    // Compact: every other panel takes the same place, and the tab bar picks which one is there.
+    if (result.compact)
+    {
+        const float edge    = kCompactMargin * scale;
+        const float width   = std::max(input.width - edge * 2.0f, 1.0f);
+        const float barTop  = input.height - edge - kTabBarHeight * scale;
+        const float top     = topHeight + edge;
+        const Rect  content = { .x = edge, .y = top, .w = width, .h = std::max(barTop - edge - top, 1.0f) };
+
+        result.tabBar = { .x = edge, .y = barTop, .w = width, .h = kTabBarHeight * scale };
+
+        const auto tabs  = static_cast<std::size_t>(std::ranges::count_if(
+            panels, [](const PanelSpec& panel) { return panel.region != Region::Top; }));
+        const auto shown = input.tab < tabs ? input.tab : 0;
+
+        std::size_t tab = 0;
+        for (std::size_t i = 0; i < panels.size(); ++i)
+            if (panels[i].region != Region::Top && tab++ == shown)
+                rects[i] = content;
+
+        return result;
     }
 
     const float top    = topHeight > 0.0f ? topHeight + gap : margin;
@@ -88,7 +116,7 @@ std::vector<Rect> solveLayout(std::span<const PanelSpec> panels, const LayoutInp
         }
     }
 
-    return rects;
+    return result;
 }
 
 } // namespace Sortly::ui::layout

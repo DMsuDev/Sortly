@@ -6,12 +6,15 @@
 #include "Sortly/Layout/LayoutSolver.hpp"
 #include "Sortly/Panels/IPanel.hpp"
 
+#include <imgui.h>
+
 #include <memory>
 #include <vector>
 
 namespace Sortly::ui::layout {
 
-/// @brief Owns the panels and draws each one where its PanelSpec puts it.
+/// @brief Owns the panels and draws each one where its PanelSpec puts it. A compact window
+/// also gets a bar with one tab per non-Top panel, in the order they were added.
 class WorkspaceLayout
 {
 public:
@@ -22,6 +25,8 @@ public:
     void draw(UiContext& ctx);
 
 private:
+    void drawTabBar(UiState& state, const Rect& bar, const ImVec2& origin) const;
+
     std::vector<PanelSpec>               m_Specs; // Same order as m_Panels.
     std::vector<std::unique_ptr<IPanel>> m_Panels;
 };

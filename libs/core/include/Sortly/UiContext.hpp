@@ -19,6 +19,8 @@ struct UiContext
 
     float width  = 0.0f; // The place the workspace gave the panel.
     float height = 0.0f;
+
+    bool compact = false; ///< The window is too narrow or short: one panel at a time.
 };
 
 } // namespace Sortly

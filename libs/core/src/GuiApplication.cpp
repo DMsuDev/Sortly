@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 #include "Sortly/GuiApplication.hpp"
+#include "Sortly/Icons.hpp"
 #include "Sortly/Layout/Metrics.hpp"
 #include "Sortly/Platform.hpp"
 #include "Sortly/Scaling.hpp"
@@ -39,13 +40,6 @@ constexpr const char* kWorkspaceName = "Sortly Workspace";
 // Dragging or resizing the window blocks the loop on some platforms. Without a cap,
 // playback would apply thousands of steps at once when it resumes.
 constexpr float kMaxFrameSeconds = 0.1f;
-
-// Gap between panels, in device-independent pixels.
-constexpr float kPanelGap = 14.0f;
-
-// Extra edge padding used only when Sortly draws its own custom borderless window frame,
-// keeping the UI clear of the invisible resize grab area.
-constexpr float kEdgeInset = 8.0f;
 
 } // namespace
 
@@ -120,10 +114,17 @@ bool GuiApplication::init()
         m_Workspace.add(std::make_unique<TopBarPanel>(),
                         { .region = Region::Top,
                           .height = ui::layout::kMenuRowHeight + ui::layout::kIdentityRowHeight, });
-        m_Workspace.add(std::make_unique<ControlsPanel>(), { .region = Region::Left, .width = 260.0f });
-        m_Workspace.add(std::make_unique<VisualizationPanel>(), { .region = Region::Fill });
+        // A narrow window shows them as tabs, in this order.
+        m_Workspace.add(std::make_unique<VisualizationPanel>(),
+                        { .region = Region::Fill, .tab = ICON_CHART "  Visualizer" });
+        m_Workspace.add(std::make_unique<ControlsPanel>(),
+                        { .region = Region::Left, .width = 260.0f, .tab = ICON_SLIDERS "  Settings" });
         m_Workspace.add(std::make_unique<SummaryPanel>(),
-                        { .region = Region::Right, .width = 300.0f, .height = 240.0f, .stackBelow = 1100.0f });
+                        { .region     = Region::Right,
+                          .width      = 300.0f,
+                          .height     = 240.0f,
+                          .stackBelow = 1100.0f,
+                          .tab        = ICON_TROPHY "  Summary", });
 
         // Build the default selection up front so the workspace is never empty.
         m_Run.requestStart(m_Settings);
