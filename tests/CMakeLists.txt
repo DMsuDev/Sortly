@@ -1,10 +1,11 @@
 # ==============================================================================
 #  SORTLY - UNIT TESTS
 # ==============================================================================
-#  Description: Unit test suite for Sortly's platform-agnostic core.
+#  Description: Unit tests, one executable per library.
 #
 #  Copyright (c) 2026 @DMsuDev. Licensed under the MIT License.
 #  See LICENSE file in the project root for full license text.
 # ==============================================================================
 
-sortly_add_tests(SortlyTests LIBS Sortly::Core)
+add_subdirectory(core)
+add_subdirectory(ui)

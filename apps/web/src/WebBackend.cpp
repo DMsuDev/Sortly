@@ -1,12 +1,43 @@
 // Copyright (c) 2026 Dayron Mustelier (@DMsuDev)
 // SPDX-License-Identifier: MIT
 
+#include "Sortly/ImGuiBackend.hpp"
 #include "Sortly/Platform.hpp"
 #include "Sortly/System.hpp"
-#include "WebImGuiBackend.hpp"
 #include "WebWindow.hpp"
 
 #include <foundry/memory/scope_guard.h>
+
+#include <emscripten/em_js.h>
+
+#include <cstdlib>
+
+// The browser reads the file asynchronously and leaves its text in Module.sortlyThemeFile. Opening
+// the picker a frame after the click is fine: the browser's user activation lasts a few seconds.
+// 1048576 is ThemeManager::kMaxThemeBytes; an empty text is reported as an unreadable file.
+EM_JS(void, sortly_pick_theme, (), {
+    const input = document.createElement('input');
+    input.type = 'file';
+    input.accept = '.json,application/json';
+    input.onchange = () => {
+        const file = input.files && input.files[0];
+        if (!file) return;
+        if (file.size > 1048576) { Module.sortlyThemeFile = ""; return; }
+        const reader = new FileReader();
+        reader.onload = () => { Module.sortlyThemeFile = reader.result; };
+        reader.onerror = () => { Module.sortlyThemeFile = ""; };
+        reader.readAsText(file);
+    };
+    input.click();
+});
+
+EM_JS(char*, sortly_take_theme, (), {
+    const text = Module.sortlyThemeFile;
+    if (typeof text !== 'string') return 0;
+    Module.sortlyThemeFile = null;
+    return stringToNewUTF8(text);
+});
+EM_JS_DEPS(sortly_theme_deps, "$stringToNewUTF8");
 
 namespace Sortly {
 
@@ -18,7 +49,7 @@ namespace Platform {
 namespace {
 
 WebWindow       s_window;
-WebImGuiBackend s_gui;
+ImGuiBackend s_gui;
 
 } // namespace
 
@@ -31,7 +62,7 @@ bool init(int width, int height, const char* title, int /*minWidth*/, int /*minH
 
     System::impl::setGlobalScale(s_window.uiScale());
 
-    if (!s_gui.init(s_window.handle()))
+    if (!s_gui.init(s_window.handle(), { .glslVersion = "#version 300 es" }))
         return false;
 
     rollback.dismiss();
@@ -41,6 +72,7 @@ bool init(int width, int height, const char* title, int /*minWidth*/, int /*minH
 void shutdown() noexcept   { s_gui.shutdown(); s_window.destroy(); }
 void pollEvents() noexcept { s_window.pollEvents(); }
 void waitEvents() noexcept {}
+void waitEventsFor(double) noexcept {} // The browser paces the frames.
 
 void rescale()
 {
@@ -66,6 +98,7 @@ bool isMaximized() noexcept         { return true; }
 bool canToggleFullscreen() noexcept { return false; }
 bool isFullscreen() noexcept        { return s_window.isFullscreen(); }
 bool hasNativeFrame() noexcept      { return true; }
+bool isOnResizeEdge() noexcept      { return false; } // The browser owns the borders.
 bool consumeScaleChange() noexcept  { return s_window.consumeScaleChange(); }
 
 void requestClose() noexcept     {}
@@ -73,6 +106,22 @@ void minimize() noexcept         {}
 void toggleMaximize() noexcept   {}
 void toggleFullscreen() noexcept {}
 void beginWindowDrag() noexcept  {}
+void minimizeWindow(void*) noexcept {} // Windows stay inside the page.
+
+void requestThemeFile() { sortly_pick_theme(); }
+
+std::optional<std::string> takeThemeFile()
+{
+    char* text = sortly_take_theme();
+    if (!text)
+        return std::nullopt;
+
+    std::string content(text);
+    std::free(text);
+    return content;
+}
+
+std::optional<std::filesystem::path> userThemesDirectory() { return std::nullopt; }
 
 } // namespace Platform
 

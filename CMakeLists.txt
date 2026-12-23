@@ -131,6 +131,7 @@ include("${SORTLY_BASE_FOLDER}/cmake/dependencies/core.cmake")
 #  Internal Libraries
 # ------------------------------------------------------------------------------
 add_subdirectory(libs/core)
+add_subdirectory(libs/ui)
 
 # ------------------------------------------------------------------------------
 #  Test Infrastructure

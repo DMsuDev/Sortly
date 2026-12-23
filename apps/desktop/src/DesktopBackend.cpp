@@ -1,11 +1,14 @@
 // Copyright (c) 2026 Dayron Mustelier (@DMsuDev)
 // SPDX-License-Identifier: MIT
 
+#include "Sortly/ImGuiBackend.hpp"
 #include "Sortly/Platform.hpp"
 #include "Sortly/System.hpp"
-#include "ImGuiBackend.hpp"
+#include "AppIcon.hpp"
+#include "ThemeFiles.hpp"
 #include "Window.hpp"
 
+#include <GLFW/glfw3.h>
 #include <imgui.h>
 #include <foundry/memory/scope_guard.h>
 #include <foundry/platform/paths.h>
@@ -14,6 +17,7 @@
 #include <cerrno>
 #include <cstring>
 #include <format>
+#include <utility>
 
 #if defined(OS_WINDOWS)
     #include <Windows.h>
@@ -33,6 +37,8 @@ namespace {
 
 Window       s_window;
 ImGuiBackend s_gui;
+
+std::optional<std::string> s_themeFile;
 
 void updateEdgeCursor(Window::Edges edges) noexcept
 {
@@ -65,7 +71,13 @@ bool init(int width, int height, const char* title, int minWidth, int minHeight)
 
     System::impl::setGlobalScale(s_window.uiScale());
 
-    if (!s_gui.init(s_window.handle()))
+    const ImGuiBackendOptions gui{
+        .glslVersion     = "#version 330",
+        // Wayland lets no app place its windows, so there they stay inside the main one.
+        .windowsCanLeave = glfwGetPlatform() != GLFW_PLATFORM_WAYLAND,
+        .onWindowCreated = setAppIcon,
+    };
+    if (!s_gui.init(s_window.handle(), gui))
         return false;
 
     rollback.dismiss();
@@ -75,6 +87,7 @@ bool init(int width, int height, const char* title, int minWidth, int minHeight)
 void shutdown() noexcept          { s_gui.shutdown(); s_window.destroy(); }
 void pollEvents() noexcept        { s_window.pollEvents(); }
 void waitEvents() noexcept        { s_window.waitEvents(); }
+void waitEventsFor(double seconds) noexcept { glfwWaitEventsTimeout(seconds); }
 void rescale()                    { System::impl::setGlobalScale(s_window.uiScale()); s_gui.rescale(); }
 
 void beginFrame(float r, float g, float b, float a)
@@ -96,6 +109,7 @@ bool isMaximized() noexcept         { return s_window.isMaximized(); }
 bool isFullscreen() noexcept        { return s_window.isFullscreen(); }
 bool canToggleFullscreen() noexcept { return true; }
 bool hasNativeFrame() noexcept      { return s_window.hasOsFrame(); }
+bool isOnResizeEdge() noexcept      { return s_window.activeEdges() != Window::kEdgeNone; }
 bool consumeScaleChange() noexcept  { return s_window.consumeScaleChange(); }
 
 void requestClose() noexcept       { s_window.requestClose(); }
@@ -103,6 +117,23 @@ void minimize() noexcept           { s_window.minimize(); }
 void toggleMaximize() noexcept     { s_window.toggleMaximize(); }
 void toggleFullscreen() noexcept   { s_window.toggleFullscreen(); }
 void beginWindowDrag() noexcept    { s_window.beginDrag(); }
+
+void minimizeWindow(void* handle) noexcept
+{
+    if (handle)
+        glfwIconifyWindow(static_cast<GLFWwindow*>(handle));
+}
+
+// The dialog is modal, so the render loop waits for it.
+void requestThemeFile()
+{
+    if (const auto path = pickThemePath(s_window.handle()))
+        s_themeFile = readThemeFile(*path);
+}
+
+std::optional<std::string> takeThemeFile() { return std::exchange(s_themeFile, std::nullopt); }
+
+std::optional<std::filesystem::path> userThemesDirectory() { return userThemesFolder(); }
 
 } // namespace Platform
 

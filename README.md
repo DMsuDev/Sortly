@@ -1,27 +1,14 @@
 <div align="center">
   <picture>
-    <img width="320" alt="sortly-logo" src="docs/assets/sortly-logo.png">
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/sortly-header-dark.svg">
+    <img width="760px" alt="Sortly - Sorting Algorithm Visualizer" src="docs/assets/sortly-header-light.svg">
   </picture>
-  <div>
-    <strong>Sorting Algorithm Visualizer built with C++</strong>
-  </div>
-
-  <div>
-    Cross-platform • Precomputed visualization • Minimal UI • Educational & interactive
-  </div>
-
-  <br>
-
-  <a href="https://dmsudev.github.io/Sortly/">
-    <img src="https://img.shields.io/static/v1?label=Live%20Demo&message=Launch%20in%20Browser&color=128575&labelColor=131b26&style=flat&logo=webassembly&logoColor=4fdbbf" alt="Launch Live Demo">
-  </a>
 </div>
 
 <div align="center">
 
 <br>
 
-![C++23](https://img.shields.io/badge/C%2B%2B-23-00599C?style=flat&logo=cplusplus&logoColor=white)
 [![License MIT](https://img.shields.io/github/license/DMsuDev/Sortly?style=flat&logo=open-source-initiative&label=License&logoColor=white)](https://github.com/DMsuDev/Sortly/blob/main/LICENSE)
 [![Sortly Version](https://img.shields.io/github/v/release/DMsuDev/Sortly?style=flat&label=Version&color=blue)](https://github.com/DMsuDev/Sortly/releases/latest)
 [![Sortly Build](https://github.com/DMsuDev/Sortly/actions/workflows/sortly-build.yml/badge.svg?event=push)](https://github.com/DMsuDev/Sortly/actions/workflows/sortly-build.yml)
@@ -32,64 +19,87 @@
 
 ## Overview
 
-**Sortly** is a modular **C++** sorting algorithm visualizer based on a precomputed step-by-step execution model.
+**Sortly** is a sorting algorithm visualizer written in **C++**, for Windows, Linux, macOS and the browser. It is built on [sortrace](https://github.com/DMsuDev/sortrace), a library that runs each algorithm once and records what it does. Sortly plays that recording back, so you can pause it, step through it or run it in reverse.
 
-It generates all intermediate states of sorting algorithms in advance and replays them through an interactive UI, enabling smooth visualization, comparison, and analysis of different techniques.
-
-Built with **GLFW**, **OpenGL**, **Dear ImGui** and **ImPlot**, it focuses on clarity, extensibility, and ease of experimentation with sorting algorithms.
+It is built with **GLFW**, **OpenGL**, **Dear ImGui** and **ImPlot**.
 
 > [!NOTE]
 > This project is currently under active development. The application is reasonably stable at this stage, but future releases may introduce significant changes.
 
 <div align="center">
   <img width="760px" alt="Sortly comparing four sorting algorithms" src="docs/assets/preview.png">
-  <p><sub><i>Comparing sorting algorithms side-by-side in the WebAssembly build</i></sub></p>
+  <p><sub><i>Comparing sorting algorithms side-by-side in the desktop app</i></sub></p>
   <a href="https://dmsudev.github.io/Sortly/">
     <img src="docs/assets/demo-button.svg" alt="Launch Interactive Demo">
   </a>
 </div>
 
+## Features
+
+- Watch one algorithm or compare up to four side by side, all sorting the same data. Bubble, cocktail, selection, insertion, quick, merge, heap and shell sort are included.
+- Play, pause, stop and step forward or backward, at any speed from 1 to 100, on arrays of 16 to 512 values.
+- Read comparisons, swaps, reads, writes, compute time and complexity for each algorithm. When you compare, a chart shows one metric at a time and a summary names the most efficient algorithm.
+- Pick one of five themes (Dark, Light, Nord Dark, Nord Light, Sage Light) or [import your own](docs/CUSTOMIZATION.md#your-own-theme).
+- Turn on preview mode to hide the panels and give the charts the whole window.
+- Open the console, the shortcut list and the About box as separate windows.
+- Use it on a phone or a narrow window, where the panels become tabs.
+
+On the desktop, the separate windows can be moved outside the main one. In the browser, and on Linux with Wayland, they float inside it.
+
+### Keyboard shortcuts
+
+| Keys         | Action                        |
+| ------------ | ----------------------------- |
+| `Space`      | Play or pause every algorithm |
+| `Left`       | Step back                     |
+| `Right`      | Step forward                  |
+| `R`          | Rebuild the runs              |
+| `N`          | New array                     |
+| `F11`        | Toggle fullscreen (desktop)   |
+| `Z`          | Toggle preview mode           |
+| `Esc`        | Leave preview mode            |
+| `` Ctrl+` `` | Open or close the console     |
+
 ## How it works
 
-Sortly separates _computing_ a sort from _showing_ it:
+Sortly separates _computing_ a sort from _showing_ it. [sortrace](https://github.com/DMsuDev/sortrace) does the recording and the replay:
 
 1. An algorithm runs once over a copy of the data and records every step as an operation (compare, swap, overwrite, pivot).
 2. The recorder builds each operation from the real buffer, so recorded values never disagree with what happened.
 3. A playback replays those operations over its own copy of the data, forward or backward, at any speed.
 
-## Building
+## Documentation
 
-Sortly uses **CMake Presets** (CMake 3.28+) for both desktop and WebAssembly targets:
+- [Install](docs/INSTALL.md): release packages and building from source.
+- [Customize and extend](docs/CUSTOMIZATION.md): write a theme or change the app.
+- [Contributing](CONTRIBUTING.md): how to send a change.
 
-### Desktop (Windows / Linux / macOS)
+## Related projects
 
-```bash
-# Configure and build (example: Windows VS 2026 or Linux Ninja)
-cmake --preset windows-vs-dev
-cmake --build --preset windows-vs-dev-debug
+Sortly uses three libraries of mine. Each has its own repository.
 
-# Run unit tests
-ctest --preset windows-vs-dev-debug
-```
-
-### WebAssembly (Emscripten)
-
-Requires the [Emscripten SDK](https://emscripten.org) (`EMSDK` environment variable configured):
-
-```bash
-cmake --preset web-dev
-cmake --build --preset web-dev-debug
-
-# Serve locally on Windows (http://localhost:8080)
-.\scripts\serve_web.bat
-```
-
-## Contributing
-
-Issues and pull requests are welcome. If you plan a big change, please open an issue first.
-
-- Commits follow [Conventional Commits](https://www.conventionalcommits.org/) (`feat`, `fix`, `refactor`, ...).
-- Install the [pre-commit](https://pre-commit.com) hooks with `pre-commit install --hook-type pre-commit --hook-type commit-msg`.
+<table>
+  <tr>
+    <td width="33%" align="center" valign="top">
+      <a href="https://github.com/DMsuDev/sortrace">
+        <img src="docs/assets/related/sortrace.png" alt="sortrace social preview">
+      </a>
+      <p><a href="https://github.com/DMsuDev/sortrace"><b>sortrace</b></a><br>Records and replays sorting algorithms. Every run in Sortly comes from it.</p>
+    </td>
+    <td width="33%" align="center" valign="top">
+      <a href="https://github.com/DMsuDev/vigil">
+        <img src="docs/assets/related/vigil.png" alt="vigil social preview">
+      </a>
+      <p><a href="https://github.com/DMsuDev/vigil"><b>vigil</b></a><br>Logging, assertions and crash handling. It feeds Sortly's console.</p>
+    </td>
+    <td width="33%" align="center" valign="top">
+      <a href="https://github.com/DMsuDev/foundry">
+        <img src="docs/assets/related/foundry.png" alt="foundry social preview">
+      </a>
+      <p><a href="https://github.com/DMsuDev/foundry"><b>foundry</b></a><br>Small C++17 utilities, such as scope guards and version parsing.</p>
+    </td>
+  </tr>
+</table>
 
 ## License
 

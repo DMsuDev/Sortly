@@ -1,0 +1,50 @@
+// ==============================================================================
+//  SORTLY - WINDOWS APPLICATION RESOURCES
+// ==============================================================================
+//  Copyright (c) 2026 @DMsuDev. Licensed under the MIT License.
+//  See LICENSE file in the project root for full license text.
+// ==============================================================================
+
+#include <winver.h>
+
+// ------------------------------------------------------------------------------
+//  Application icon (used by Explorer and loaded by GLFW for the window)
+// ------------------------------------------------------------------------------
+GLFW_ICON ICON "@SORTLY_ICON_PATH@"
+
+// ------------------------------------------------------------------------------
+//  Version metadata (file Properties > Details)
+// ------------------------------------------------------------------------------
+VS_VERSION_INFO VERSIONINFO
+FILEVERSION     @PROJECT_VERSION_MAJOR@,@PROJECT_VERSION_MINOR@,@PROJECT_VERSION_PATCH@,0
+PRODUCTVERSION  @PROJECT_VERSION_MAJOR@,@PROJECT_VERSION_MINOR@,@PROJECT_VERSION_PATCH@,0
+FILEFLAGSMASK   VS_FFI_FILEFLAGSMASK
+#ifdef _DEBUG
+FILEFLAGS       VS_FF_DEBUG
+#else
+FILEFLAGS       0x0L
+#endif
+FILEOS          VOS_NT_WINDOWS32
+FILETYPE        VFT_APP
+FILESUBTYPE     VFT2_UNKNOWN
+BEGIN
+    BLOCK "StringFileInfo"
+    BEGIN
+        BLOCK "040904B0" // English (US) - Unicode
+        BEGIN
+            VALUE "CompanyName",      "DMsuDev"
+            VALUE "FileDescription",  "Sortly - Sorting Algorithm Visualizer"
+            VALUE "FileVersion",      "@SORTLY_VERSION@"
+            VALUE "InternalName",     "Sortly"
+            VALUE "LegalCopyright",   "Copyright (c) 2026 @DMsuDev. MIT License."
+            VALUE "OriginalFilename", "Sortly.exe"
+            VALUE "ProductName",      "Sortly"
+            VALUE "ProductVersion",   "@SORTLY_VERSION@"
+            VALUE "Comments",         "https://github.com/DMsuDev/Sortly"
+        END
+    END
+    BLOCK "VarFileInfo"
+    BEGIN
+        VALUE "Translation", 0x0409, 1200
+    END
+END

@@ -29,7 +29,7 @@ target_include_directories(SortlyWeb PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/includ
 
 target_link_libraries(SortlyWeb
   PRIVATE
-    Sortly::Core
+    Sortly::Ui
     glfw::glfw
 )
 

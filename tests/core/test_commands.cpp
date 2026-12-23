@@ -1,0 +1,85 @@
+// Copyright (c) 2026 Dayron Mustelier (@DMsuDev)
+// SPDX-License-Identifier: MIT
+
+#include "Sortly/Commands.hpp"
+#include "Sortly/RunController.hpp"
+
+#include <vigil/logging/log_system.h>
+
+#include <gtest/gtest.h>
+
+using namespace Sortly;
+
+namespace {
+
+class CommandsTest : public ::testing::Test
+{
+protected:
+    // Sessions log, and Vigil asserts in Debug when it is not initialized.
+    static void SetUpTestSuite() { vigil::LogSystem::Init({ .Main = { .Name = "SortlyTests" } }); }
+    static void TearDownTestSuite() { vigil::LogSystem::Shutdown(); }
+
+    bool send(AppCommand command) { return applyRunCommand(command, m_Settings, m_Run); }
+
+    // A frame with no elapsed time: queued runs are built, playback does not advance.
+    void build()
+    {
+        do
+            m_Run.update(0.0f);
+        while (m_Run.computing());
+    }
+
+    [[nodiscard]] std::size_t step() const { return m_Run.runs().front().playback.getCurrentOperationIndex(); }
+
+    SessionManager m_Sessions;
+    RunSettings    m_Settings;
+    RunController  m_Run{ [this](SortAlgorithmType type, const RunSettings& settings) {
+        return m_Sessions.createSession(type, DataSetConfig{ .count = settings.elementCount });
+    } };
+};
+
+} // namespace
+
+TEST_F(CommandsTest, PlaybackWaitsForRunsThatMatchTheSettings)
+{
+    send(AppCommand::StepForward); // Nothing built yet.
+    send(AppCommand::ResetAll);
+    build();
+
+    send(AppCommand::StepForward);
+    EXPECT_EQ(step(), 1u);
+
+    m_Settings.elementCount += 1; // The runs on screen are now stale.
+    send(AppCommand::StepForward);
+    send(AppCommand::TogglePlay);
+    EXPECT_EQ(step(), 1u);
+    EXPECT_FALSE(m_Run.anyPlaying());
+}
+
+TEST_F(CommandsTest, TogglePlayStartsAndThenPauses)
+{
+    send(AppCommand::ResetAll);
+    build();
+
+    send(AppCommand::TogglePlay);
+    EXPECT_TRUE(m_Run.anyPlaying());
+    send(AppCommand::TogglePlay);
+    EXPECT_FALSE(m_Run.anyPlaying());
+}
+
+TEST_F(CommandsTest, NewArrayPicksAnotherSeedAndRebuilds)
+{
+    const auto seed = m_Settings.seed;
+    send(AppCommand::NewArray);
+    build();
+
+    EXPECT_NE(m_Settings.seed, seed);
+    EXPECT_TRUE(m_Run.canDrive(m_Settings));
+}
+
+TEST_F(CommandsTest, WindowCommandsAreLeftToTheApplication)
+{
+    EXPECT_FALSE(send(AppCommand::Exit));
+    EXPECT_FALSE(send(AppCommand::NextTheme));
+    EXPECT_TRUE(send(AppCommand::Pause));
+}

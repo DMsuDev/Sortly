@@ -53,6 +53,12 @@ public:
         return m_Applied && m_Applied->sameRunAs(settings);
     }
 
+    /// @brief True if playback controls would act: there are runs and they match @p settings.
+    [[nodiscard]] bool canDrive(const RunSettings& settings) const
+    {
+        return !m_Runs.empty() && settings.complete() && matches(settings);
+    }
+
     [[nodiscard]] bool computing()   const;
     [[nodiscard]] bool allReady()    const;
     [[nodiscard]] bool anyPlaying()  const;
