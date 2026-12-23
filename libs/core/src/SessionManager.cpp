@@ -34,7 +34,7 @@ SessionResult SessionManager::createSession(SortAlgorithmType type, const DataSe
     if (!algorithm)
         return { .session = nullptr, .error = SessionError::NoAlgorithm };
 
-    auto rng  = m_Seeds.createEngine(m_NextIndex++);
+    std::mt19937 rng{ m_Seed };
     auto data = sortrace::DataSetBuilder::buildShuffled<SortValue>(config, rng);
     if (data.empty())
         return { .session = nullptr, .error = SessionError::NoData };

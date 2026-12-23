@@ -12,7 +12,6 @@
 #include <sortrace/core/recording.hpp>
 #include <sortrace/core/statistics.hpp>
 #include <sortrace/data/data.hpp>
-#include <sortrace/data/seed.hpp>
 #include <sortrace/execution/session.hpp>
 #include <sortrace/replay/playback.hpp>
 
@@ -27,7 +26,6 @@ using SortSession       = sortrace::Session<SortValue>;
 using SortPlayback      = sortrace::Playback<SortValue>;
 using SortStatistics    = sortrace::Statistics;
 using DataSetConfig     = sortrace::DataSetConfig;
-using SeedProvider      = sortrace::SeedProvider;
 
 /// @brief Forwards sortrace's diagnostics to Vigil. Use it as the log sink for sessions and playbacks.
 [[nodiscard]] sortrace::LogSink vigilLogSink();
