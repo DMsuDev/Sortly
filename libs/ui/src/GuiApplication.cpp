@@ -74,7 +74,7 @@ GuiApplication::GuiApplication()
           const DataSetConfig config{
               .count    = settings.elementCount,
               .minCount = 1,
-              .maxCount = settings.elementCount
+              .maxCount = settings.elementCount,
           };
           return m_Sessions.createSession(type, config);
       })
@@ -114,7 +114,7 @@ bool GuiApplication::init()
         vigil::LogSystem::Init({
             .Main         = { .Name = "Sortly" },
             .ConsoleLevel = System::isDebugBuild() ? vigil::LogLevel::Trace
-                                                   : vigil::LogLevel::Info
+                                                   : vigil::LogLevel::Info,
         });
         vigil::CrashHandler::Install();
         ConsoleLog::instance().attach(); // Before the first message, so the console has them all.

@@ -12,6 +12,8 @@
 
 using namespace Sortly;
 
+namespace {
+
 class RunVisualsTest : public ::testing::Test
 {
 protected:
@@ -19,6 +21,8 @@ protected:
     static void SetUpTestSuite() { vigil::LogSystem::Init({ .Main = { .Name = "SortlyTests" } }); }
     static void TearDownTestSuite() { vigil::LogSystem::Shutdown(); }
 };
+
+} // namespace
 
 TEST_F(RunVisualsTest, BarsReachTheirSlotWithinOneStepDelay)
 {

@@ -19,7 +19,7 @@ enum class RunError
     TooLarge,        // Too many elements for the algorithm.
     AlgorithmFailed, // The algorithm threw while loading or stepping.
     PlaybackFailed,  // The computed operations could not be loaded into the playback.
-    Unknown          // The session could not be created for another reason.
+    Unknown,          // The session could not be created for another reason.
 };
 
 [[nodiscard]] constexpr std::string_view toString(RunError error) noexcept

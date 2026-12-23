@@ -77,7 +77,7 @@ constexpr float kLegendItemGap = 22.0f;
         { .label = "Swapping",  .color = ui::operationColor(sortrace::OperationType::Swap)    },
         { .label = "Mark",      .color = ui::operationColor(sortrace::OperationType::MarkSet) },
         { .label = "Sorted",    .color = palette::getColor(palette::Color::Success)           },
-    }};
+    }, };
 }
 
 [[nodiscard]] float legendWidth()

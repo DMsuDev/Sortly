@@ -16,7 +16,7 @@ enum class SessionError
 {
     None,
     NoAlgorithm, // sortrace has no algorithm for the requested type.
-    NoData       // The dataset came out empty.
+    NoData,       // The dataset came out empty.
 };
 
 struct SessionResult

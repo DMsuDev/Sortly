@@ -18,7 +18,7 @@ enum class ViewMode
     Single,
     Compare2,
     Compare3,
-    Compare4
+    Compare4,
 };
 
 [[nodiscard]] constexpr std::size_t slotCount(ViewMode mode)

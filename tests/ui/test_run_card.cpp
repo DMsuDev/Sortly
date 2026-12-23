@@ -78,9 +78,10 @@ protected:
     /// The only item of a narrow card that reacts to the pointer in its bottom right corner.
     bool moveToStatsButton()
     {
-        for (float y = kCardSize.y + 20.0f; y > kCardSize.y * 0.5f; y -= 4.0f)
+        // Upwards from just under the card to its middle, 4 px at a time.
+        for (int step = 0; step < 40; ++step)
         {
-            moveTo(ImVec2(kCardSize.x - 30.0f, y));
+            moveTo(ImVec2(kCardSize.x - 30.0f, kCardSize.y + 20.0f - 4.0f * static_cast<float>(step)));
             const ImGuiContext& context = *ImGui::GetCurrentContext();
             if (context.HoveredIdPreviousFrame != 0)
                 return true;

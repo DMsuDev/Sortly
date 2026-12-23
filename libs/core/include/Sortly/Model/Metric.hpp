@@ -17,11 +17,11 @@ namespace Sortly
         Swaps,
         Reads,
         Writes,
-        ComputeTime
+        ComputeTime,
     };
 
     inline constexpr std::array<Metric, 5> kMetrics = {
-        Metric::Comparisons, Metric::Swaps, Metric::Reads, Metric::Writes, Metric::ComputeTime};
+        Metric::Comparisons, Metric::Swaps, Metric::Reads, Metric::Writes, Metric::ComputeTime, };
 
     /// @brief Everything known about a metric. Adding one = a Metric value, a kMetrics entry and one
     /// row in Metric.cpp.

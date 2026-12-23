@@ -11,19 +11,19 @@ namespace {
 
 constexpr auto kKeyBindings = std::to_array<KeyBinding>({
     { .chord = ImGuiKey_Space, .command = AppCommand::TogglePlay, .label = "Space",
-      .action = "Play or pause every algorithm" },
+      .action = "Play or pause every algorithm", },
     { .chord = ImGuiKey_LeftArrow, .command = AppCommand::StepBack, .label = "Left",
-      .action = "Step back", .repeat = true },
+      .action = "Step back", .repeat = true, },
     { .chord = ImGuiKey_RightArrow, .command = AppCommand::StepForward, .label = "Right",
-      .action = "Step forward", .repeat = true },
+      .action = "Step forward", .repeat = true, },
     { .chord = ImGuiKey_R, .command = AppCommand::ResetAll, .label = "R", .action = "Rebuild the runs" },
     { .chord = ImGuiKey_N, .command = AppCommand::NewArray, .label = "N", .action = "New array" },
     { .chord = ImGuiKey_F11, .command = AppCommand::ToggleFullscreen, .label = "F11",
-      .action = "Toggle fullscreen" },
+      .action = "Toggle fullscreen", },
     { .chord = ImGuiKey_Z, .command = AppCommand::TogglePreview, .label = "Z", .action = "Toggle preview mode" },
     { .chord = ImGuiKey_Escape, .command = AppCommand::ExitPreview, .label = "Esc", .action = "Leave preview mode" },
     { .chord = ImGuiMod_Ctrl | ImGuiKey_GraveAccent, .command = AppCommand::ToggleConsole, .label = "Ctrl+`",
-      .action = "Open or close the console" },
+      .action = "Open or close the console", },
 });
 
 } // namespace

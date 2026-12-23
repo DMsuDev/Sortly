@@ -94,14 +94,14 @@ Rect initialFrame(int width, int height, float scale, const Rect& area)
 {
         Rect f{ .x=0, .y=0,
             .width=std::max(1, scaled(width, scale)),
-            .height=std::max(1, scaled(height, scale))
+            .height=std::max(1, scaled(height, scale)),
         };
     if (!area.valid())
         return f;
 
     const float fit = std::min({ 1.0f,
         static_cast<float>(areaLimit(area.width))  / static_cast<float>(f.width),
-        static_cast<float>(areaLimit(area.height)) / static_cast<float>(f.height) });
+        static_cast<float>(areaLimit(area.height)) / static_cast<float>(f.height), });
 
     f.width  = std::max(1, scaled(f.width,  fit));
     f.height = std::max(1, scaled(f.height, fit));

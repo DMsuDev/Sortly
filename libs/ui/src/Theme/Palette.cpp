@@ -41,7 +41,7 @@ constexpr std::array<ColorInfo, kColorCount> kColors{{
     { .id=Color::Slot1,               .name="slot-1",                .defaultValue={0.96f,  0.52f,  0.80f,  1.00f} },
     { .id=Color::Slot2,               .name="slot-2",                .defaultValue={0.31f,  0.86f,  0.75f,  1.00f} },
     { .id=Color::Slot3,               .name="slot-3",                .defaultValue={0.68f,  0.55f,  1.00f,  1.00f} },
-}};
+}, };
 
 // Every color listed once, in enum order, with a non-empty unique name.
 constexpr bool isTableValid()

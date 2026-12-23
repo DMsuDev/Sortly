@@ -25,7 +25,7 @@ using SortRecording     = sortrace::Recording<SortValue>;
 using SortSession       = sortrace::Session<SortValue>;
 using SortPlayback      = sortrace::Playback<SortValue>;
 using SortStatistics    = sortrace::Statistics;
-using DataSetConfig     = sortrace::DataSetConfig;
+using sortrace::DataSetConfig;
 
 /// @brief Forwards sortrace's diagnostics to Vigil. Use it as the log sink for sessions and playbacks.
 [[nodiscard]] sortrace::LogSink vigilLogSink();

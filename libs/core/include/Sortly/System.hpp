@@ -32,7 +32,7 @@ namespace Sortly::System {
     /// @brief OS version string (kernel release/version on Linux and macOS), or "Unknown".
     [[nodiscard]] std::string getOSVersion();
 
-    [[nodiscard]] std::string getArchitecture();
+    [[nodiscard]] std::string_view getArchitecture();
 
     [[nodiscard]] const std::string& getGPUVendor() noexcept;
     [[nodiscard]] const std::string& getGLRenderer() noexcept;

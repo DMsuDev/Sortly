@@ -201,7 +201,7 @@ TEST_F(MenuTest, ADisabledOptionPostsNothingAndSaysWhy)
     m_Menus = { { .label = "Tools",
                   .items = { { .label          = "Dev Tools",
                                .command        = { .id = AppCommand::ToggleConsole, .arg = {} },
-                               .disabledReason = "Work in progress", } } } };
+                               .disabledReason = "Work in progress", }, }, }, };
     frame();
     click(m_LastHeader);
     ASSERT_EQ(ImGui::GetCurrentContext()->OpenPopupStack.Size, 1);

@@ -292,7 +292,7 @@ void drawBody(const Run& run, const RunVisual* visual, const ImVec4& color)
     const ArrayPlotState plotState{
         .playback  = run.ready() ? &run.playback : nullptr,
         .motion    = visual ? &visual->motion : nullptr,
-        .sweep     = visual ? visual->sweepProgress() : 1.0f
+        .sweep     = visual ? visual->sweepProgress() : 1.0f,
     };
 
     arrayPlot("##Plot", run.currentData(), plotState, { .accentColor = color }, plot);

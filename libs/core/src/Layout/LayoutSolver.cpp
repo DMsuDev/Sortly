@@ -51,7 +51,7 @@ LayoutResult solveLayout(std::span<const PanelSpec> panels, const LayoutInput& i
         }
 
         result.tabBar = { .x = edge, .y = input.height - edge - kTabBarHeight * scale, .w = width,
-                          .h = kTabBarHeight * scale };
+                          .h = kTabBarHeight * scale, };
 
         const auto count = static_cast<std::size_t>(std::ranges::count_if(
             panels, [](const PanelSpec& panel) { return panel.region != Region::Top; }));

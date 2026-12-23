@@ -14,7 +14,7 @@ TEST(BarMotionTest, TracksSwapsAndResetsCleanlyOnStop)
     auto recording = std::make_shared<SortRecording>();
     recording->initial = { 30, 10, 20 };
     recording->operations = {
-        SortOperation{ .type = SortOperationType::Swap, .indexA = 0, .indexB = 1 }
+        SortOperation{ .type = SortOperationType::Swap, .indexA = 0, .indexB = 1 },
     };
 
     SortPlayback playback;
