@@ -4,6 +4,232 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Conventional Commits](https://www.conventionalcommits.org/) and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [0.7.0] - 2026-12-23
+
+### 🚀 Features
+
+- **branding**: Add vector brand sources and icon generator script ([9a007a5](https://github.com/DMsuDev/Sortly/commit/9a007a52aaab7110f46104375a7e51b07ac66263))
+
+- **core**: Add RAII GPU texture wrapper and embedded UI textures ([315b030](https://github.com/DMsuDev/Sortly/commit/315b030193f8e473b5ac86e30c78725b94d33f08))
+
+  Implement `ui::Texture` for decoding PNG buffers from memory into OpenGL/WebGL textures, embed `logo.png` into `Sortly::Core`, and bind texture lifecycle management to `GuiApplication` init and teardown.
+
+- **desktop**: Configure platform icons, bundle metadata, and WM classes ([6911efe](https://github.com/DMsuDev/Sortly/commit/6911efebcb098674a428c3ac43eb479373f6bb9d))
+
+  Embed window icons, add Windows `.rc` version/icon resources, configure macOS `.app` bundle properties, install Linux hicolor icons and `.desktop` entry, and set X11/Wayland app IDs in `Window`.
+
+- **web**: Add SVG/ICO favicons and Apple touch icon to HTML shell ([698b524](https://github.com/DMsuDev/Sortly/commit/698b52442e55555bb8430a30bfc513b3c1ea4fad))
+
+  Include generated multi-resolution favicons and iOS home-screen touch icon in `apps/web/public` and link them in `shell.html`.
+
+- **theme**: Fade between theme presets ([d26ec42](https://github.com/DMsuDev/Sortly/commit/d26ec42528d2a148e09b772f1a91c715ec124eb0))
+
+  Colors and sizes ease over 0.18 s. Automatic ImPlot colors switch at
+  once. Applying a theme directly cancels a running fade.
+
+- **controls**: Pick algorithms with colored chips ([d5a3a34](https://github.com/DMsuDev/Sortly/commit/d5a3a346b1e95d0a46ce7d79b8f13ebba775a27b))
+
+  Replaces the checkboxes. A selected chip takes the color of its run slot,
+  the same one its card and table column use.
+
+- **input**: Press N for a new array ([54d1d8f](https://github.com/DMsuDev/Sortly/commit/54d1d8f433ade6a2b7342bbc3f11479405a25b7b))
+
+- **ui**: Add a menu bar with View and Themes ([5638cc7](https://github.com/DMsuDev/Sortly/commit/5638cc7d79a189d4534078c725e0309759964bed))
+
+  View holds fullscreen and smooth bar motion, which had no control before.
+  Themes lists every theme, so picking one no longer means cycling the logo.
+  The identity row is shorter to give the panels their height back.
+
+- **layout**: Compute panel positions without ImGui ([db37986](https://github.com/DMsuDev/Sortly/commit/db37986f5262be101282c35febf43b2854da602f))
+
+  Panels declare a region and sizes; solveLayout() turns the list and the window size into rectangles, so the rules are tested without a window.
+
+- **ui**: Make the header a flat bar in two rows ([ca0a753](https://github.com/DMsuDev/Sortly/commit/ca0a753a04c906c0c1b7bdb4b99a28fba7740148))
+
+  The menu row is shaded and holds the window buttons, flush with the corner and as tall as the row. Brand, view selector and Fullscreen sit in the row below.
+
+- **menu**: Describe the menus as data ([748da68](https://github.com/DMsuDev/Sortly/commit/748da68227e39d76efb5928abce33da105b64df4))
+
+  buildMenus() returns View and Themes with the command each option runs, so the same list can feed a menu bar or a compact menu button.
+
+- **ui**: Give the menus the app's look ([c88fdba](https://github.com/DMsuDev/Sortly/commit/c88fdba80f389e0e402771a8fa180ea2ba622b68))
+
+  The menu bar is now drawn from buildMenus(), with a rounded highlight, a bordered popup, an icon column and the shortcut of each command.
+
+  Escape closes the open menu. ImGui only does that with keyboard navigation on, which the app leaves off.
+
+- **preview**: Hide the side panels with Z ([d7b5cba](https://github.com/DMsuDev/Sortly/commit/d7b5cba50c6281d729f5148375772a3c0b41619f))
+
+  Preview mode keeps the header and the charts. A one-row playback strip appears above the cards, since the column that held the buttons is gone.
+
+  Z and View > Preview mode toggle it, and Escape leaves it. An open menu or popup takes Escape first.
+
+- **ui**: Add a preview switch to the header ([64ca152](https://github.com/DMsuDev/Sortly/commit/64ca152a3b77d77d146dca9b3f6b8a6cf535fbd8))
+
+  The switch sits next to Fullscreen and shows whether preview mode is on. When the header gets tight it loses its label after the caption and the long view names.
+
+- **layout**: Show one panel at a time on narrow windows ([f13d61c](https://github.com/DMsuDev/Sortly/commit/f13d61cdc3f3251613bd4bfcbbe4a55e0a17c791))
+
+  At 640 wide or less, or below 500 tall, every panel takes the same place and a bottom bar switches between Visualizer, Settings and Summary. The playback strip moves above the cards there, as it does in preview mode.
+
+- **ui**: Fit the header in one row on narrow windows ([6f6f8b0](https://github.com/DMsuDev/Sortly/commit/6f6f8b0181f0a029bfc018122220d87ce396d0ad))
+
+  The row holds the logo, the view selector as 1 to 4, a menu button and the window buttons. The button opens the same menus as the bar, as one titled list. Preview mode is left out of it, since there are no side panels to hide.
+
+- **ui**: Stack the cards in one column on narrow windows ([1971eed](https://github.com/DMsuDev/Sortly/commit/1971eeda9f51bbb31c6ebe721b34462189b727e6))
+
+  The cards take one column and scroll on their own, so the title, the playback strip and the legend stay put. The window can now shrink to 390 by 640.
+
+  Below 900 wide the view selector could run into the preview switch; it now moves left when it has to.
+
+- **platform**: Let windows leave the main window ([9deb069](https://github.com/DMsuDev/Sortly/commit/9deb06902521ecc6566fa59918277b3aff00b4c9))
+
+  Dear ImGui can now open windows of its own outside the main one, except on Wayland. The main window only shows resize cursors while the pointer is really over it, and X11 windows get the Sortly icon.
+
+- **ui**: Add a tool window with the app's own header ([a20f9fb](https://github.com/DMsuDev/Sortly/commit/a20f9fbd2762e1052e0b30835bb06d4763d59909))
+
+  A tool window lives in an OS window of its own where the platform allows it, and floats inside the main one elsewhere. Its header shows the logo, the title, minimize and close, and reuses the button the main header draws.
+
+- **console**: Show the log in its own window ([d6022ed](https://github.com/DMsuDev/Sortly/commit/d6022eda71abe1a8433f2f47eaaf7bc5691766b9))
+
+  Ctrl+` opens it. It keeps the last 1000 lines with their time and level, filters by level and follows new lines unless you scroll up. While the main window is minimized the console stays on screen and keeps updating, with playback paused.
+
+- **ui**: Add settings, shortcuts and about windows ([1a5b165](https://github.com/DMsuDev/Sortly/commit/1a5b1658a044b0a7aa380b78bf44e557a2376a3b))
+
+  Ctrl+, opens the settings: speed, smooth bar motion and theme. The shortcuts window lists keyBindings(), so a new shortcut shows up there on its own; each one now says what it does. About shows the version, system and graphics driver.
+
+- **menu**: Add Tools and Help ([74ea8a2](https://github.com/DMsuDev/Sortly/commit/74ea8a28b7328814f486d1a954ef6b7d309332b0))
+
+  Tools opens the integrated console and the settings; Help opens the keyboard shortcuts and About. Dev Tools is listed but disabled, with "Work in progress" as its tooltip.
+
+- **layout**: Use the compact view up to tablet widths ([0b95832](https://github.com/DMsuDev/Sortly/commit/0b958326f2458c5449cc4e23672930924c38b974))
+
+  Up to 1160 wide the window shows one panel at a time, so the cards no longer give up height to the summary. Cards sit two per row when both stay readable and scroll instead of being clipped. The title makes room and the legend joins the playback buttons when it fits.
+
+- **preview**: Give the charts the window under a one-row header ([58bb2fa](https://github.com/DMsuDev/Sortly/commit/58bb2faf3390069c7a7a7dc235aae3f6d5970621))
+
+  Preview works at any size now. The header shrinks to one row with the switch and the menu button, and the title and tab bar go.
+
+- **theme**: Report why a theme cannot be added ([d646288](https://github.com/DMsuDev/Sortly/commit/d6462884d51d0a73b07256a937191b1506990d88))
+
+  importTheme() parses the file once, returns the theme's name or the reason it was turned down, and can keep a copy in a folder. Built-in themes cannot be replaced, and a missing or circular base is caught before the theme reaches the menu.
+
+- **platform**: Pick a theme file ([ca8e65c](https://github.com/DMsuDev/Sortly/commit/ca8e65c63a67fdeba4ef0b0e564d25b5a55e13f8))
+
+  Desktop opens the system's file dialog (GetOpenFileNameW on Windows, osascript on macOS, zenity or kdialog on Linux) and the web build uses the browser's file picker. Desktop also names the user folder where imported themes are kept.
+
+- **theme**: Import themes and keep them ([f5f2418](https://github.com/DMsuDev/Sortly/commit/f5f24186189df957cda4bd7f6a9066d951eed3fc))
+
+  Themes > Import theme, also in the settings, asks for a .json file, applies it and adds it to the menu. Desktop keeps a copy in the user's themes folder and loads it on the next start; on the web it lasts until the page reloads. A notice under the header says what happened.
+
+- **ui**: Use a 1 to 100 speed scale ([df78b31](https://github.com/DMsuDev/Sortly/commit/df78b313d42ef89875303c62cf361acf95e220b0))
+
+  Replaces the 0.25x to 64x multiplier with the scale of the sortrace web demo: about 8 steps per second at 1, about 10,000 at 100, starting at 45.
+
+### 🐛 Bug Fixes
+
+- **cards**: Increase kGlowRings to improve cornerGlow resolution ([cd8eebe](https://github.com/DMsuDev/Sortly/commit/cd8eebe808833175e90e3b4021fe34ca602968a2))
+
+- **system**: Convert paths to UTF-8 before logging or loading them ([26e5704](https://github.com/DMsuDev/Sortly/commit/26e5704954450aa8fefbb2b1503ba7bc3763bb20))
+
+- **summary**: Draw chart grid lines with the theme border color ([c0669f2](https://github.com/DMsuDev/Sortly/commit/c0669f23567a70280a14935fc51b5c3a1d8574b1))
+
+  The hard-coded translucent white was invisible on light themes.
+
+- **animation**: Settle bars within the step they move in ([c776af2](https://github.com/DMsuDev/Sortly/commit/c776af2c4faf49fef874b43352b5da4d7ca329dd))
+
+  The 0.45 step fraction was used as the easing time constant, so a bar
+  still had 11 % of its move left when the next step began.
+
+- **input**: Require exact modifiers for keyboard shortcuts ([18f9c03](https://github.com/DMsuDev/Sortly/commit/18f9c038c05491019e827432b9c78ce8945effa4))
+
+  Ctrl+R rebuilt the runs and Ctrl+Space toggled playback. Keys now live in
+  one table that input and tooltips share.
+
+- **core**: Handle every command in applyRunCommand ([74569ca](https://github.com/DMsuDev/Sortly/commit/74569caa173f3e5c6668373acec9fc83f58239b5))
+
+  Six commands added with the tool windows and theme import had no case. GCC and Clang treat that as an error under strict warnings, so the web distribution build did not compile.
+
+- **ui**: Center the compact menu icon ([787ff09](https://github.com/DMsuDev/Sortly/commit/787ff090254c16a41c8b7f7ec6f175812ca72692))
+
+  The theme's frame padding left less room than the icon needs, so ImGui pushed it to the right. The icon is now drawn centered over an empty button.
+
+### 🚜 Refactor
+
+- **ui**: Render brand logo texture with smooth hover scale in TopBarPanel ([5a2fe0b](https://github.com/DMsuDev/Sortly/commit/5a2fe0be97d663582c8c17ed2aba65b526c050ef))
+
+  Replace the placeholder glyph badge with the embedded brand logo, adding frame-rate independent exponential hover scaling and alpha highlighting, while organizing TopBarPanel layout constants and helpers.
+
+- **theme**: Apply theme values through a single snapshot ([23937bd](https://github.com/DMsuDev/Sortly/commit/23937bdeafcb50ed0b3e869a17a05baa392e7642))
+
+  Restoring the native style, registering handlers and exporting now share
+  capture() and apply().
+
+- **animation**: Ask the playback which bars are settled ([2c4c6c0](https://github.com/DMsuDev/Sortly/commit/2c4c6c0b1608933af3f7cf72ae54fbe8a1abc4b4))
+
+  RunVisuals rebuilt the same per-slot table that sortrace's Playback already
+  keeps behind isSettled().
+
+- **app**: Run every action through one command queue ([9dc11f5](https://github.com/DMsuDev/Sortly/commit/9dc11f5e9abc1aabc5121079de263c34ec6f3e13))
+
+  Buttons and keys post an AppCommand and GuiApplication runs it at the start
+  of the next frame. Panels now get a const RunController, so they cannot
+  change the runs behind its back.
+
+- **layout**: Place panels from a declared list ([fe82cdb](https://github.com/DMsuDev/Sortly/commit/fe82cdbc88d2dd7ed729b302f20148e3f6c97dc1))
+
+  Each panel is added with its region and sizes; panels no longer say where they go. The summary moves under the cards below 1100 px, the minimum window width drops to 900, and the header trims the caption and the view labels before they overlap. A resize from a corner no longer presses the window button under it.
+
+- **model**: Move formatCount out of the UI kit ([da2acfa](https://github.com/DMsuDev/Sortly/commit/da2acfa3fa0992ce92e5b6c6d10314b02292f2ba))
+
+  Metric formatting is logic and needed only this function from the drawing helpers. It now sits in Model/Format.hpp, so the core can be built without ImGui.
+
+- **ui**: Share one ImGui backend between desktop and web ([071448c](https://github.com/DMsuDev/Sortly/commit/071448c9fa41b43a8e018a55b682253f152045ec))
+
+  Both apps had a near copy of the same class. It now lives in Sortly::Ui, and the GLSL version, the windows that can leave the main one and the window icon are passed in as options.
+
+- **ui**: Remove the redundant settings window ([7b12343](https://github.com/DMsuDev/Sortly/commit/7b12343f51cdd1e3405332cc58b43b2fb0d02e25))
+
+  Its speed, smooth motion and theme controls are already in the side panel and the View and Themes menus. The menu option and the Ctrl+, shortcut go with it.
+
+### 🛠️ Build System
+
+- **deps**: Vendor stb_image v2.34 for in-memory image decoding ([c1230d6](https://github.com/DMsuDev/Sortly/commit/c1230d66e8784a853c2b595869796b02ccf1f40c))
+
+  Add single-header stb_image library and isolate its implementation in a dedicated static target (`Sortly::StbImage`) so strict compiler warnings on core targets do not affect third-party code.
+
+- **cmake**: Add binary and text asset embedding helpers ([c2a6811](https://github.com/DMsuDev/Sortly/commit/c2a68110f4bb42cf2243bf81fd66ea03948f2432))
+
+- **pre-commit**: Reorganize hook config and fix yamlfmt corruption ([bc55339](https://github.com/DMsuDev/Sortly/commit/bc55339e4d93614b1e321d834cec1433cd0a1509))
+
+- **imgui**: Switch to the docking variant of 1.91.9b ([25423ec](https://github.com/DMsuDev/Sortly/commit/25423ec7b7725ea4a41158fdb0b28a3b4cb1fc9c))
+
+  Only the docking variant can move windows outside the main one, which the console and settings windows need.
+
+  The library files come unmodified from the official v1.91.9b-docking tag.
+
+- Move the interface into Sortly::Ui ([4881ba0](https://github.com/DMsuDev/Sortly/commit/4881ba096cfdc9c52a630ecce7cdfd306b62819b))
+
+- Flag unhandled enum values on MSVC ([0e86141](https://github.com/DMsuDev/Sortly/commit/0e86141fc9a9c776d0c6039e9a049c87728d763b))
+
+  /W4 leaves C4062 off, so a missing switch case passed on Windows and broke only the GCC and Clang builds.
+
+### 🔧 Maintenance
+
+- **gitignore**: Ignore local AI tool files ([7ff62da](https://github.com/DMsuDev/Sortly/commit/7ff62da1884e7247422cc29885d00dcf1b82a311))
+
+- Split the tests by library ([ff0fa45](https://github.com/DMsuDev/Sortly/commit/ff0fa45a7e10d075a864c9585db10f4403a91e9b))
+
+  SortlyCoreTests links only Sortly::Core, so a logic test that reaches ImGui no longer compiles. Interface tests live in SortlyUiTests.
+
+- Build and test with the ci presets ([34f2159](https://github.com/DMsuDev/Sortly/commit/34f2159aaf87ba7dcd834c8d1e30b03837c429d6))
+
+  CI compiled without warnings as errors, so strict failures reached main unnoticed. Linux now builds with Clang 19 and clang-tidy and with GCC, Windows uses windows-vs-ci, and the web job builds the distribution preset that gets published.
+
+- Publish the web only after the tests pass ([b3197ae](https://github.com/DMsuDev/Sortly/commit/b3197aee0e1d50fae0793af853e44c13103120ec))
+
+  deploy-web.yml published every push to main on its own, whatever the tests said. Publishing is now the last job of the build workflow and needs every build and test job to succeed.
+
 ## [0.6.0] - 2026-12-11
 
 ### 🚀 Features
