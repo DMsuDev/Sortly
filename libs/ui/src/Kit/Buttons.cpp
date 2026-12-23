@@ -9,6 +9,7 @@
 #include "Sortly/Theme/UiTheme.hpp"
 
 #include <algorithm>
+#include <format>
 
 namespace Sortly::ui {
 
@@ -19,10 +20,11 @@ constexpr float kGlyphGap  = 8.0f;
 constexpr float kGlyphPadX = 14.0f;
 
 // chip metrics, measured from its left edge.
-constexpr float kChipDotX      = 14.0f;
-constexpr float kChipDotRadius = 4.0f;
-constexpr float kChipTextX     = 28.0f;
-constexpr float kChipPadRight  = 6.0f;
+constexpr float kChipDotX      = 18.0f;
+constexpr float kChipDotRadius = 9.0f;
+constexpr float kChipTextX     = 35.0f;
+constexpr float kChipPadRight  = 10.0f;
+constexpr float kChipDetailGap = 6.0f;
 
 // toggleSwitch metrics.
 constexpr float kSwitchWidth  = 34.0f;
@@ -69,12 +71,17 @@ bool iconButton(const char* label, const ImVec2& size, ButtonKind kind, ImFont* 
     return ImGui::Button(label, size);
 }
 
-bool chip(const char* label, const ImVec4& accent, bool selected, const ImVec2& size)
+bool chip(const char* label, std::string_view detail, int badge, const ImVec4& accent, const ImVec2& size)
 {
-    const ScopedColor base   (ImGuiCol_Button,        palette::withAlpha(accent, selected ? 0.18f : 0.06f));
-    const ScopedColor hovered(ImGuiCol_ButtonHovered, palette::withAlpha(accent, selected ? 0.26f : 0.14f));
-    const ScopedColor active (ImGuiCol_ButtonActive,  palette::withAlpha(accent, 0.32f));
-    const ScopedColor border (ImGuiCol_Border,        palette::withAlpha(accent, selected ? 0.8f : 0.0f));
+    const bool    selected = badge > 0;
+    const ImVec4& muted    = palette::getColor(palette::Color::Muted);
+
+    const ScopedColor base   (ImGuiCol_Button,        selected ? palette::withAlpha(accent, 0.16f)
+                                                               : palette::getColor(palette::Color::SurfaceHi));
+    const ScopedColor hovered(ImGuiCol_ButtonHovered, palette::withAlpha(selected ? accent : muted, selected ? 0.24f : 0.14f));
+    const ScopedColor active (ImGuiCol_ButtonActive,  palette::withAlpha(selected ? accent : muted, selected ? 0.32f : 0.22f));
+    const ScopedColor border (ImGuiCol_Border,        selected ? palette::withAlpha(accent, 0.8f)
+                                                               : palette::getColor(palette::Color::CardBorder));
 
     // A native button keeps keyboard focus, hover and the disabled state; only its content is custom.
     ImGui::PushID(label);
@@ -87,10 +94,38 @@ bool chip(const char* label, const ImVec4& accent, bool selected, const ImVec2& 
     const ImVec2 max  = ImGui::GetItemRectMax();
     const float  midY = (min.y + max.y) * 0.5f;
 
-    ImDrawList* dl = ImGui::GetWindowDrawList();
-    dl->AddCircleFilled(ImVec2(min.x + scaled(kChipDotX), midY), scaled(kChipDotRadius),
-                        ImGui::GetColorU32(palette::withAlpha(accent, selected ? 1.0f : 0.45f)));
-    dl->PushClipRect(min, ImVec2(max.x - scaled(kChipPadRight), max.y), true);
+    // ImGui::GetColorU32 applies the current alpha, so a disabled row fades as a whole.
+    ImDrawList*  dl = ImGui::GetWindowDrawList();
+    const ImVec2 dot(min.x + scaled(kChipDotX), midY);
+    float        detailX = max.x - scaled(kChipPadRight);
+    {
+        const ScopedFont font(fonts::Label);
+        if (selected)
+        {
+            char number[12];
+            const auto [out, _] = std::format_to_n(number, sizeof(number) - 1, "{}", badge);
+            *out = '\0';
+
+            const ImVec2 numberSize = ImGui::CalcTextSize(number);
+            dl->AddCircleFilled(dot, scaled(kChipDotRadius), ImGui::GetColorU32(accent));
+            dl->AddText(ImVec2(dot.x - numberSize.x * 0.5f, dot.y - numberSize.y * 0.5f),
+                        ImGui::GetColorU32(palette::getColor(palette::Color::OnAccent)), number);
+        }
+        else
+        {
+            dl->AddCircle(dot, scaled(kChipDotRadius),
+                          ImGui::GetColorU32(palette::getColor(palette::Color::TextDim)), 0, scaled(1.5f));
+        }
+
+        const ImVec2 detailSize = calcTextSize(detail);
+        detailX -= detailSize.x;
+        if (!detail.empty())
+            dl->AddText(ImVec2(detailX, midY - detailSize.y * 0.5f),
+                        ImGui::GetColorU32(palette::getColor(palette::Color::TextDim)),
+                        detail.data(), detail.data() + detail.size());
+    }
+
+    dl->PushClipRect(min, ImVec2(detailX - scaled(kChipDetailGap), max.y), true);
     dl->AddText(ImVec2(min.x + scaled(kChipTextX), midY - ImGui::GetTextLineHeight() * 0.5f),
                 ImGui::GetColorU32(ImGuiCol_Text), label);
     dl->PopClipRect();

@@ -11,6 +11,7 @@
 
 #include "Sortly/Model/RunComparison.hpp"
 #include "Sortly/Kit/Scoped.hpp"
+#include "Sortly/Kit/Scroll.hpp"
 #include "Sortly/Kit/Text.hpp"
 
 #include <imgui.h>
@@ -256,8 +257,10 @@ void SummaryPanel::draw(UiContext& ctx)
 
     ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ui::scaled(16.0f, 14.0f));
     ImGui::BeginChild("Summary", ImVec2(ctx.width, ctx.height),
-                      ImGuiChildFlags_Borders | ImGuiChildFlags_AlwaysUseWindowPadding);
+                      ImGuiChildFlags_Borders | ImGuiChildFlags_AlwaysUseWindowPadding,
+                      ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse);
     ImGui::PopStyleVar();
+    ui::beginScrollArea("##Scroll");
 
     ui::sectionLabel(ICON_LIST, "STATISTICS SUMMARY");
     ImGui::Spacing();
@@ -287,6 +290,7 @@ void SummaryPanel::draw(UiContext& ctx)
     ImGui::Spacing();
     drawWinner(runs, stats);
 
+    ImGui::EndChild(); // Scroll area
     ImGui::EndChild();
 }
 

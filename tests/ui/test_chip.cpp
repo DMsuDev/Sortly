@@ -32,8 +32,8 @@ protected:
         ImGui::SetNextWindowPos(ImVec2(0.0f, 0.0f));
         ImGui::SetNextWindowSize(ImVec2(400.0f, 200.0f));
         ImGui::Begin("Test");
-        const bool pressed = Sortly::ui::chip("Bubble Sort", ImVec4(0.4f, 0.65f, 1.0f, 1.0f), false,
-                                              ImVec2(200.0f, 30.0f));
+        const bool pressed = Sortly::ui::chip("Bubble Sort", "O(n log n)", 1, ImVec4(0.4f, 0.65f, 1.0f, 1.0f),
+                                              ImVec2(200.0f, 38.0f));
         m_Min = ImGui::GetItemRectMin();
         m_Max = ImGui::GetItemRectMax();
         ImGui::End();
@@ -51,7 +51,7 @@ TEST_F(ChipTest, FillsTheGivenSizeAndReportsOneClick)
 {
     frame();
     EXPECT_FLOAT_EQ(m_Max.x - m_Min.x, 200.0f);
-    EXPECT_FLOAT_EQ(m_Max.y - m_Min.y, 30.0f);
+    EXPECT_FLOAT_EQ(m_Max.y - m_Min.y, 38.0f);
 
     ImGuiIO& io = ImGui::GetIO();
     io.AddMousePosEvent((m_Min.x + m_Max.x) * 0.5f, (m_Min.y + m_Max.y) * 0.5f);

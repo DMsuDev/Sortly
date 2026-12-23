@@ -23,11 +23,14 @@ namespace Sortly {
 
 namespace {
 
+constexpr float kAlgorithmRowHeight = 38.0f;
+constexpr float kAlgorithmRowGap    = 8.0f;
+
 void sectionSeparator()
 {
-    ImGui::Dummy(ImVec2(0.0f, ui::scaled(2.0f)));
+    ImGui::Dummy(ImVec2(0.0f, ui::scaled(6.0f)));
     ImGui::Separator();
-    ImGui::Dummy(ImVec2(0.0f, ui::scaled(2.0f)));
+    ImGui::Dummy(ImVec2(0.0f, ui::scaled(6.0f)));
 }
 
 /// @return True if the selection changed.
@@ -41,6 +44,8 @@ bool drawAlgorithmList(RunSettings& settings)
     }
     ImGui::Spacing();
 
+    ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing,
+                        ImVec2(ImGui::GetStyle().ItemSpacing.x, ui::scaled(kAlgorithmRowGap)));
     bool changed = false;
     for (const auto& info : sortrace::algorithms())
     {
@@ -49,19 +54,20 @@ bool drawAlgorithmList(RunSettings& settings)
         // With several slots, a full selection must be released before another algorithm can join.
         const bool locked = !selected && settings.algorithms.size() >= settings.capacity() && settings.capacity() > 1;
 
-        const ImVec4 accent = selected
-            ? ui::palette::getSlotColor(static_cast<std::size_t>(found - settings.algorithms.begin()))
-            : ui::palette::getColor(ui::palette::Color::Muted);
+        const auto slot  = static_cast<std::size_t>(found - settings.algorithms.begin());
+        const int  badge = selected ? static_cast<int>(slot) + 1 : 0;
 
         ImGui::BeginDisabled(locked);
         char label[128];
         const auto [out, _] = std::format_to_n(label, sizeof(label) - 1, "{}", info.meta.name);
         *out = '\0';
 
-        if (ui::chip(label, accent, selected, ImVec2(-1.0f, ImGui::GetFrameHeight())))
+        if (ui::chip(label, info.meta.complexity, badge, ui::palette::getSlotColor(slot),
+                     ImVec2(-1.0f, ui::scaled(kAlgorithmRowHeight))))
             changed |= settings.toggle(info.type);
         ImGui::EndDisabled();
     }
+    ImGui::PopStyleVar();
 
     if (!settings.complete())
     {
@@ -135,7 +141,7 @@ void ControlsPanel::draw(UiContext& ctx)
 
     // The settings scroll; the playback controls stay pinned below them. The footer height is the
     // one measured on the previous frame, so the scrolling area never overlaps it.
-    ImGui::BeginChild("##Settings", ImVec2(0.0f, -m_FooterHeight), ImGuiChildFlags_None);
+    ui::beginScrollArea("##Settings", -m_FooterHeight);
     changed |= drawAlgorithmList(settings);
     sectionSeparator();
     changed |= drawArraySettings(settings, ctx.state);
