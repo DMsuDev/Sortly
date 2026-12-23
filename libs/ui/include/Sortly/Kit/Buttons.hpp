@@ -25,9 +25,9 @@ bool iconButton(const char* label, const ImVec2& size, ButtonKind kind = ButtonK
 
 /// @brief Selectable row: a circle, a name and a short detail on the right.
 /// @param label Visible text, also the ID.
-/// @param badge Number shown in the filled circle of a selected row; 0 means not selected.
+/// @param selected Fills the circle and outlines the row.
 /// @param accent Colors the circle, fill and outline of a selected row.
-bool chip(const char* label, std::string_view detail, int badge, const ImVec4& accent, const ImVec2& size);
+bool chip(const char* label, std::string_view detail, bool selected, const ImVec4& accent, const ImVec2& size);
 
 /// @brief Width a pill with @p label and @p icon needs; use it to size and align the button.
 [[nodiscard]] float pillButtonWidth(std::string_view label, std::string_view icon);

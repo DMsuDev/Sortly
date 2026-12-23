@@ -9,7 +9,6 @@
 #include "Sortly/Theme/UiTheme.hpp"
 
 #include <algorithm>
-#include <format>
 
 namespace Sortly::ui {
 
@@ -71,10 +70,9 @@ bool iconButton(const char* label, const ImVec2& size, ButtonKind kind, ImFont* 
     return ImGui::Button(label, size);
 }
 
-bool chip(const char* label, std::string_view detail, int badge, const ImVec4& accent, const ImVec2& size)
+bool chip(const char* label, std::string_view detail, bool selected, const ImVec4& accent, const ImVec2& size)
 {
-    const bool    selected = badge > 0;
-    const ImVec4& muted    = palette::getColor(palette::Color::Muted);
+    const ImVec4& muted = palette::getColor(palette::Color::Muted);
 
     const ScopedColor base   (ImGuiCol_Button,        selected ? palette::withAlpha(accent, 0.16f)
                                                                : palette::getColor(palette::Color::SurfaceHi));
@@ -101,21 +99,10 @@ bool chip(const char* label, std::string_view detail, int badge, const ImVec4& a
     {
         const ScopedFont font(fonts::Label);
         if (selected)
-        {
-            char number[12];
-            const auto [out, _] = std::format_to_n(number, sizeof(number) - 1, "{}", badge);
-            *out = '\0';
-
-            const ImVec2 numberSize = ImGui::CalcTextSize(number);
             dl->AddCircleFilled(dot, scaled(kChipDotRadius), ImGui::GetColorU32(accent));
-            dl->AddText(ImVec2(dot.x - numberSize.x * 0.5f, dot.y - numberSize.y * 0.5f),
-                        ImGui::GetColorU32(palette::getColor(palette::Color::OnAccent)), number);
-        }
         else
-        {
             dl->AddCircle(dot, scaled(kChipDotRadius),
                           ImGui::GetColorU32(palette::getColor(palette::Color::TextDim)), 0, scaled(1.5f));
-        }
 
         const ImVec2 detailSize = calcTextSize(detail);
         detailX -= detailSize.x;

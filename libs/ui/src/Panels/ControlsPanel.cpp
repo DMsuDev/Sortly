@@ -54,15 +54,14 @@ bool drawAlgorithmList(RunSettings& settings)
         // With several slots, a full selection must be released before another algorithm can join.
         const bool locked = !selected && settings.algorithms.size() >= settings.capacity() && settings.capacity() > 1;
 
-        const auto slot  = static_cast<std::size_t>(found - settings.algorithms.begin());
-        const int  badge = selected ? static_cast<int>(slot) + 1 : 0;
+        const auto slot = static_cast<std::size_t>(found - settings.algorithms.begin());
 
         ImGui::BeginDisabled(locked);
         char label[128];
         const auto [out, _] = std::format_to_n(label, sizeof(label) - 1, "{}", info.meta.name);
         *out = '\0';
 
-        if (ui::chip(label, info.meta.complexity, badge, ui::palette::getSlotColor(slot),
+        if (ui::chip(label, info.meta.complexity, selected, ui::palette::getSlotColor(slot),
                      ImVec2(-1.0f, ui::scaled(kAlgorithmRowHeight))))
             changed |= settings.toggle(info.type);
         ImGui::EndDisabled();
