@@ -16,6 +16,10 @@ namespace Sortly::ui {
 /// @param visual Optional visual data for the run; may be nullptr.
 void drawRunCard(std::size_t slot, const Run& run, const RunVisual* visual, const ImVec2& size);
 
+/// @brief Whether a card body of this size (scaled pixels) has room for the statistics column
+/// without squeezing the plot. Otherwise the statistics open from a button in the footer.
+[[nodiscard]] bool statsFitBeside(const ImVec2& body);
+
 /// @brief Tallest height a card of this width can use before its plot would grow taller than wide.
 /// VisualizationPanel uses it to cap the card instead of leaving empty space below it.
 [[nodiscard]] float maxUsefulCardHeight(float cardWidth);

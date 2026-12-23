@@ -17,7 +17,6 @@
 #include <imgui.h>
 
 #include <algorithm>
-#include <cmath>
 #include <format>
 #include <string>
 #include <string_view>
@@ -33,16 +32,14 @@ constexpr float kHeaderHeight      = 32.0f;
 constexpr float kStatsWidth        = 112.0f;
 constexpr float kPlotGap           = 10.0f;
 constexpr float kFooterHeight      = 56.0f;
-constexpr float kInlineStatsHeight = 40.0f;
-constexpr float kInlineMinCell     = 84.0f;
 constexpr float kMinPlotWidth      = 80.0f;
 constexpr float kMinPlotHeight     = 60.0f;
-constexpr float kViablePlotWidth   = 200.0f;
-constexpr float kViablePlotHeight  = 110.0f;
-constexpr float kIdealPlotAspect   = 1.7f;
+constexpr float kViablePlotWidth   = 260.0f; // Smaller next to the column, the plot looks squeezed.
+constexpr float kViablePlotHeight  = 140.0f; // Shorter, the column loses its last rows.
 constexpr float kMinPlotAspect     = 1.35f;
-constexpr float kInfoButtonSize    = 20.0f;
+constexpr float kStatsButtonHeight = 20.0f;
 constexpr float kStatsPopupWidth   = 200.0f;
+constexpr float kStatsButtonWidth  = 62.0f;
 constexpr float kMinTextGap        = 8.0f;
 
 struct StateTag
@@ -147,41 +144,6 @@ void drawHeader(std::size_t slot, const Run& run, const RunVisual* visual, const
 // Responsive body
 // ---------------------------------------------------------------------------
 
-enum class StatsLayout { Side, Inline, Compact };
-
-struct BodyLayout
-{
-    StatsLayout stats{};
-    ImVec2      plot{ 0.0f, 0.0f };
-};
-
-[[nodiscard]] BodyLayout chooseLayout(const ImVec2& avail)
-{
-    const float inlineH = scaled(kInlineStatsHeight) + ImGui::GetStyle().ItemSpacing.y;
-
-    const ImVec2 side(std::max(scaled(kMinPlotWidth),  avail.x - scaled(kStatsWidth) - scaled(kPlotGap)),
-                      std::max(scaled(kMinPlotHeight), avail.y - scaled(kFooterHeight)));
-    const ImVec2 below(std::max(scaled(kMinPlotWidth),  avail.x),
-                       std::max(scaled(kMinPlotHeight), avail.y - scaled(kFooterHeight) - inlineH));
-
-    const auto viable   = [](const ImVec2& p) { return p.x >= scaled(kViablePlotWidth) && p.y >= scaled(kViablePlotHeight); };
-    const auto distance = [](const ImVec2& p) { return std::abs(std::log(p.x / p.y / kIdealPlotAspect)); };
-
-    const bool sideOk  = viable(side);
-    const bool belowOk = viable(below);
-
-    if (sideOk && (!belowOk || distance(side) <= distance(below)))
-        return { .stats = StatsLayout::Side, .plot = side };
-    if (belowOk)
-        return { .stats = StatsLayout::Inline, .plot = below };
-
-    return {
-        .stats = StatsLayout::Compact,
-        .plot  = ImVec2(std::max(scaled(kMinPlotWidth),  avail.x),
-                        std::max(scaled(kMinPlotHeight), avail.y - scaled(kFooterHeight)))
-    };
-}
-
 void drawStatsColumn(const Run& run, float height)
 {
     ImGui::BeginChild("##Stats", ImVec2(scaled(kStatsWidth), height), ImGuiChildFlags_None,
@@ -206,37 +168,6 @@ void drawStatsColumn(const Run& run, float height)
     ImGui::EndChild();
 }
 
-void drawStatsInline(const Run& run)
-{
-    const float width   = ImGui::GetContentRegionAvail().x;
-    const auto  columns = std::clamp<std::size_t>(static_cast<std::size_t>(width / scaled(kInlineMinCell)), 1uz, kMetrics.size());
-    const float cellW   = width / static_cast<float>(columns);
-
-    const ImVec2 origin = ImGui::GetCursorScreenPos();
-    ImDrawList*  dl     = ImGui::GetWindowDrawList();
-
-    for (std::size_t i = 0uz; i < columns; ++i)
-    {
-        const Metric      metric = kMetrics[i];
-        const std::string value  = metricText(run, metric);
-        const float       x      = origin.x + cellW * static_cast<float>(i);
-
-        float captionH = 0.0f;
-        {
-            const ScopedFont font(fonts::Label);
-            dl->AddText(ImVec2(x, origin.y), palette::getColorU32(palette::Color::Muted), metricShortLabel(metric));
-            captionH = ImGui::GetTextLineHeight();
-        }
-
-        {
-            const ScopedFont font(fonts::Body);
-            dl->AddText(ImVec2(x, origin.y + captionH), palette::getColorU32(palette::Color::TextBright), value.c_str());
-        }
-    }
-
-    ImGui::Dummy(ImVec2(width, scaled(kInlineStatsHeight)));
-}
-
 void drawStatsContent(const Run& run)
 {
     {
@@ -256,20 +187,20 @@ void drawStatsContent(const Run& run)
 void drawStatsButton(const Run& run, const ImVec4& color)
 {
     constexpr const char* kPopupId = "##StatsPopup";
-    const float size = scaled(kInfoButtonSize);
+    const ImVec2 size = scaled(kStatsButtonWidth, kStatsButtonHeight);
 
-    ImGui::SameLine(ImGui::GetContentRegionMax().x - size);
+    ImGui::SameLine(ImGui::GetContentRegionMax().x - size.x);
 
     bool clicked = false;
     {
-        const ScopedColor bg    (ImGuiCol_Button,        ImVec4(0.0f, 0.0f, 0.0f, 0.0f));
+        const ScopedColor bg    (ImGuiCol_Button,        palette::withAlpha(color, 0.12f));
         const ScopedColor hover (ImGuiCol_ButtonHovered, palette::withAlpha(color, 0.18f));
         const ScopedColor active(ImGuiCol_ButtonActive,  palette::withAlpha(color, 0.30f));
         const ScopedColor text  (ImGuiCol_Text,          color);
         const ScopedFont  font  (fonts::Label);
 
         ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, ImVec2(0.0f, 0.0f));
-        clicked = ImGui::Button(ICON_INFO "##StatsButton", ImVec2(size, size));
+        clicked = ImGui::Button(ICON_INFO " Stats##StatsButton", size);
         ImGui::PopStyleVar();
     }
 
@@ -353,7 +284,10 @@ void drawFooter(const Run& run, const ImVec4& color, bool compact)
 
 void drawBody(const Run& run, const RunVisual* visual, const ImVec4& color)
 {
-    const BodyLayout layout = chooseLayout(ImGui::GetContentRegionAvail());
+    const ImVec2 avail  = ImGui::GetContentRegionAvail();
+    const bool   beside = statsFitBeside(avail);
+    const ImVec2 plot(std::max(scaled(kMinPlotWidth),  beside ? avail.x - scaled(kStatsWidth + kPlotGap) : avail.x),
+                      std::max(scaled(kMinPlotHeight), avail.y - scaled(kFooterHeight)));
 
     const ArrayPlotState plotState{
         .playback  = run.ready() ? &run.playback : nullptr,
@@ -361,22 +295,15 @@ void drawBody(const Run& run, const RunVisual* visual, const ImVec4& color)
         .sweep     = visual ? visual->sweepProgress() : 1.0f
     };
 
-    arrayPlot("##Plot", run.currentData(), plotState, { .accentColor = color }, layout.plot);
+    arrayPlot("##Plot", run.currentData(), plotState, { .accentColor = color }, plot);
 
-    switch (layout.stats)
+    if (beside)
     {
-        case StatsLayout::Side:
-            ImGui::SameLine(0.0f, scaled(kPlotGap));
-            drawStatsColumn(run, layout.plot.y);
-            break;
-        case StatsLayout::Inline:
-            drawStatsInline(run);
-            break;
-        case StatsLayout::Compact:
-            break;
+        ImGui::SameLine(0.0f, scaled(kPlotGap));
+        drawStatsColumn(run, plot.y);
     }
 
-    drawFooter(run, color, layout.stats == StatsLayout::Compact);
+    drawFooter(run, color, !beside);
 }
 
 void drawError(std::string_view message)
@@ -390,6 +317,12 @@ void drawError(std::string_view message)
 }
 
 } // namespace
+
+bool statsFitBeside(const ImVec2& body)
+{
+    return body.x - scaled(kStatsWidth + kPlotGap) >= scaled(kViablePlotWidth)
+        && body.y - scaled(kFooterHeight) >= scaled(kViablePlotHeight);
+}
 
 void drawRunCard(std::size_t slot, const Run& run, const RunVisual* visual, const ImVec2& size)
 {
@@ -423,7 +356,7 @@ void drawRunCard(std::size_t slot, const Run& run, const RunVisual* visual, cons
 float maxUsefulCardHeight(float cardWidth)
 {
     const float plotW  = cardWidth - 2.0f * scaled(kCardPaddingX);
-    const float chrome = 2.0f * scaled(kCardPaddingY) + scaled(kHeaderHeight) + scaled(kFooterHeight) + scaled(kInlineStatsHeight);
+    const float chrome = 2.0f * scaled(kCardPaddingY) + scaled(kHeaderHeight) + scaled(kFooterHeight);
     return plotW / kMinPlotAspect + chrome;
 }
 

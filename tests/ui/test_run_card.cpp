@@ -1,0 +1,151 @@
+// Copyright (c) 2026 Dayron Mustelier (@DMsuDev)
+// SPDX-License-Identifier: MIT
+
+#include "Sortly/Widgets/RunCard.hpp"
+#include "Sortly/SessionManager.hpp"
+
+#include <vigil/logging/log_system.h>
+
+#include <imgui.h>
+#include <imgui_internal.h>
+#include <implot.h>
+
+#include <gtest/gtest.h>
+
+using namespace Sortly;
+using Sortly::ui::statsFitBeside;
+
+namespace {
+
+// Narrow enough for the statistics to be behind the footer button.
+constexpr ImVec2 kCardSize(300.0f, 300.0f);
+
+class RunCardStatsButtonTest : public ::testing::Test
+{
+protected:
+    // Sessions log, and Vigil asserts in Debug when it is not initialized.
+    static void SetUpTestSuite() { vigil::LogSystem::Init({ .Main = { .Name = "SortlyTests" } }); }
+    static void TearDownTestSuite() { vigil::LogSystem::Shutdown(); }
+
+    void SetUp() override
+    {
+        ImGui::CreateContext();
+        ImPlot::CreateContext();
+        ImGuiIO& io    = ImGui::GetIO();
+        io.IniFilename = nullptr;
+        io.DisplaySize = ImVec2(1280.0f, 720.0f);
+        unsigned char* pixels = nullptr;
+        int width  = 0;
+        int height = 0;
+        io.Fonts->GetTexDataAsRGBA32(&pixels, &width, &height);
+
+        m_Run.session = m_Sessions.createSession(SortAlgorithmType::BubbleSort, DataSetConfig{ .count = 16 }).session;
+    }
+
+    void TearDown() override
+    {
+        ImPlot::DestroyContext();
+        ImGui::DestroyContext();
+    }
+
+    void frame()
+    {
+        ImGui::NewFrame();
+        ImGui::SetNextWindowPos(ImVec2(0.0f, 0.0f));
+        ImGui::SetNextWindowSize(ImVec2(600.0f, 500.0f));
+        ImGui::Begin("Test");
+        ui::drawRunCard(0, m_Run, nullptr, kCardSize);
+        ImGui::End();
+        ImGui::Render();
+    }
+
+    void moveTo(const ImVec2& position)
+    {
+        ImGui::GetIO().AddMousePosEvent(position.x, position.y);
+        frame();
+        frame();
+    }
+
+    void click()
+    {
+        ImGui::GetIO().AddMouseButtonEvent(ImGuiMouseButton_Left, true);
+        frame();
+        ImGui::GetIO().AddMouseButtonEvent(ImGuiMouseButton_Left, false);
+        frame();
+        frame();
+    }
+
+    /// The only item of a narrow card that reacts to the pointer in its bottom right corner.
+    bool moveToStatsButton()
+    {
+        for (float y = kCardSize.y + 20.0f; y > kCardSize.y * 0.5f; y -= 4.0f)
+        {
+            moveTo(ImVec2(kCardSize.x - 30.0f, y));
+            const ImGuiContext& context = *ImGui::GetCurrentContext();
+            if (context.HoveredIdPreviousFrame != 0)
+                return true;
+        }
+        return false;
+    }
+
+    static bool popupOpen() { return !ImGui::GetCurrentContext()->OpenPopupStack.empty(); }
+
+    static bool tooltipShown()
+    {
+        for (const ImGuiWindow* window : ImGui::GetCurrentContext()->Windows)
+            if (window->WasActive && (window->Flags & ImGuiWindowFlags_Tooltip) != 0)
+                return true;
+        return false;
+    }
+
+    SessionManager m_Sessions;
+    Sortly::Run    m_Run;
+};
+
+} // namespace
+
+TEST(RunCardTest, ARoomyCardShowsItsStatisticsBesideThePlot)
+{
+    EXPECT_TRUE(statsFitBeside(ImVec2(500.0f, 260.0f)));
+}
+
+TEST(RunCardTest, ANarrowCardPutsItsStatisticsBehindAButton)
+{
+    // The plot would be left with about 200 px next to the column.
+    EXPECT_FALSE(statsFitBeside(ImVec2(330.0f, 260.0f)));
+}
+
+TEST(RunCardTest, AShortCardPutsItsStatisticsBehindAButton)
+{
+    // The column would be cut before its last row.
+    EXPECT_FALSE(statsFitBeside(ImVec2(500.0f, 180.0f)));
+}
+
+TEST_F(RunCardStatsButtonTest, HoveringShowsTheStatisticsUntilThePointerLeaves)
+{
+    frame();
+    ASSERT_TRUE(moveToStatsButton());
+
+    // The tooltip waits a short delay before it appears.
+    for (int i = 0; i < 60; ++i)
+        frame();
+    EXPECT_TRUE(tooltipShown());
+
+    moveTo(ImVec2(500.0f, 400.0f));
+    frame();
+    EXPECT_FALSE(tooltipShown());
+}
+
+TEST_F(RunCardStatsButtonTest, ClickingKeepsTheStatisticsOpenUntilAClickElsewhere)
+{
+    frame();
+    ASSERT_TRUE(moveToStatsButton());
+    click();
+    EXPECT_TRUE(popupOpen());
+
+    moveTo(ImVec2(500.0f, 400.0f));
+    EXPECT_TRUE(popupOpen());
+
+    click();
+    EXPECT_FALSE(popupOpen());
+}
