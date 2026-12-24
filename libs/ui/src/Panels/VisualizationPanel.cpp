@@ -80,6 +80,7 @@ struct LegendItem
 constexpr float kLegendDot     = 5.0f;
 constexpr float kLegendTextGap = 8.0f;
 constexpr float kLegendItemGap = 22.0f;
+constexpr float kScaleWidth    = 64.0f; // The color ramp of the heatmap.
 
 [[nodiscard]] std::array<LegendItem, 4> legendItems()
 {
@@ -91,16 +92,49 @@ constexpr float kLegendItemGap = 22.0f;
     }, };
 }
 
-[[nodiscard]] float legendWidth()
+/// @param scale Also counts the color scale of the heatmap.
+[[nodiscard]] float legendWidth(bool scale)
 {
     const ui::ScopedFont font(ui::fonts::Label);
     float width = -ui::scaled(kLegendItemGap);
     for (const LegendItem& item : legendItems())
         width += ui::scaled(kLegendDot * 2.0f + kLegendTextGap + kLegendItemGap) + ImGui::CalcTextSize(item.label).x;
+    if (scale)
+        width += ui::scaled(kLegendItemGap + kScaleWidth + kLegendTextGap * 2.0f) +
+                 ImGui::CalcTextSize("Low").x + ImGui::CalcTextSize("High").x;
     return width;
 }
 
-void drawLegend()
+// Which color stands for a low value and which for a high one, after the legend.
+void drawColorScale()
+{
+    const ImVec4& muted = palette::getColor(palette::Color::Muted);
+    const float   gap   = ui::scaled(kLegendTextGap);
+
+    ImGui::SameLine(0.0f, ui::scaled(kLegendItemGap));
+    ImGui::TextColored(muted, "Low");
+    ImGui::SameLine(0.0f, gap);
+
+    const ImVec2 pos    = ImGui::GetCursorScreenPos();
+    const float  line   = ImGui::GetTextLineHeight();
+    const float  half   = ui::scaled(kScaleWidth) * 0.5f;
+    const float  top    = pos.y + line * 0.5f - ui::scaled(kLegendDot);
+    const float  bottom = pos.y + line * 0.5f + ui::scaled(kLegendDot);
+    const ImU32  low    = palette::getColorU32(palette::Color::HeatLow);
+    const ImU32  middle = palette::getColorU32(palette::Color::HeatMid);
+    const ImU32  high   = palette::getColorU32(palette::Color::HeatHigh);
+
+    // Two ramps, like heatColor().
+    ImDrawList* dl = ImGui::GetWindowDrawList();
+    dl->AddRectFilledMultiColor(ImVec2(pos.x, top), ImVec2(pos.x + half, bottom), low, middle, middle, low);
+    dl->AddRectFilledMultiColor(ImVec2(pos.x + half, top), ImVec2(pos.x + half * 2.0f, bottom), middle, high, high, middle);
+
+    ImGui::Dummy(ImVec2(half * 2.0f, line));
+    ImGui::SameLine(0.0f, gap);
+    ImGui::TextColored(muted, "High");
+}
+
+void drawLegend(bool scale)
 {
     const auto  items   = legendItems();
     const float dot     = ui::scaled(kLegendDot);
@@ -121,6 +155,8 @@ void drawLegend()
         ImGui::SetCursorPosX(ImGui::GetCursorPosX() + dot * 2.0f + gapText);
         ImGui::TextColored(palette::getColor(palette::Color::Muted), "%s", item.label);
     }
+    if (scale)
+        drawColorScale();
     ImGui::PopFont();
 }
 
@@ -228,7 +264,7 @@ bool drawToolbar(UiContext& ctx)
 {
     const float avail  = ImGui::GetContentRegionAvail().x;
     const float gap    = ImGui::GetStyle().ItemSpacing.x;
-    const float legend = legendWidth();
+    float       legend = legendWidth(false);
 
     // The views are named if the legend still fits, or if the controls end up on a row of their own.
     bool labelled = avail - ui::chartControlsWidth(true) - gap - legend - ui::scaled(kLegendSpace) >=
@@ -249,6 +285,12 @@ bool drawToolbar(UiContext& ctx)
         ImGui::SetCursorScreenPos(ImVec2(row.x, ImGui::GetCursorScreenPos().y));
     }
 
+    // The color scale goes beside the buttons only if the legend can keep its place with it.
+    const bool scale = ctx.settings.chart.view == ChartView::Heatmap &&
+                       room - legendWidth(true) - ui::scaled(kLegendSpace) >= ui::scaled(kStripMinWidth);
+    if (scale)
+        legend = legendWidth(true);
+
     const ImVec2 start  = ImGui::GetCursorScreenPos();
     const float  beside = room - legend - ui::scaled(kLegendSpace);
     const bool   shared = beside >= ui::scaled(kStripMinWidth);
@@ -265,7 +307,7 @@ bool drawToolbar(UiContext& ctx)
     {
         const ui::ScopedFont font(ui::fonts::Label);
         ImGui::SetCursorScreenPos(ImVec2(start.x + room - legend, (top + bottom - ImGui::GetTextLineHeight()) * 0.5f));
-        drawLegend();
+        drawLegend(scale);
     }
     if (inRow)
     {
@@ -317,9 +359,11 @@ void VisualizationPanel::draw(UiContext& ctx)
         if (!legendOnTop)
         {
             ImGui::Spacing();
-            const float offset = (ImGui::GetContentRegionAvail().x - legendWidth()) * 0.5f;
+            const float avail  = ImGui::GetContentRegionAvail().x;
+            const bool  scale  = ctx.settings.chart.view == ChartView::Heatmap && legendWidth(true) <= avail;
+            const float offset = (avail - legendWidth(scale)) * 0.5f;
             ImGui::SetCursorPosX(ImGui::GetCursorPosX() + std::max(offset, 0.0f));
-            drawLegend();
+            drawLegend(scale);
         }
     }
 
