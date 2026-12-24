@@ -107,3 +107,75 @@ TEST(ArrayRevealTest, LastsTwelveMillisecondsPerElementWithinLimits)
     EXPECT_FLOAT_EQ(revealSeconds(64), 0.768f);
     EXPECT_FLOAT_EQ(revealSeconds(1024), 1.2f);
 }
+
+TEST(ArrayRevealTest, GrowingSweepsRightAndTheViewOnlyWidens)
+{
+    ArrayReveal reveal;
+    reveal.start(descending(16), ascending(64));
+    EXPECT_FLOAT_EQ(reveal.shown(), 16.0f);
+    EXPECT_FLOAT_EQ(reveal.value(0), 16.0f);
+
+    float       shown  = reveal.shown();
+    std::size_t cursor = 0;
+    while (reveal.active())
+    {
+        EXPECT_GE(reveal.shown(), shown);
+        shown = reveal.shown();
+        if (const auto at = reveal.cursor())
+        {
+            EXPECT_GE(*at, cursor);
+            cursor = *at;
+        }
+        for (std::size_t slot = 0; static_cast<float>(slot) < reveal.shown(); ++slot)
+            EXPECT_LE(reveal.value(slot), reveal.top() + 0.001f) << slot;
+        reveal.update(0.016f);
+    }
+    EXPECT_GT(cursor, 60u);
+    EXPECT_FLOAT_EQ(reveal.shown(), 64.0f);
+    EXPECT_FLOAT_EQ(reveal.value(63), 64.0f);
+}
+
+TEST(ArrayRevealTest, ShrinkingSweepsLeftAndTheViewOnlyNarrows)
+{
+    ArrayReveal reveal;
+    reveal.start(descending(64), ascending(16));
+    EXPECT_EQ(reveal.size(), 16u);
+    EXPECT_FLOAT_EQ(reveal.shown(), 64.0f);
+    EXPECT_EQ(reveal.cursor(), 63u);
+    EXPECT_FLOAT_EQ(reveal.value(63), 1.0f);
+
+    float       shown  = reveal.shown();
+    std::size_t cursor = 63;
+    while (reveal.active())
+    {
+        EXPECT_LE(reveal.shown(), shown);
+        shown = reveal.shown();
+        if (const auto at = reveal.cursor())
+        {
+            EXPECT_LE(*at, cursor);
+            cursor = *at;
+        }
+        for (std::size_t slot = 0; static_cast<float>(slot) < reveal.shown(); ++slot)
+            EXPECT_LE(reveal.value(slot), reveal.top() + 0.001f) << slot;
+        reveal.update(0.016f);
+    }
+    EXPECT_LT(cursor, 4u);
+    EXPECT_FLOAT_EQ(reveal.shown(), 16.0f);
+    for (std::size_t slot = 0; slot < 16; ++slot)
+        EXPECT_FLOAT_EQ(reveal.value(slot), static_cast<float>(slot + 1));
+}
+
+TEST(ArrayRevealTest, AnInterruptedPassContinuesFromWhatIsOnScreen)
+{
+    ArrayReveal reveal;
+    reveal.start(descending(64), ascending(16));
+    reveal.update(revealSeconds(64) * 0.3f);
+    const std::vector<float> onScreen = reveal.visible();
+    ASSERT_GT(onScreen.size(), 16u);
+    ASSERT_LT(onScreen.size(), 64u);
+
+    reveal.start(reveal.visible(), ascending(128));
+    EXPECT_FLOAT_EQ(reveal.shown(), static_cast<float>(onScreen.size()));
+    for (std::size_t slot = 0; slot < onScreen.size(); ++slot)
+        EXPECT_FLOAT_EQ(reveal.value(slot), onScreen[slot]) << slot;
+}
