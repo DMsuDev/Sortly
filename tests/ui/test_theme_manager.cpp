@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 #include "Sortly/System.hpp"
+#include "Sortly/Theme/Palette.hpp"
 #include "Sortly/Theme/ThemeManager.hpp"
 
 #include <gtest/gtest.h>
@@ -226,4 +227,25 @@ TEST_F(ThemeImportTest, RejectsABaseThatIsMissingOrLoops)
     ASSERT_TRUE(ThemeManager::importTheme(R"({"name":"Parent"})", m_Folder).has_value());
     ASSERT_TRUE(ThemeManager::importTheme(R"({"name":"Child","base":"Parent"})", m_Folder).has_value());
     EXPECT_EQ(errorOf(R"({"name":"Parent","base":"Child"})"), ThemeError::MissingBase);
+}
+
+TEST(HeatColorTest, RunsThroughTheThreeColorsAndKeepsGettingLighter)
+{
+    const auto expectColor = [](const ImVec4& actual, palette::Color expected) {
+        const ImVec4& color = palette::getColor(expected);
+        EXPECT_FLOAT_EQ(actual.x, color.x);
+        EXPECT_FLOAT_EQ(actual.y, color.y);
+        EXPECT_FLOAT_EQ(actual.z, color.z);
+    };
+    expectColor(palette::heatColor(0.0f), palette::Color::HeatLow);
+    expectColor(palette::heatColor(0.5f), palette::Color::HeatMid);
+    expectColor(palette::heatColor(1.0f), palette::Color::HeatHigh);
+    expectColor(palette::heatColor(-1.0f), palette::Color::HeatLow);
+    expectColor(palette::heatColor(2.0f), palette::Color::HeatHigh);
+
+    // The order of the values has to read even without telling the hues apart.
+    const auto lightness = [](const ImVec4& color) { return 0.2126f * color.x + 0.7152f * color.y + 0.0722f * color.z; };
+    for (int step = 1; step <= 20; ++step)
+        EXPECT_GT(lightness(palette::heatColor(static_cast<float>(step) / 20.0f)),
+                  lightness(palette::heatColor(static_cast<float>(step - 1) / 20.0f)));
 }
