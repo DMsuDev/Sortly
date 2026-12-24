@@ -101,3 +101,18 @@ TEST_F(CommandsTest, ShowingAnotherViewKeepsThePlaybackGoing)
     EXPECT_TRUE(send(AppCommand::ShowBars));
     EXPECT_EQ(m_Settings.chart.view, ChartView::Bars);
 }
+
+TEST_F(CommandsTest, TheLargestArrayIsComputedAndLoaded)
+{
+    ASSERT_EQ(RunSettings::kMaxElements, 1024);
+    m_Settings.elementCount = RunSettings::kMaxElements;
+    m_Settings.algorithms   = { SortAlgorithmType::BubbleSort }; // The longest recording there is.
+
+    send(AppCommand::ResetAll);
+    build();
+
+    ASSERT_EQ(m_Run.runs().size(), 1u);
+    EXPECT_EQ(m_Run.runs().front().error, RunError::None);
+    EXPECT_TRUE(m_Run.runs().front().ready());
+    EXPECT_EQ(m_Run.runs().front().playback.getData().size(), 1024u);
+}

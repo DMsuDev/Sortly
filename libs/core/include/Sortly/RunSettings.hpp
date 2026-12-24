@@ -37,7 +37,7 @@ enum class ViewMode
 struct RunSettings
 {
     static constexpr int         kMinElements = 16;
-    static constexpr int         kMaxElements = 512;
+    static constexpr int         kMaxElements = 1024;
     static constexpr std::size_t kMaxSlots    = 4;
 
     // The speed scale of the sortrace web demo.

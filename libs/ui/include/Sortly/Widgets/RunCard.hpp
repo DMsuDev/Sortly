@@ -6,9 +6,11 @@
 #include "Sortly/ChartSettings.hpp"
 #include "Sortly/RunController.hpp"
 #include "Sortly/Animation/RunVisuals.hpp"
+#include "Sortly/Model/Metric.hpp"
 
 #include <imgui.h>
 #include <cstddef>
+#include <string>
 
 namespace Sortly::ui {
 
@@ -29,5 +31,9 @@ void drawRunCard(std::size_t slot, const Run& run, const RunVisual* visual, cons
 
 /// @brief Space a card spends outside its plot when the statistics sit beside it (scaled pixels).
 [[nodiscard]] ImVec2 cardSideChrome();
+
+/// @brief The metric without its unit, as written in @p width with the current font: every digit of a
+/// count if they fit, a short form if they do not. Times are never shortened.
+[[nodiscard]] std::string fittedMetric(const SortStatistics& stats, Metric metric, float width);
 
 } // namespace Sortly::ui

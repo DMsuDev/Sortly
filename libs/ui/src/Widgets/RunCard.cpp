@@ -185,7 +185,19 @@ void drawStatsColumn(const Run& run, float height)
         if (ImGui::GetCursorPosY() + ImGui::GetTextLineHeight() > height)
             break;
 
-        drawStatRow(metricShortLabel(metric), metricText(run, metric));
+        // The column is narrow: the labels carry the unit and long counts are shortened.
+        const char* label = metricShortLabel(metric);
+        std::string value = "-";
+        if (run.ready())
+        {
+            float taken = ImGui::GetStyle().ItemSpacing.x;
+            {
+                const ScopedFont font(fonts::Label);
+                taken += ImGui::CalcTextSize(label).x;
+            }
+            value = fittedMetric(run.session->getStatistics(), metric, ImGui::GetContentRegionAvail().x - taken);
+        }
+        drawStatRow(label, value);
     }
     ImGui::PopStyleVar();
 
@@ -354,6 +366,14 @@ void drawError(std::string_view message)
 }
 
 } // namespace
+
+std::string fittedMetric(const SortStatistics& stats, Metric metric, float width)
+{
+    std::string text = formatMetric(stats, metric, false);
+    if (metricInfo(metric).unit != nullptr || ImGui::CalcTextSize(text.c_str()).x <= width)
+        return text;
+    return formatShortCount(static_cast<std::uint64_t>(metricValue(stats, metric)));
+}
 
 bool statsFitBeside(const ImVec2& body)
 {

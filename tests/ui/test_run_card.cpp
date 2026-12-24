@@ -224,3 +224,14 @@ TEST_F(RunCardStatsButtonTest, DownsamplingDrawsFewerElements)
     m_Chart.downsample = 4;
     EXPECT_LT(drawnVertices(), full);
 }
+
+TEST_F(RunCardStatsButtonTest, ACountThatDoesNotFitIsShortenedAndATimeNeverIs)
+{
+    ImGui::NewFrame(); // Text is measured with the current font.
+    const SortStatistics stats{ .reads = 1'547'716, .computeTimeMs = 240.14 };
+
+    EXPECT_EQ(ui::fittedMetric(stats, Metric::Reads, 1000.0f), "1,547,716");
+    EXPECT_EQ(ui::fittedMetric(stats, Metric::Reads, 1.0f), "1.55M");
+    EXPECT_EQ(ui::fittedMetric(stats, Metric::ComputeTime, 1.0f), "240.14");
+    ImGui::EndFrame();
+}

@@ -10,9 +10,11 @@
 #include "Sortly/Theme/UiTheme.hpp"
 
 #include "Sortly/Model/RunComparison.hpp"
+#include "Sortly/Kit/Overlay.hpp"
 #include "Sortly/Kit/Scoped.hpp"
 #include "Sortly/Kit/Scroll.hpp"
 #include "Sortly/Kit/Text.hpp"
+#include "Sortly/Widgets/RunCard.hpp"
 
 #include <imgui.h>
 
@@ -94,8 +96,12 @@ void drawSummaryTable(std::span<const Run> runs, std::span<const RunStats> stats
                     continue;
                 }
                 const bool best = highlightBest && isBest(stats, i, metric);
-                ui::rightAlignedText(ui::formatMetric(*stat, metric, false),
+                const std::string text = ui::fittedMetric(*stat, metric, ImGui::GetContentRegionAvail().x);
+                ui::rightAlignedText(text,
                                      best ? palette::getColor(palette::Color::Success) : palette::getColor(palette::Color::TextBright));
+                const std::string full = ui::formatMetric(*stat, metric, false);
+                if (text != full && ImGui::IsItemHovered())
+                    ui::setTooltip("%s", full.c_str());
             }
         }
 
@@ -181,7 +187,7 @@ void drawBarChart(std::span<const Run> runs, Metric metric, float height)
         dl->AddRectFilled(barMin, ImVec2(barMin.x + barW, bottom), ui::toU32(palette::getSlotColor(i)), ui::scaled(4.0f),
                           ImDrawFlags_RoundCornersTop);
 
-        const std::string text = ui::formatMetric(stats, metric, false);
+        const std::string text = ui::fittedMetric(stats, metric, slotW - ui::scaled(4.0f));
         const float textW = ImGui::CalcTextSize(text.c_str()).x;
         dl->AddText(ImVec2(centerX - textW * 0.5f, barMin.y - labelH - ui::scaled(2.0f)), palette::getColorU32(palette::Color::TextBright),
                     text.c_str());
