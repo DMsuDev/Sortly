@@ -3,6 +3,7 @@
 
 #include "Sortly/Widgets/ArrayPlot.hpp"
 #include "Sortly/Animation/BarMotion.hpp"
+#include "Sortly/Animation/ElementState.hpp"
 #include "Sortly/Scaling.hpp"
 #include "Sortly/Theme/Palette.hpp"
 
@@ -19,11 +20,9 @@ namespace Sortly::ui {
 
 namespace {
 
-// Draw order from background to foreground.
-enum class BarState : std::size_t { Idle, Placed, Pivot, Active, Sorted, Count };
-
-constexpr auto kStateCount = std::to_underlying(BarState::Count);
-constexpr std::array<const char*, kStateCount> kStateLabels = { "Idle", "Placed", "Pivot", "Active", "Sorted" };
+constexpr auto kStateCount = std::to_underlying(ElementState::Count);
+// ImPlot item names, in ElementState order, which is also the draw order.
+constexpr std::array<const char*, kStateCount> kStateLabels = { "Idle", "Placed", "Pivot", "Compare", "Write", "Sorted" };
 
 struct BarBatch
 {
@@ -46,77 +45,6 @@ BarBatches& acquireBatches()
     return batches;
 }
 
-struct PlotContext
-{
-    const SortOperation* operation  = nullptr;
-    int                  pivotIndex = -1;
-    bool                 sorted     = false;
-    std::size_t          sweptCount = 0;
-    bool                 hasSteps   = false;
-};
-
-[[nodiscard]] PlotContext resolveContext(const ArrayPlotState& state, std::size_t count)
-{
-    PlotContext ctx;
-    const SortPlayback* pb = state.playback;
-    if (!pb)
-        return ctx;
-
-    ctx.sorted = pb->isFinished();
-    if (ctx.sorted)
-    {
-        const float fraction = std::clamp(state.sweep, 0.0f, 1.0f);
-        ctx.sweptCount = static_cast<std::size_t>(std::ceil(fraction * static_cast<float>(count)));
-        return ctx;
-    }
-
-    if (pb->isStopped())
-        return ctx;
-
-    ctx.operation  = pb->getCurrentOperation();
-    ctx.pivotIndex = pb->getMarkIndex(sortrace::MarkRole::Pivot);
-    ctx.hasSteps   = true;
-    return ctx;
-}
-
-[[nodiscard]] bool touchesSlot(const SortOperation* op, std::size_t slot) noexcept
-{
-    const int index = static_cast<int>(slot);
-    return op && (op->indexA == index || op->indexB == index);
-}
-
-[[nodiscard]] bool isPlaced(const BarMotion* motion, std::span<const SortValue> data, std::size_t slot,
-                            const PlotContext& ctx, const SortPlayback* playback)
-{
-    if (!ctx.hasSteps || !playback->isSettled(slot))
-        return false;
-    if (!motion)
-        return true;
-
-    const std::size_t bar = motion->owner(slot);
-    return std::abs(motion->x(bar) - static_cast<float>(slot)) < 0.05f &&
-           std::abs(motion->height(bar) - static_cast<float>(data[slot])) < 0.5f;
-}
-
-[[nodiscard]] BarState classify(std::size_t slot, std::span<const SortValue> data,
-                                const PlotContext& ctx, const BarMotion* motion,
-                                const SortPlayback* playback)
-{
-    if (ctx.sorted)
-        return slot < ctx.sweptCount ? BarState::Sorted : BarState::Placed;
-
-    if (std::cmp_equal(ctx.pivotIndex, slot))
-        return BarState::Pivot;
-
-    if (touchesSlot(ctx.operation, slot))
-        return BarState::Active;
-
-    if (isPlaced(motion, data, slot, ctx, playback))
-        return BarState::Placed;
-
-    return BarState::Idle;
-}
-
 [[nodiscard]] ImVec2 barPosition(const BarMotion* motion, std::span<const SortValue> data, std::size_t slot)
 {
     if (!motion)
@@ -126,16 +54,17 @@ struct PlotContext
     return { motion->x(bar), motion->height(bar) };
 }
 
-[[nodiscard]] ImVec4 stateColor(BarState state, const SortOperation* op, const ArrayPlotStyle& style)
+[[nodiscard]] ImVec4 stateColor(ElementState state, const ArrayPlotStyle& style)
 {
     switch (state)
     {
-        case BarState::Idle:   return palette::withAlpha(palette::getColor(palette::Color::BarIdle), 0.90f);
-        case BarState::Placed: return palette::withAlpha(style.accentColor, 0.88f);
-        case BarState::Pivot:  return palette::getColor(palette::Color::Violet);
-        case BarState::Active: return op ? operationColor(op->type) : palette::getColor(palette::Color::Accent);
-        case BarState::Sorted: return palette::withAlpha(palette::getColor(palette::Color::Success), 0.88f);
-        case BarState::Count:  break;
+        case ElementState::Idle:    return palette::withAlpha(palette::getColor(palette::Color::BarIdle), 0.90f);
+        case ElementState::Placed:  return palette::withAlpha(style.accentColor, 0.88f);
+        case ElementState::Pivot:   return palette::getColor(palette::Color::Violet);
+        case ElementState::Compare: return palette::getColor(palette::Color::Warning);
+        case ElementState::Write:   return palette::getColor(palette::Color::Danger);
+        case ElementState::Sorted:  return palette::withAlpha(palette::getColor(palette::Color::Success), 0.88f);
+        case ElementState::Count:   break;
     }
     return palette::getColor(palette::Color::Accent);
 }
@@ -143,13 +72,15 @@ struct PlotContext
 void renderBars(std::span<const SortValue> data, const ArrayPlotState& state, const ArrayPlotStyle& style)
 {
     const BarMotion* motion = (state.motion && state.motion->size() == data.size()) ? state.motion : nullptr;
-    const PlotContext ctx   = resolveContext(state, data.size());
+    const float       sweep = std::clamp(state.sweep, 0.0f, 1.0f);
+    const auto        swept = static_cast<std::size_t>(std::ceil(sweep * static_cast<float>(data.size())));
 
     BarBatches& batches = acquireBatches();
     for (std::size_t slot = 0uz; slot < data.size(); ++slot)
     {
-        const BarState barState = classify(slot, data, ctx, motion, state.playback);
-        batches[std::to_underlying(barState)].add(barPosition(motion, data, slot));
+        const ElementState element = state.playback ? elementState(*state.playback, motion, slot, swept)
+                                                    : ElementState::Idle;
+        batches[std::to_underlying(element)].add(barPosition(motion, data, slot));
     }
 
     for (std::size_t i = 0uz; i < kStateCount; ++i)
@@ -159,7 +90,7 @@ void renderBars(std::span<const SortValue> data, const ArrayPlotState& state, co
             continue;
 
         const ImPlotSpec spec{
-            ImPlotProp_FillColor, stateColor(static_cast<BarState>(i), ctx.operation, style),
+            ImPlotProp_FillColor, stateColor(static_cast<ElementState>(i), style),
             ImPlotProp_LineColor, ImVec4(0.0f, 0.0f, 0.0f, 0.0f)
         };
         ImPlot::PlotBars(kStateLabels[i], batch.x.data(), batch.y.data(),
