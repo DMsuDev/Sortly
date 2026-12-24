@@ -3,6 +3,7 @@
 
 #include "Sortly/Widgets/Timeline.hpp"
 #include "Sortly/SessionManager.hpp"
+#include "Sortly/Kit/Buttons.hpp"
 #include "Sortly/Theme/UiTheme.hpp"
 
 #include <imgui.h>
@@ -11,6 +12,7 @@
 #include <gtest/gtest.h>
 
 #include <algorithm>
+#include <ranges>
 #include <string>
 #include <vector>
 
@@ -61,12 +63,12 @@ protected:
         ImGui::SetNextWindowSize(ImGui::GetIO().DisplaySize);
         ImGui::Begin("Test", nullptr, ImGuiWindowFlags_NoDecoration);
         m_Start = ImGui::GetCursorScreenPos();
-        m_Timeline.draw(m_Run, m_Settings, m_State, kWidth, 0.0f);
+        m_Timeline.draw(m_Run, m_Settings, m_State, kWidth);
         // Measured with the fonts of a frame, which there is none of outside one.
-        m_Bar    = ui::Timeline::barWidth(kWidth, m_Run.stepCount());
-        m_Narrow = ui::Timeline::height(260.0f, 0.0f);
-        m_Wide   = ui::Timeline::height(kWidth, 0.0f);
-        m_Legend = ui::Timeline::height(kWidth, kWidth);
+        m_Bar    = ui::Timeline::bar(kWidth, m_Run.stepCount());
+        m_Narrow = ui::Timeline::height(260.0f);
+        m_Wide   = ui::Timeline::height(kWidth);
+        m_Row    = ui::compactButtonHeight();
         ImGui::End();
         ImGui::Render();
 
@@ -79,7 +81,7 @@ protected:
     ImVec2 onBar(float fraction)
     {
         frame();
-        return { m_Start.x + m_Bar * fraction, m_Start.y + 8.0f };
+        return { m_Start.x + m_Bar.x + m_Bar.width * fraction, m_Start.y + 8.0f };
     }
 
     void moveTo(const ImVec2& position)
@@ -114,9 +116,9 @@ protected:
     /// @return The step of the last Seek posted.
     [[nodiscard]] std::size_t sought() const
     {
-        for (auto it = m_Posted.rbegin(); it != m_Posted.rend(); ++it)
-            if (it->id == AppCommand::Seek)
-                return std::stoull(it->arg);
+        for (const Command& command : std::views::reverse(m_Posted))
+            if (command.id == AppCommand::Seek)
+                return std::stoull(command.arg);
         ADD_FAILURE() << "nothing was sought";
         return 0;
     }
@@ -130,10 +132,10 @@ protected:
     ui::Timeline         m_Timeline;
     std::vector<Command> m_Posted;
     ImVec2               m_Start;
-    float                m_Bar    = 0.0f;
+    ui::Timeline::Bar    m_Bar;
     float                m_Narrow = 0.0f;
     float                m_Wide   = 0.0f;
-    float                m_Legend = 0.0f;
+    float                m_Row    = 0.0f;
 };
 
 } // namespace
@@ -145,7 +147,7 @@ TEST_F(TimelineTest, ClickingHalfwaySeeksToTheMiddleStep)
     drag(0.5f, 0.5f);
 
     const auto total = static_cast<double>(m_Run.stepCount());
-    const auto pixel = total / static_cast<double>(m_Bar);
+    const auto pixel = total / static_cast<double>(m_Bar.width);
     EXPECT_NEAR(static_cast<double>(sought()), total / 2.0, pixel + 1.0);
     EXPECT_FALSE(posted(AppCommand::Play)); // It was not playing.
 }
@@ -180,10 +182,19 @@ TEST_F(TimelineTest, WithoutRunsItPostsNothing)
     EXPECT_TRUE(m_Posted.empty());
 }
 
+TEST_F(TimelineTest, AWideOneIsASingleRow)
+{
+    build();
+    frame();
+
+    EXPECT_FLOAT_EQ(m_Wide, m_Row);
+    EXPECT_GT(m_Bar.x, 0.0f); // The buttons are before the bar.
+    EXPECT_LT(m_Bar.x + m_Bar.width, kWidth);
+}
+
 TEST_F(TimelineTest, ANarrowOneTakesMoreRows)
 {
     frame();
 
     EXPECT_GT(m_Narrow, m_Wide);
-    EXPECT_GT(m_Legend, m_Wide);
 }

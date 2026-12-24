@@ -5,6 +5,7 @@
 #include "Sortly/SessionManager.hpp"
 #include "Sortly/Theme/Palette.hpp"
 #include "Sortly/Theme/UiTheme.hpp"
+#include "Sortly/Widgets/ArrayPlot.hpp"
 
 #include <imgui.h>
 #include <imgui_internal.h>
@@ -79,6 +80,40 @@ protected:
         return false;
     }
 
+    /// @return True if the legend is drawn, and all of it above the cards.
+    bool legendIsAboveTheCards()
+    {
+        showsTheColorScale(1000.0f); // Draws the frames.
+
+        const ImU32 comparing = ImGui::ColorConvertFloat4ToU32(ui::operationColor(sortrace::OperationType::Compare));
+        const ImGuiWindow* panel = nullptr;
+        const ImGuiWindow* cards = nullptr;
+        for (const ImGuiWindow* window : ImGui::GetCurrentContext()->Windows)
+        {
+            const bool inCards = std::strstr(window->Name, "##Cards") != nullptr;
+            if (!panel && !inCards && std::strstr(window->Name, "Visualization") != nullptr)
+                panel = window;
+            if (!cards && inCards)
+                cards = window;
+        }
+        if (!panel || !cards)
+        {
+            ADD_FAILURE() << "the panel was not drawn";
+            return false;
+        }
+
+        bool drawn = false;
+        for (const ImDrawVert& vertex : panel->DrawList->VtxBuffer)
+        {
+            if (vertex.col != comparing)
+                continue;
+            if (vertex.pos.y > cards->Pos.y)
+                return false;
+            drawn = true;
+        }
+        return drawn;
+    }
+
     SessionManager m_Sessions;
     RunSettings    m_Settings;
     RunController  m_Run{ [this](SortAlgorithmType type, const RunSettings& settings) {
@@ -104,4 +139,12 @@ TEST_F(VisualizationPanelTest, TheColorScaleIsDroppedWhereItDoesNotFit)
     m_Settings.chart.view = ChartView::Heatmap;
 
     EXPECT_FALSE(showsTheColorScale(400.0f));
+}
+
+TEST_F(VisualizationPanelTest, TheLegendSitsAboveTheCards)
+{
+    EXPECT_TRUE(legendIsAboveTheCards());
+
+    m_State.preview = true; // No title there to share the space with.
+    EXPECT_TRUE(legendIsAboveTheCards());
 }

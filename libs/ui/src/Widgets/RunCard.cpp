@@ -31,7 +31,7 @@ constexpr float kCardPaddingY      = 12.0f;
 constexpr float kHeaderHeight      = 32.0f;
 constexpr float kStatsWidth        = 112.0f;
 constexpr float kPlotGap           = 10.0f;
-constexpr float kFooterHeight      = 56.0f;
+constexpr float kFooterHeight      = 32.0f;
 constexpr float kMinPlotWidth      = 80.0f;
 constexpr float kMinPlotHeight     = 60.0f;
 constexpr float kViablePlotWidth   = 260.0f; // Smaller next to the column, the plot looks squeezed.
@@ -272,9 +272,6 @@ void drawFooter(const Run& run, const ImVec4& color, bool compact)
 {
     const bool  ready    = run.ready();
     const float progress = ready ? run.playback.getProgress() : 0.0f;
-
-    ImGui::Spacing();
-    progressBar(progress, scaled(6.0f), &color);
 
     char caption[96];
     if (ready)

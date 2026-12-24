@@ -30,45 +30,6 @@ namespace {
 
 namespace palette = ui::palette;
 
-void drawHeader(const RunController& run, RunSettings& settings)
-{
-    const auto runs = run.runs();
-    const bool compare = runs.size() > 1;
-
-    ImGui::PushFont(ui::fonts::Heading);
-    const float titleHeight = ImGui::GetTextLineHeight();
-    const std::string title = compare
-        ? std::format("{}  Comparing {} algorithms", ICON_COMPARE, runs.size())
-        : std::format("{}  Sorting visualization", ICON_CHART);
-    ImGui::TextUnformatted(title.c_str());
-    ImGui::PopFont();
-
-    // The views are named when there is room for that beside the title.
-    ImGui::SameLine();
-    const float right    = ImGui::GetContentRegionMax().x;
-    const bool  labelled = ImGui::GetCursorPosX() + ui::chartControlsWidth(true) <= right;
-    ImGui::SetCursorPosX(right - ui::chartControlsWidth(labelled));
-    ImGui::SetCursorPosY(ImGui::GetCursorPosY() - (ui::compactButtonHeight() - titleHeight) * 0.5f);
-    ui::drawChartControls(settings.chart, settings.elementCount, labelled);
-
-    std::size_t dataAmount = 0;
-    for (const Run& entry : runs)
-    {
-        if (entry.session)
-        {
-            dataAmount = entry.currentData().size();
-            break;
-        }
-    }
-
-    ImGui::PushFont(ui::fonts::Label);
-    if (compare && dataAmount > 0)
-        ImGui::TextDisabled("Every algorithm sorts the same %zu values.", dataAmount);
-    else
-        ImGui::TextDisabled("Watch how values move as the algorithm processes the dataset.");
-    ImGui::PopFont();
-}
-
 struct LegendItem
 {
     const char* label = nullptr;
@@ -157,6 +118,60 @@ void drawLegend(bool scale)
     if (scale)
         drawColorScale();
     ImGui::PopFont();
+}
+
+/// @return True where the heatmap has room to explain its colors after the legend.
+[[nodiscard]] bool showsScale(const RunSettings& settings, float width)
+{
+    return settings.chart.view == ChartView::Heatmap && legendWidth(true) <= width;
+}
+
+void drawHeader(const RunController& run, RunSettings& settings)
+{
+    const auto runs = run.runs();
+    const bool compare = runs.size() > 1;
+
+    ImGui::PushFont(ui::fonts::Heading);
+    const float titleHeight = ImGui::GetTextLineHeight();
+    const std::string title = compare
+        ? std::format("{}  Comparing {} algorithms", ICON_COMPARE, runs.size())
+        : std::format("{}  Sorting visualization", ICON_CHART);
+    ImGui::TextUnformatted(title.c_str());
+    ImGui::PopFont();
+
+    // The views are named when there is room for that beside the title.
+    ImGui::SameLine();
+    const float right    = ImGui::GetContentRegionMax().x;
+    const bool  labelled = ImGui::GetCursorPosX() + ui::chartControlsWidth(true) <= right;
+    ImGui::SetCursorPosX(right - ui::chartControlsWidth(labelled));
+    ImGui::SetCursorPosY(ImGui::GetCursorPosY() - (ui::compactButtonHeight() - titleHeight) * 0.5f);
+    ui::drawChartControls(settings.chart, settings.elementCount, labelled);
+
+    std::size_t dataAmount = 0;
+    for (const Run& entry : runs)
+    {
+        if (entry.session)
+        {
+            dataAmount = entry.currentData().size();
+            break;
+        }
+    }
+
+    const float width = ImGui::GetContentRegionAvail().x;
+    const bool  scale = showsScale(settings, width);
+    drawLegend(scale);
+
+    // Comparing, that all sort the same data follows the legend where it fits.
+    if (compare && dataAmount > 0)
+    {
+        const ui::ScopedFont font(ui::fonts::Label);
+        const std::string note = std::format("Every algorithm sorts the same {} values.", dataAmount);
+        if (legendWidth(scale) + ui::scaled(kLegendItemGap) + ImGui::CalcTextSize(note.c_str()).x <= width)
+        {
+            ImGui::SameLine(0.0f, ui::scaled(kLegendItemGap));
+            ImGui::TextDisabled("%s", note.c_str());
+        }
+    }
 }
 
 // Cards per row. Each count has a few candidate arrangements; the one whose plots come out
@@ -254,15 +269,33 @@ void drawGrid(const RunController& run, const RunVisuals& visuals, const ChartSe
 }
 
 // Short of room, the chart controls take a row of their own above the cards, without the title.
+// The legend shares it where both fit, and goes below them otherwise.
 void drawViewRow(RunSettings& settings)
 {
     const float  avail    = ImGui::GetContentRegionAvail().x;
     const bool   labelled = ui::chartControlsWidth(true) <= avail;
+    const float  controls = ui::chartControlsWidth(labelled);
+    const bool   scale    = showsScale(settings, avail);
+    const float  legend   = legendWidth(scale);
+    const bool   beside   = legend + ui::scaled(kLegendItemGap) + controls <= avail;
     const ImVec2 row      = ImGui::GetCursorScreenPos();
 
-    ImGui::SetCursorScreenPos(ImVec2(row.x + (avail - ui::chartControlsWidth(labelled)) * 0.5f, row.y));
+    ImGui::SetCursorScreenPos(ImVec2(row.x + (avail - controls) * (beside ? 1.0f : 0.5f), row.y));
     ui::drawChartControls(settings.chart, settings.elementCount, labelled);
-    ImGui::SetCursorScreenPos(ImVec2(row.x, ImGui::GetCursorScreenPos().y));
+    const float below = ImGui::GetCursorScreenPos().y;
+
+    if (beside)
+    {
+        const ui::ScopedFont font(ui::fonts::Label);
+        ImGui::SetCursorScreenPos(ImVec2(row.x, row.y + (ui::compactButtonHeight() - ImGui::GetTextLineHeight()) * 0.5f));
+        drawLegend(scale);
+        ImGui::SetCursorScreenPos(ImVec2(row.x, below));
+    }
+    else
+    {
+        ImGui::SetCursorScreenPos(ImVec2(row.x + std::max((avail - legend) * 0.5f, 0.0f), below));
+        drawLegend(scale);
+    }
     ImGui::Spacing();
 }
 
@@ -290,11 +323,9 @@ void VisualizationPanel::draw(UiContext& ctx)
         ImGui::Spacing();
     }
 
-    // The legend goes with the timeline, which stays at the bottom whatever the cards take.
+    // The timeline stays at the bottom whatever the cards take.
     const float width  = ImGui::GetContentRegionAvail().x;
-    const bool  scale  = ctx.settings.chart.view == ChartView::Heatmap && legendWidth(true) <= width;
-    const float legend = legendWidth(scale);
-    const float bottom = ui::Timeline::height(width, legend) + ImGui::GetStyle().ItemSpacing.y * 2.0f;
+    const float bottom = ui::Timeline::height(width) + ImGui::GetStyle().ItemSpacing.y * 2.0f;
     const float gridH  = std::max(ui::scaled(120.0f), ImGui::GetContentRegionAvail().y - bottom);
 
     // Only the cards scroll.
@@ -306,8 +337,7 @@ void VisualizationPanel::draw(UiContext& ctx)
     ImGui::EndChild();
 
     ImGui::Spacing();
-    ImGui::SetCursorScreenPos(m_Timeline.draw(ctx.run, ctx.settings, ctx.state, width, legend));
-    drawLegend(scale);
+    m_Timeline.draw(ctx.run, ctx.settings, ctx.state, width);
 
     ImGui::EndChild();
 }

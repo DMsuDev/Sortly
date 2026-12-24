@@ -138,22 +138,6 @@ void statCard(std::string_view icon, std::string_view label, std::string_view va
     ImGui::Dummy(size);
 }
 
-void progressBar(float fraction, float height, const ImVec4* color)
-{
-    const float  width    = ImGui::GetContentRegionAvail().x;
-    const ImVec2 pos      = ImGui::GetCursorScreenPos();
-    const float  rounding = height * 0.5f;
-    fraction = std::clamp(fraction, 0.0f, 1.0f);
-
-    ImDrawList* dl = ImGui::GetWindowDrawList();
-    dl->AddRectFilled(pos, ImVec2(pos.x + width, pos.y + height), palette::getColorU32(palette::Color::Track), rounding);
-    if (fraction > 0.0f)
-        dl->AddRectFilled(pos, ImVec2(pos.x + std::max(height, width * fraction), pos.y + height),
-                          toU32(color ? *color : palette::getColor(palette::Color::Accent)), rounding);
-
-    ImGui::Dummy(ImVec2(width, height));
-}
-
 void cornerGlow(const ImVec2& min, float radius, float rounding, const ImVec4& color, float peakAlpha)
 {
     constexpr int stride = kGlowSegments + 1;

@@ -139,7 +139,7 @@ TEST(RunCardTest, ANarrowCardPutsItsStatisticsBehindAButton)
 TEST(RunCardTest, AShortCardPutsItsStatisticsBehindAButton)
 {
     // The column would be cut before its last row.
-    EXPECT_FALSE(statsFitBeside(ImVec2(500.0f, 180.0f)));
+    EXPECT_FALSE(statsFitBeside(ImVec2(500.0f, 160.0f)));
 }
 
 TEST_F(RunCardStatsButtonTest, AStateThatDoesNotFitBesideTheTitleBecomesADotWithATooltip)

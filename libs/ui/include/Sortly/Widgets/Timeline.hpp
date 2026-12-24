@@ -7,25 +7,31 @@
 #include "Sortly/RunSettings.hpp"
 #include "Sortly/UiState.hpp"
 
-#include <imgui.h>
-
 #include <cstddef>
 
 namespace Sortly::ui {
 
 /// @brief Drives every run at once, like the controls of a video player: a bar to click or drag
-/// to any step, with a mark where each algorithm ends, then the buttons and the speed.
+/// to any step, with a mark where each algorithm ends, between the buttons and the speed.
+/// Short of width, the bar takes a row of its own above them.
 class Timeline
 {
 public:
-    /// @return Height draw() takes in @p width, with room for a legend @p legendWidth wide.
-    [[nodiscard]] static float height(float width, float legendWidth);
+    /// @brief Where the bar is, from the left edge of the timeline.
+    struct Bar
+    {
+        float x     = 0.0f;
+        float width = 0.0f;
+    };
 
-    /// @return Width of the bar in @p width; the rest is for the counter of @p steps.
-    [[nodiscard]] static float barWidth(float width, std::size_t steps);
+    /// @return Height draw() takes in @p width.
+    [[nodiscard]] static float height(float width);
 
-    /// @brief Draws it at the cursor. The legend is the caller's to draw, at the returned position.
-    ImVec2 draw(const RunController& run, RunSettings& settings, UiState& state, float width, float legendWidth);
+    /// @return The bar in @p width, leaving room after it for the counter of @p steps.
+    [[nodiscard]] static Bar bar(float width, std::size_t steps);
+
+    /// @brief Draws it at the cursor.
+    void draw(const RunController& run, RunSettings& settings, UiState& state, float width);
 
 private:
     void drawBar(const RunController& run, const RunSettings& settings, UiState& state, float width);

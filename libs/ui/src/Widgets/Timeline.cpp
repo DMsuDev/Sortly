@@ -30,15 +30,16 @@ constexpr float kMarkHeight       = 14.0f;
 constexpr float kMarkReach        = 5.0f; // How close the pointer has to be to a mark to name it.
 constexpr float kSpeedSliderWidth = 110.0f;
 constexpr float kSpeedSliderMin   = 80.0f; // It gives up this much to stay beside the buttons.
+constexpr float kBarMinWidth      = 120.0f; // Shorter, the bar takes a row of its own.
 constexpr float kPlayWidth        = 1.6f;
 
-struct Rows
+struct Layout
 {
-    float buttons      = 0.0f; // Width of the button group.
-    float speed        = 0.0f; // Width of the speed label and slider.
-    bool  speedBeside  = false;
-    bool  legendBeside = false;
-    float height       = 0.0f;
+    float buttons     = 0.0f; // Width of the button group.
+    float speed       = 0.0f; // Width of the speed label and slider.
+    bool  oneRow      = false;
+    bool  speedBeside = false; // Beside the buttons.
+    float height      = 0.0f;
 };
 
 [[nodiscard]] float labelWidth(const char* text)
@@ -47,35 +48,51 @@ struct Rows
     return ImGui::CalcTextSize(text).x;
 }
 
-[[nodiscard]] float lineHeight()
-{
-    const ScopedFont font(fonts::Label);
-    return ImGui::GetTextLineHeight();
-}
-
-[[nodiscard]] Rows rowsFor(float width, float legendWidth)
-{
-    const float side = compactButtonHeight();
-
-    Rows rows;
-    rows.buttons      = side * (4.0f + kPlayWidth) + scaled(kButtonGap) * 4.0f;
-
-    const float label = labelWidth("Speed 100") + scaled(kButtonGap);
-    rows.speed        = label + std::clamp(width - rows.buttons - scaled(kGroupGap) - label,
-                                           scaled(kSpeedSliderMin), scaled(kSpeedSliderWidth));
-    rows.speedBeside  = width >= rows.buttons + rows.speed + scaled(kGroupGap);
-    rows.legendBeside = rows.speedBeside && legendWidth + scaled(kGroupGap) * 2.0f <= width - rows.buttons - rows.speed;
-    rows.height       = side * 2.0f + scaled(kRowGap);
-    if (!rows.speedBeside)
-        rows.height += side + scaled(kRowGap);
-    if (!rows.legendBeside && legendWidth > 0.0f)
-        rows.height += lineHeight() + scaled(kRowGap);
-    return rows;
-}
-
 [[nodiscard]] std::string counterText(std::size_t step, std::size_t steps)
 {
     return std::format("{} / {}", formatCount(step), formatCount(steps));
+}
+
+[[nodiscard]] Layout layoutFor(float width)
+{
+    const float side  = compactButtonHeight();
+    const float group = scaled(kGroupGap);
+    const float label = labelWidth("Speed 100") + scaled(kButtonGap);
+
+    Layout layout;
+    layout.buttons = side * (4.0f + kPlayWidth) + scaled(kButtonGap) * 4.0f;
+
+    // With the counter at its longest, so the rows do not move when a longer recording arrives.
+    const float counter = labelWidth(counterText(999'999, 999'999).c_str());
+    const float room    = width - layout.buttons - counter - group * 3.0f - label - scaled(kBarMinWidth);
+    layout.oneRow = room >= scaled(kSpeedSliderMin);
+    if (layout.oneRow)
+    {
+        layout.speed  = label + std::min(room, scaled(kSpeedSliderWidth));
+        layout.height = side;
+        return layout;
+    }
+
+    layout.speed       = label + std::clamp(width - layout.buttons - group - label,
+                                            scaled(kSpeedSliderMin), scaled(kSpeedSliderWidth));
+    layout.speedBeside = width >= layout.buttons + layout.speed + group;
+    layout.height      = side * 2.0f + scaled(kRowGap);
+    if (!layout.speedBeside)
+        layout.height += side + scaled(kRowGap);
+    return layout;
+}
+
+// What the bar and its counter have between them.
+[[nodiscard]] float barArea(const Layout& layout, float width)
+{
+    return layout.oneRow ? width - layout.buttons - layout.speed - scaled(kGroupGap) * 2.0f : width;
+}
+
+[[nodiscard]] float barLength(float area, std::size_t steps)
+{
+    // Room for the counter at its longest, so the bar keeps its length while it moves.
+    const float counter = labelWidth(counterText(steps, steps).c_str());
+    return std::max(area - counter - scaled(kGroupGap), 1.0f);
 }
 
 bool toolButton(const char* label, const char* tooltip, float width, bool enabled,
@@ -136,16 +153,16 @@ void drawSpeed(RunSettings& settings, float width)
 
 } // namespace
 
-float Timeline::height(float width, float legendWidth)
+float Timeline::height(float width)
 {
-    return rowsFor(width, legendWidth).height;
+    return layoutFor(width).height;
 }
 
-float Timeline::barWidth(float width, std::size_t steps)
+Timeline::Bar Timeline::bar(float width, std::size_t steps)
 {
-    // Room for the counter at its longest, so the bar keeps its length while it moves.
-    const float counter = labelWidth(counterText(steps, steps).c_str());
-    return std::max(width - counter - scaled(kGroupGap), 1.0f);
+    const Layout layout = layoutFor(width);
+    return { .x     = layout.oneRow ? layout.buttons + scaled(kGroupGap) : 0.0f,
+             .width = barLength(barArea(layout, width), steps), };
 }
 
 void Timeline::drawBar(const RunController& run, const RunSettings& settings, UiState& state, float width)
@@ -153,7 +170,7 @@ void Timeline::drawBar(const RunController& run, const RunSettings& settings, Ui
     const std::size_t total  = run.stepCount();
     const std::size_t step   = run.stepIndex();
     const float       side   = compactButtonHeight();
-    const float       bar    = barWidth(width, total);
+    const float       bar    = barLength(width, total);
     const ImVec2      origin = ImGui::GetCursorScreenPos();
 
     // Taller than what is drawn, so it is easy to grab.
@@ -227,31 +244,42 @@ void Timeline::drawBar(const RunController& run, const RunSettings& settings, Ui
     ImGui::TextColored(palette::getColor(palette::Color::Muted), "%s", counter.c_str());
 }
 
-ImVec2 Timeline::draw(const RunController& run, RunSettings& settings, UiState& state, float width, float legendWidth)
+void Timeline::draw(const RunController& run, RunSettings& settings, UiState& state, float width)
 {
-    const Rows   rows  = rowsFor(width, legendWidth);
-    const float  side  = compactButtonHeight();
-    const float  gap   = scaled(kRowGap);
-    const ImVec2 start = ImGui::GetCursorScreenPos();
+    const Layout layout = layoutFor(width);
+    const float  side   = compactButtonHeight();
+    const float  gap    = scaled(kRowGap);
+    const ImVec2 start  = ImGui::GetCursorScreenPos();
 
     ImGui::PushID("Timeline");
     ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, scaled(8.0f, 4.0f));
     ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(scaled(kButtonGap), gap));
 
-    drawBar(run, settings, state, width);
-
-    const float second = start.y + side + gap;
-    ImGui::SetCursorScreenPos(ImVec2(rows.speedBeside ? start.x : start.x + (width - rows.buttons) * 0.5f, second));
-    drawButtons(run, settings, state);
-    if (rows.speedBeside)
+    if (layout.oneRow)
     {
-        ImGui::SetCursorScreenPos(ImVec2(start.x + width - rows.speed, second));
-        drawSpeed(settings, rows.speed);
+        drawButtons(run, settings, state);
+        ImGui::SetCursorScreenPos(ImVec2(start.x + layout.buttons + scaled(kGroupGap), start.y));
+        drawBar(run, settings, state, barArea(layout, width));
+        ImGui::SetCursorScreenPos(ImVec2(start.x + width - layout.speed, start.y));
+        drawSpeed(settings, layout.speed);
     }
     else
     {
-        ImGui::SetCursorScreenPos(ImVec2(start.x, second + side + gap));
-        drawSpeed(settings, width);
+        drawBar(run, settings, state, width);
+
+        const float second = start.y + side + gap;
+        ImGui::SetCursorScreenPos(ImVec2(layout.speedBeside ? start.x : start.x + (width - layout.buttons) * 0.5f, second));
+        drawButtons(run, settings, state);
+        if (layout.speedBeside)
+        {
+            ImGui::SetCursorScreenPos(ImVec2(start.x + width - layout.speed, second));
+            drawSpeed(settings, layout.speed);
+        }
+        else
+        {
+            ImGui::SetCursorScreenPos(ImVec2(start.x, second + side + gap));
+            drawSpeed(settings, width);
+        }
     }
 
     ImGui::PopStyleVar(2);
@@ -259,14 +287,7 @@ ImVec2 Timeline::draw(const RunController& run, RunSettings& settings, UiState& 
 
     // One item as large as the whole, so what follows goes below it.
     ImGui::SetCursorScreenPos(start);
-    ImGui::Dummy(ImVec2(width, rows.height));
-
-    if (rows.legendBeside)
-    {
-        const float room = width - rows.buttons - rows.speed;
-        return { start.x + rows.buttons + (room - legendWidth) * 0.5f, second + (side - lineHeight()) * 0.5f };
-    }
-    return { start.x + std::max((width - legendWidth) * 0.5f, 0.0f), start.y + rows.height - lineHeight() };
+    ImGui::Dummy(ImVec2(width, layout.height));
 }
 
 } // namespace Sortly::ui
