@@ -275,7 +275,7 @@ void GuiApplication::executeCommands()
             case AppCommand::ToggleAbout:    m_State.aboutOpen = !m_State.aboutOpen; break;
             case AppCommand::Seek:
                 if (m_Run.canDrive(m_Settings))
-                    m_Run.seekAll(std::stoull(command.arg));
+                    m_Run.seekAll(static_cast<std::size_t>(std::stoull(command.arg))); // size_t is 32-bit on the web.
                 break;
             case AppCommand::NextTheme:      ui::ThemeManager::requestNext(); break;
             case AppCommand::ApplyTheme:     ui::ThemeManager::requestChange(command.arg); break;
