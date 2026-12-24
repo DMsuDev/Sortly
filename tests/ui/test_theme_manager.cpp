@@ -2,12 +2,16 @@
 // SPDX-License-Identifier: MIT
 
 #include "Sortly/System.hpp"
+#include "Sortly/Theme/BuiltinThemes.hpp"
 #include "Sortly/Theme/Palette.hpp"
 #include "Sortly/Theme/ThemeManager.hpp"
 
 #include <gtest/gtest.h>
+#include <implot.h>
 #include <vigil/logging/log_system.h>
 
+#include <algorithm>
+#include <cmath>
 #include <filesystem>
 #include <fstream>
 #include <iterator>
@@ -248,4 +252,40 @@ TEST(HeatColorTest, RunsThroughTheThreeColorsAndKeepsGettingLighter)
     for (int step = 1; step <= 20; ++step)
         EXPECT_GT(lightness(palette::heatColor(static_cast<float>(step) / 20.0f)),
                   lightness(palette::heatColor(static_cast<float>(step - 1) / 20.0f)));
+}
+
+TEST_F(ThemeManagerTest, EveryBuiltInThemeKeepsTheHeatmapReadable)
+{
+    ImGui::CreateContext();
+    ImPlot::CreateContext();
+    registerThemeHandlers();
+    for (const std::string_view theme : kBuiltinThemes)
+        ThemeManager::addBuiltInTheme(std::string(theme));
+
+    // WCAG contrast, from the relative luminance of two opaque colors.
+    const auto luminance = [](const ImVec4& color) {
+        const auto linear = [](float channel) {
+            return channel <= 0.04045f ? channel / 12.92f : std::pow((channel + 0.055f) / 1.055f, 2.4f);
+        };
+        return 0.2126f * linear(color.x) + 0.7152f * linear(color.y) + 0.0722f * linear(color.z);
+    };
+    const auto contrast = [&](const ImVec4& a, const ImVec4& b) {
+        const float one = luminance(a);
+        const float two = luminance(b);
+        return (std::max(one, two) + 0.05f) / (std::min(one, two) + 0.05f);
+    };
+
+    for (const char* name : { "Dark", "Light", "Nord Dark", "Nord Light", "Sage Light" })
+    {
+        SCOPED_TRACE(name);
+        ASSERT_TRUE(ThemeManager::changeTheme(name));
+        const ImVec4& clear = palette::getColor(palette::Color::Clear); // Behind the cells.
+
+        EXPECT_GE(contrast(palette::heatColor(1.0f), clear), 2.0f);
+        EXPECT_GT(luminance(palette::heatColor(0.5f)), luminance(palette::heatColor(0.0f)));
+        EXPECT_GT(luminance(palette::heatColor(1.0f)), luminance(palette::heatColor(0.5f)));
+    }
+
+    ImPlot::DestroyContext();
+    ImGui::DestroyContext();
 }
