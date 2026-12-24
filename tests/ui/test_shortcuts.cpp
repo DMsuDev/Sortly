@@ -9,6 +9,7 @@
 
 #include <initializer_list>
 #include <set>
+#include <utility>
 #include <vector>
 
 using namespace Sortly;
@@ -63,6 +64,18 @@ protected:
 TEST_F(ShortcutsTest, APlainKeyPostsItsCommand)
 {
     EXPECT_EQ(press({ ImGuiKey_R }), std::vector<AppCommand>{ AppCommand::ResetAll });
+}
+
+TEST_F(ShortcutsTest, BLAndHPickTheChartView)
+{
+    for (const auto& [key, command] : { std::pair{ ImGuiKey_B, AppCommand::ShowBars },
+                                        std::pair{ ImGuiKey_L, AppCommand::ShowLines },
+                                        std::pair{ ImGuiKey_H, AppCommand::ShowHeatmap }, })
+    {
+        EXPECT_EQ(press({ key }), std::vector<AppCommand>{ command });
+        ImGui::GetIO().AddKeyEvent(key, false);
+        frame();
+    }
 }
 
 TEST_F(ShortcutsTest, AnExtraModifierIsNotTheShortcut)

@@ -34,7 +34,7 @@ private:
     void release() noexcept;
 
     uint32_t m_handle = 0;
-    ImVec2 m_size{};
+    ImVec2 m_size;
 };
 
 } // namespace Sortly::ui

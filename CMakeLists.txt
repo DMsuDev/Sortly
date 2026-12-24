@@ -62,6 +62,7 @@ option(SORTLY_ENABLE_UNIT_TESTS   "Enable building unit tests"                  
 option(SORTLY_STRICT_WARNINGS     "Enable most available warnings and treat them as errors"  OFF)
 option(SORTLY_ENABLE_CLANG_TIDY   "Run clang-tidy on Sortly targets"                         OFF)
 option(SORTLY_ENABLE_EMSCRIPTEN   "Build Sortly targeting WebAssembly via Emscripten"        OFF)
+option(SORTLY_NATIVE_FRAME        "Desktop: use the system's title bar, not Sortly's own"    OFF)
 
 # ------------------------------------------------------------------------------
 #  Option & Toolchain Guards

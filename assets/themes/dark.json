@@ -52,7 +52,10 @@
       "slot-0": "#66A6FFFF",
       "slot-1": "#F585CCFF",
       "slot-2": "#4FDBBFFF",
-      "slot-3": "#AD8CFFFF"
+      "slot-3": "#AD8CFFFF",
+      "heat-low": "#1F2978FF",
+      "heat-mid": "#C23380FF",
+      "heat-high": "#FCEB8CFF"
     }
   },
   "styles": {
@@ -84,7 +87,7 @@
       "child-border-size": 1,
       "frame-border-size": 0,
       "popup-border-size": 1,
-      "scrollbar-size": 8
+      "scrollbar-size": 10
     }
   }
 }

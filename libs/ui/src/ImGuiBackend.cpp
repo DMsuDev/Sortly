@@ -72,6 +72,7 @@ bool ImGuiBackend::init(GLFWwindow* window, const ImGuiBackendOptions& options)
 
         if (options.windowsCanLeave)
             io.ConfigFlags |= ImGuiConfigFlags_ViewportsEnable;
+        io.ConfigViewportsNoDecoration = !options.systemFrames; // Menus and tooltips never get one.
 
         s_onWindowCreated = options.onWindowCreated;
         if (s_onWindowCreated != nullptr)

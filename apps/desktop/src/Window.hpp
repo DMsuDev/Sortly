@@ -60,7 +60,7 @@ public:
     void requestClose() noexcept;
     void minimize() noexcept;
     void toggleMaximize() noexcept;
-    void toggleFullscreen() noexcept; // Borderless: covers the monitor, no video mode switch.
+    void toggleFullscreen() noexcept; // No video mode switch. Native on Linux, a borderless window elsewhere.
 
     /// @brief Starts moving the window with the mouse. Call on the click; ignored if a resize is
     /// active, the window is maximized/fullscreen or the OS owns the frame.
@@ -98,7 +98,8 @@ private:
     void applyScale(float scale) noexcept;
 
     std::unique_ptr<GLFWwindow, Deleter> m_Handle;
-    bool m_OsFrame = false;
+    bool m_OsFrame     = false; // The system draws the title bar and the borders.
+    bool m_CanPosition = true;  // False on Wayland.
 
     // Scale
     float m_UiScale         = 1.0f;

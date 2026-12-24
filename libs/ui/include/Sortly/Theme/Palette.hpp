@@ -20,8 +20,9 @@ enum class Color : std::uint8_t
     Surface, SurfaceHi, Clear, TextDim, Border, CardBorder, Track, TextBright,
     OnAccent, ButtonPrimary, ButtonPrimaryHover, ButtonPrimaryActive,
     CloseHover, CloseActive, Slot0, Slot1, Slot2, Slot3,
+    HeatLow, HeatMid, HeatHigh,
 
-    Count // Keep this as the last enumerator to track the number of colors.
+    Count, // Keep this as the last enumerator to track the number of colors.
 };
 
 struct ColorInfo
@@ -47,6 +48,9 @@ void resetAllColors();
 // ---- Helpers ----------------------------------------------------------------------------
 /// Identity color of a comparison slot. Wraps around the four slot colors.
 [[nodiscard]] const ImVec4& getSlotColor(std::size_t index);
+
+/// Color of a value in the heatmap: 0 is HeatLow, 0.5 HeatMid and 1 HeatHigh.
+[[nodiscard]] ImVec4 heatColor(float fraction);
 
 /// Packed color with its alpha multiplied by @p alphaMultiplier.
 [[nodiscard]] ImU32 getColorU32(Color color, float alphaMultiplier = 1.0f);

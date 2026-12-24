@@ -12,7 +12,6 @@ on:
       - "cmake/**"
       - "CMakeLists.txt"
       - "CMakePresets.json"
-      - "VERSION"
       - ".gitmodules"
       - ".github/workflows/sortly-build.yml"
 
@@ -27,7 +26,6 @@ on:
       - "cmake/**"
       - "CMakeLists.txt"
       - "CMakePresets.json"
-      - "VERSION"
       - ".gitmodules"
       - ".github/workflows/sortly-build.yml"
 

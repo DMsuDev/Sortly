@@ -21,10 +21,23 @@ std::vector<Menu> buildMenus(const MenuContext& context)
                            .icon    = ICON_EYE,
                            .command = { .id = AppCommand::TogglePreview, .arg = {} },
                            .checked = context.preview, });
-    view.items.push_back({ .label   = "Smooth bar motion",
+    view.items.push_back({ .label   = "Smooth animations",
                            .icon    = ICON_ACTIVITY,
                            .command = { .id = AppCommand::ToggleSmoothMotion, .arg = {} },
                            .checked = context.smoothMotion, });
+    view.items.push_back({ .label     = "Bars view",
+                           .icon      = ICON_CHART,
+                           .command   = { .id = AppCommand::ShowBars, .arg = {} },
+                           .checked   = context.chart == ChartView::Bars,
+                           .separated = true, });
+    view.items.push_back({ .label   = "Lines view",
+                           .icon    = ICON_CHART_LINE,
+                           .command = { .id = AppCommand::ShowLines, .arg = {} },
+                           .checked = context.chart == ChartView::Lines, });
+    view.items.push_back({ .label   = "Heatmap view",
+                           .icon    = ICON_GRID_3X3,
+                           .command = { .id = AppCommand::ShowHeatmap, .arg = {} },
+                           .checked = context.chart == ChartView::Heatmap, });
 
     Menu themes{ .label = "Themes", .items = {} };
     for (const std::string& name : context.themes)

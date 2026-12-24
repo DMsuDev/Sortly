@@ -62,3 +62,25 @@ TEST(RunSettingsTest, SameRunAsIgnoresPlaybackSpeedAndMotion)
     b.elementCount += 1;
     EXPECT_FALSE(a.sameRunAs(b));
 }
+
+TEST(RunSettingsTest, SameRunAsIgnoresTheChartSettings)
+{
+    RunSettings a;
+    RunSettings b = a;
+
+    b.chart.barGap = !a.chart.barGap;
+
+    EXPECT_TRUE(a.sameRunAs(b));
+}
+
+TEST(RunSettingsTest, LargerArraysPlayTheirStepsFaster)
+{
+    RunSettings settings;
+    const float usual = settings.stepDelayMs();
+
+    settings.elementCount = RunSettings::kMinElements;
+    EXPECT_FLOAT_EQ(settings.stepDelayMs(), usual);
+
+    settings.elementCount = RunSettings::kMaxElements;
+    EXPECT_FLOAT_EQ(settings.stepDelayMs(), usual / 16.0f);
+}

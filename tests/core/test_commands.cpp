@@ -83,3 +83,36 @@ TEST_F(CommandsTest, WindowCommandsAreLeftToTheApplication)
     EXPECT_FALSE(send(AppCommand::NextTheme));
     EXPECT_TRUE(send(AppCommand::Pause));
 }
+
+TEST_F(CommandsTest, ShowingAnotherViewKeepsThePlaybackGoing)
+{
+    send(AppCommand::ResetAll);
+    build();
+    send(AppCommand::StepForward);
+
+    EXPECT_TRUE(send(AppCommand::ShowLines));
+    EXPECT_EQ(m_Settings.chart.view, ChartView::Lines);
+    build();
+    EXPECT_EQ(step(), 1u);
+
+    EXPECT_TRUE(send(AppCommand::ShowHeatmap));
+    EXPECT_EQ(m_Settings.chart.view, ChartView::Heatmap);
+
+    EXPECT_TRUE(send(AppCommand::ShowBars));
+    EXPECT_EQ(m_Settings.chart.view, ChartView::Bars);
+}
+
+TEST_F(CommandsTest, TheLargestArrayIsComputedAndLoaded)
+{
+    ASSERT_EQ(RunSettings::kMaxElements, 1024);
+    m_Settings.elementCount = RunSettings::kMaxElements;
+    m_Settings.algorithms   = { SortAlgorithmType::BubbleSort }; // The longest recording there is.
+
+    send(AppCommand::ResetAll);
+    build();
+
+    ASSERT_EQ(m_Run.runs().size(), 1u);
+    EXPECT_EQ(m_Run.runs().front().error, RunError::None);
+    EXPECT_TRUE(m_Run.runs().front().ready());
+    EXPECT_EQ(m_Run.runs().front().playback.getData().size(), 1024u);
+}

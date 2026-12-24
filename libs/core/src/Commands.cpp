@@ -52,8 +52,18 @@ bool applyRunCommand(AppCommand command, RunSettings& settings, RunController& r
         case AppCommand::ToggleSmoothMotion:
             settings.smoothMotion = !settings.smoothMotion;
             return true;
+        case AppCommand::ShowBars:
+            settings.chart.view = ChartView::Bars;
+            return true;
+        case AppCommand::ShowLines:
+            settings.chart.view = ChartView::Lines;
+            return true;
+        case AppCommand::ShowHeatmap:
+            settings.chart.view = ChartView::Heatmap;
+            return true;
 
         case AppCommand::None:
+        case AppCommand::Seek: // Carries its step in Command::arg.
         case AppCommand::TogglePreview:
         case AppCommand::ExitPreview:
         case AppCommand::NextTheme:

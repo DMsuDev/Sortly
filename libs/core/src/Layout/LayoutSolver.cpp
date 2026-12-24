@@ -6,8 +6,23 @@
 #include "Sortly/Layout/Metrics.hpp"
 
 #include <algorithm>
+#include <cmath>
 
 namespace Sortly::ui::layout {
+
+namespace {
+
+// Full width in a wide window, down to its minimum just before the window turns compact.
+float columnWidth(const PanelSpec& panel, float windowWidth)
+{
+    if (panel.minWidth <= 0.0f)
+        return panel.width;
+
+    const float room = std::clamp((windowWidth - kCompactMaxWidth) / (kFullColumnsWidth - kCompactMaxWidth), 0.0f, 1.0f);
+    return std::lerp(panel.minWidth, panel.width, room);
+}
+
+} // namespace
 
 LayoutResult solveLayout(std::span<const PanelSpec> panels, const LayoutInput& input)
 {
@@ -51,7 +66,7 @@ LayoutResult solveLayout(std::span<const PanelSpec> panels, const LayoutInput& i
         }
 
         result.tabBar = { .x = edge, .y = input.height - edge - kTabBarHeight * scale, .w = width,
-                          .h = kTabBarHeight * scale };
+                          .h = kTabBarHeight * scale, };
 
         const auto count = static_cast<std::size_t>(std::ranges::count_if(
             panels, [](const PanelSpec& panel) { return panel.region != Region::Top; }));
@@ -74,7 +89,7 @@ LayoutResult solveLayout(std::span<const PanelSpec> panels, const LayoutInput& i
     for (std::size_t i = 0; i < panels.size(); ++i)
     {
         const PanelSpec& panel = panels[i];
-        const float      w     = panel.width * scale;
+        const float      w     = columnWidth(panel, input.width / scale) * scale;
 
         if (panel.region == Region::Left)
         {
@@ -94,6 +109,11 @@ LayoutResult solveLayout(std::span<const PanelSpec> panels, const LayoutInput& i
             rects[i] = { .x = left, .y = top, .w = std::max(right - left, 1.0f), .h = height };
 
     return result;
+}
+
+bool cardsFitInPairs(float width, float scale)
+{
+    return width >= (kCardMinWidth * 2.0f + kCardGap) * std::max(scale, 0.1f);
 }
 
 std::size_t compactCardsPerRow(float width, std::size_t count, float scale)

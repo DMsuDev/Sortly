@@ -4,8 +4,10 @@
 
 #include "Sortly/Theme/Palette.hpp"
 
+#include <algorithm>
 #include <array>
 #include <cassert>
+#include <cmath>
 #include <utility>
 
 namespace Sortly::ui::palette {
@@ -41,7 +43,10 @@ constexpr std::array<ColorInfo, kColorCount> kColors{{
     { .id=Color::Slot1,               .name="slot-1",                .defaultValue={0.96f,  0.52f,  0.80f,  1.00f} },
     { .id=Color::Slot2,               .name="slot-2",                .defaultValue={0.31f,  0.86f,  0.75f,  1.00f} },
     { .id=Color::Slot3,               .name="slot-3",                .defaultValue={0.68f,  0.55f,  1.00f,  1.00f} },
-}};
+    { .id=Color::HeatLow,             .name="heat-low",              .defaultValue={0.12f,  0.16f,  0.47f,  1.00f} },
+    { .id=Color::HeatMid,             .name="heat-mid",              .defaultValue={0.76f,  0.20f,  0.50f,  1.00f} },
+    { .id=Color::HeatHigh,            .name="heat-high",             .defaultValue={0.99f,  0.92f,  0.55f,  1.00f} },
+}, };
 
 // Every color listed once, in enum order, with a non-empty unique name.
 constexpr bool isTableValid()
@@ -103,6 +108,16 @@ const ImVec4& getSlotColor(std::size_t index)
 {
     constexpr std::array slots{ Color::Slot0, Color::Slot1, Color::Slot2, Color::Slot3 };
     return getColor(slots[index % slots.size()]);
+}
+
+ImVec4 heatColor(float fraction)
+{
+    const float   at   = std::clamp(fraction, 0.0f, 1.0f) * 2.0f;
+    const ImVec4& from = getColor(at < 1.0f ? Color::HeatLow : Color::HeatMid);
+    const ImVec4& to   = getColor(at < 1.0f ? Color::HeatMid : Color::HeatHigh);
+    const float   t    = at < 1.0f ? at : at - 1.0f;
+    return { std::lerp(from.x, to.x, t), std::lerp(from.y, to.y, t), std::lerp(from.z, to.z, t),
+             std::lerp(from.w, to.w, t) };
 }
 
 ImU32 getColorU32(Color color, float alphaMultiplier)

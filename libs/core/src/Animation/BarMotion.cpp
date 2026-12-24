@@ -15,6 +15,8 @@ void BarMotion::reset(std::span<const int> initial)
     m_Slot.resize(count);
     m_X.resize(count);
     m_Height.resize(count);
+    m_Level.resize(count);
+    m_Touched.assign(count, 0);
 
     for (std::size_t i = 0; i < count; ++i)
     {
@@ -22,12 +24,21 @@ void BarMotion::reset(std::span<const int> initial)
         m_Slot[i]   = i;
         m_X[i]      = static_cast<float>(i);
         m_Height[i] = static_cast<float>(initial[i]);
+        m_Level[i]  = static_cast<float>(initial[i]);
     }
     m_Cursor = 0;
+    m_Stamp  = 0;
 }
 
-void BarMotion::applySwap(const SortOperation& op)
+void BarMotion::apply(const SortOperation& op)
 {
+    ++m_Stamp;
+    for (const int index : { op.indexA, op.indexB })
+    {
+        if (index >= 0 && static_cast<std::size_t>(index) < m_Touched.size())
+            m_Touched[static_cast<std::size_t>(index)] = m_Stamp;
+    }
+
     if (op.type != SortOperationType::Swap)
         return;
 
@@ -50,20 +61,21 @@ bool BarMotion::sync(const SortPlayback& playback)
     {
         reset(initial);
         while (m_Cursor < cursor)
-            applySwap(ops[m_Cursor++]);
+            apply(ops[m_Cursor++]);
         return true;
     }
 
     while (m_Cursor < cursor)
-        applySwap(ops[m_Cursor++]);
+        apply(ops[m_Cursor++]);
     while (m_Cursor > cursor)
-        applySwap(ops[--m_Cursor]);
+        apply(ops[--m_Cursor]);
     return false;
 }
 
-void BarMotion::update(const SortPlayback& playback, float deltaTime, float easeSeconds, bool smooth)
+bool BarMotion::update(const SortPlayback& playback, float deltaTime, float easeSeconds, bool smooth)
 {
-    const bool  snap = sync(playback) || !smooth || easeSeconds <= 0.0f;
+    const bool  jumped = sync(playback);
+    const bool  snap   = jumped || !smooth || easeSeconds <= 0.0f;
     const float k    = snap ? 1.0f : 1.0f - std::exp(-deltaTime / easeSeconds);
 
     const auto& data = playback.getData();
@@ -72,7 +84,9 @@ void BarMotion::update(const SortPlayback& playback, float deltaTime, float ease
         const std::size_t slot = m_Slot[bar];
         m_X[bar]      += (static_cast<float>(slot) - m_X[bar]) * k;
         m_Height[bar] += (static_cast<float>(data[slot]) - m_Height[bar]) * k;
+        m_Level[slot] += (static_cast<float>(data[slot]) - m_Level[slot]) * k;
     }
+    return jumped;
 }
 
 } // namespace Sortly

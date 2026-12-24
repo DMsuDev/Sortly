@@ -6,7 +6,6 @@
 #include "Sortly/Theme/Palette.hpp"
 #include "Sortly/Icons.hpp"
 #include "Sortly/Theme/UiTheme.hpp"
-#include "Sortly/Widgets/PlaybackBar.hpp"
 #include "Sortly/Kit/UiKit.hpp"
 
 #include <sortrace/algorithms/registry.hpp>
@@ -23,11 +22,23 @@ namespace Sortly {
 
 namespace {
 
+// Design pixels.
+constexpr float kAlgorithmRowHeight = 38.0f;
+constexpr float kAlgorithmRowGap    = 8.0f;
+constexpr float kSeparatorPadding   = 6.0f; // Above and below each separator.
+
 void sectionSeparator()
 {
-    ImGui::Dummy(ImVec2(0.0f, ui::scaled(2.0f)));
+    ImGui::Dummy(ImVec2(0.0f, ui::scaled(kSeparatorPadding)));
     ImGui::Separator();
-    ImGui::Dummy(ImVec2(0.0f, ui::scaled(2.0f)));
+    ImGui::Dummy(ImVec2(0.0f, ui::scaled(kSeparatorPadding)));
+}
+
+/// The value of a slider goes beside its title, where the grab cannot cover it.
+void sliderValue(const std::string& text)
+{
+    const ui::ScopedFont font(ui::fonts::Label);
+    ui::rightAlignedOnLine(text, ui::palette::getColor(ui::palette::Color::TextBright));
 }
 
 /// @return True if the selection changed.
@@ -41,6 +52,8 @@ bool drawAlgorithmList(RunSettings& settings)
     }
     ImGui::Spacing();
 
+    ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing,
+                        ImVec2(ImGui::GetStyle().ItemSpacing.x, ui::scaled(kAlgorithmRowGap)));
     bool changed = false;
     for (const auto& info : sortrace::algorithms())
     {
@@ -49,19 +62,19 @@ bool drawAlgorithmList(RunSettings& settings)
         // With several slots, a full selection must be released before another algorithm can join.
         const bool locked = !selected && settings.algorithms.size() >= settings.capacity() && settings.capacity() > 1;
 
-        const ImVec4 accent = selected
-            ? ui::palette::getSlotColor(static_cast<std::size_t>(found - settings.algorithms.begin()))
-            : ui::palette::getColor(ui::palette::Color::Muted);
+        const auto slot = static_cast<std::size_t>(found - settings.algorithms.begin());
 
         ImGui::BeginDisabled(locked);
         char label[128];
         const auto [out, _] = std::format_to_n(label, sizeof(label) - 1, "{}", info.meta.name);
         *out = '\0';
 
-        if (ui::chip(label, accent, selected, ImVec2(-1.0f, ImGui::GetFrameHeight())))
+        if (ui::chip(label, info.meta.complexity, selected, ui::palette::getSlotColor(slot),
+                     ImVec2(-1.0f, ui::scaled(kAlgorithmRowHeight))))
             changed |= settings.toggle(info.type);
         ImGui::EndDisabled();
     }
+    ImGui::PopStyleVar();
 
     if (!settings.complete())
     {
@@ -82,9 +95,12 @@ bool drawArraySettings(RunSettings& settings, UiState& state)
     bool changed = false;
 
     ImGui::TextUnformatted("Array size");
+    sliderValue(std::format("{} values", settings.elementCount));
     ImGui::SetNextItemWidth(-1.0f);
+    // Logarithmic: on a straight scale the small arrays would share the first few pixels.
     ImGui::SliderInt("##Elements", &settings.elementCount,
-                     RunSettings::kMinElements, RunSettings::kMaxElements, "%d values");
+                     RunSettings::kMinElements, RunSettings::kMaxElements, "",
+                     ImGuiSliderFlags_AlwaysClamp | ImGuiSliderFlags_Logarithmic);
     // Rebuilding while the slider is dragged would restart every algorithm on each frame.
     if (ImGui::IsItemDeactivatedAfterEdit())
         changed = true;
@@ -96,23 +112,6 @@ bool drawArraySettings(RunSettings& settings, UiState& state)
         ui::setTooltip("Every algorithm sorts the same data, and keeps it until you ask for a new array.");
 
     return changed;
-}
-
-void drawSpeed(RunSettings& settings)
-{
-    ui::sectionLabel(ICON_GAUGE, "ANIMATION SPEED");
-    ImGui::Spacing();
-
-    ImGui::SetNextItemWidth(-1.0f);
-    // AlwaysClamp: a value typed with Ctrl+click stays in range too.
-    ImGui::SliderInt("##Speed", &settings.speed, RunSettings::kMinSpeed, RunSettings::kMaxSpeed, "%d",
-                     ImGuiSliderFlags_AlwaysClamp);
-
-    ImGui::PushFont(ui::fonts::Label);
-    ImGui::TextDisabled("Slow");
-    ImGui::SameLine(ImGui::GetContentRegionMax().x - ImGui::CalcTextSize("Fast").x);
-    ImGui::TextDisabled("Fast");
-    ImGui::PopFont();
 }
 
 } // namespace
@@ -133,23 +132,11 @@ void ControlsPanel::draw(UiContext& ctx)
     RunSettings& settings = ctx.settings;
     bool changed = false;
 
-    // The settings scroll; the playback controls stay pinned below them. The footer height is the
-    // one measured on the previous frame, so the scrolling area never overlaps it.
-    ImGui::BeginChild("##Settings", ImVec2(0.0f, -m_FooterHeight), ImGuiChildFlags_None);
+    ui::beginScrollArea("##Settings", 0.0f);
     changed |= drawAlgorithmList(settings);
     sectionSeparator();
     changed |= drawArraySettings(settings, ctx.state);
-    sectionSeparator();
-    drawSpeed(settings);
     ImGui::EndChild();
-
-    const float footerTop = ImGui::GetCursorPosY();
-    ImGui::Separator();
-    ImGui::Spacing();
-    ui::sectionLabel(ICON_PLAY, "CONTROLS");
-    ImGui::Spacing();
-    ui::drawPlaybackControls(ctx.run, settings, ctx.state);
-    m_FooterHeight = ImGui::GetCursorPosY() - footerTop;
 
     // The workspace always shows what is selected: changing it rebuilds the runs, ready to play.
     if (changed)

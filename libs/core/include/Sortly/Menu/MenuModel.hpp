@@ -3,6 +3,7 @@
 
 #pragma once
 
+#include "Sortly/ChartSettings.hpp"
 #include "Sortly/Commands.hpp"
 
 #include <string>
@@ -34,6 +35,7 @@ struct MenuContext
     bool                     canFullscreen = false; ///< False on the Web, where the browser owns it.
     bool                     preview       = false;
     bool                     smoothMotion  = false;
+    ChartView                chart         = ChartView::Bars;
     bool                     consoleOpen   = false;
     bool                     shortcutsOpen = false;
     bool                     aboutOpen     = false;

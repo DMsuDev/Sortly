@@ -3,8 +3,10 @@
 
 #pragma once
 
+#include "Sortly/ChartSettings.hpp"
 #include "Sortly/SortTypes.hpp"
 
+#include <algorithm>
 #include <cmath>
 #include <cstdint>
 #include <random>
@@ -18,7 +20,7 @@ enum class ViewMode
     Single,
     Compare2,
     Compare3,
-    Compare4
+    Compare4,
 };
 
 [[nodiscard]] constexpr std::size_t slotCount(ViewMode mode)
@@ -36,7 +38,7 @@ enum class ViewMode
 struct RunSettings
 {
     static constexpr int         kMinElements = 16;
-    static constexpr int         kMaxElements = 512;
+    static constexpr int         kMaxElements = 1024;
     static constexpr std::size_t kMaxSlots    = 4;
 
     // The speed scale of the sortrace web demo.
@@ -57,7 +59,9 @@ struct RunSettings
 
     int   elementCount = kDefaultElements;
     int   speed        = 45;   // kMinSpeed..kMaxSpeed, exponential: see stepDelayMs().
-    bool  smoothMotion = true; // Bars slide between slots instead of jumping.
+    bool  smoothMotion = true; // Bars slide and colors fade instead of jumping.
+
+    ChartSettings chart;
 
     // Same seed + same element count = same dataset, so every algorithm of a run (and of
     // later runs) is compared on identical input. reshuffle() picks a new one.
@@ -71,8 +75,13 @@ struct RunSettings
 
     [[nodiscard]] std::size_t capacity() const { return slotCount(view); }
     [[nodiscard]] bool        complete() const { return algorithms.size() == capacity(); }
-    /// @brief About 8 operations per second at speed 1 and 10,000 at 100.
-    [[nodiscard]] float       stepDelayMs() const { return 125.0f / std::pow(1.075f, static_cast<float>(speed - 1)); }
+    /// @brief About 8 operations per second at speed 1 and 10,000 at 100, for up to kDefaultElements.
+    /// Larger arrays go faster in proportion: they take many more operations to sort.
+    [[nodiscard]] float stepDelayMs() const
+    {
+        const float scale = std::max(1.0f, static_cast<float>(elementCount) / static_cast<float>(kDefaultElements));
+        return 125.0f / std::pow(1.075f, static_cast<float>(speed - 1)) / scale;
+    }
 
     /// @brief A view needs as many distinct algorithms as it has slots.
     [[nodiscard]] static bool isViewAvailable(ViewMode mode);
@@ -87,7 +96,7 @@ struct RunSettings
     /// with the first algorithms not yet chosen. Unavailable views are ignored.
     void setView(ViewMode mode);
 
-    /// @brief True if @p other would produce the same runs (speed and motion are not part of it).
+    /// @brief True if @p other would produce the same runs (speed, motion and chart are not part of it).
     [[nodiscard]] bool sameRunAs(const RunSettings& other) const
     {
         return algorithms == other.algorithms && elementCount == other.elementCount && seed == other.seed;

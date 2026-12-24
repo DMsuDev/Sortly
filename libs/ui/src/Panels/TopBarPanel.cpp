@@ -43,9 +43,13 @@ constexpr float kCompactViewPaddingX = 10.0f;
 constexpr float kCompactMenuWidth    = 34.0f;
 constexpr float kPreviewSwitchMinWidth = 420.0f;
 
+// Both sides
+constexpr float kEdgeMargin = 16.0f; // Between the window edge and what the header draws.
+
 // Brand (left)
-constexpr float kBrandMargin  = 20.0f;
 constexpr float kBadgeSize    = 34.0f;
+constexpr float kLogoInset    = 5.0f; // From the badge edge to the drawn mark: logo.png has a clear border.
+constexpr float kBrandMargin  = kEdgeMargin - kLogoInset;
 constexpr float kBrandTextGap = 5.0f;
 constexpr float kCaptionGap   = 1.0f;
 
@@ -64,8 +68,7 @@ constexpr float kViewRound    = 9.0f;
 constexpr float kTrackRound   = 12.0f;
 
 // Right side
-constexpr float kActionMargin      = 16.0f;
-constexpr float kActionGap         = 14.0f; // Between the preview switch and the pill.
+constexpr float kActionGap = 14.0f; // Between the preview switch and the pill.
 
 } // namespace layout
 
@@ -283,7 +286,7 @@ struct IdentityRow
 // Room the preview switch and the fullscreen pill take, up to the right edge.
 [[nodiscard]] float actionsWidth(bool labelled)
 {
-    float width = ui::scaled(layout::kActionMargin) + ui::toggleSwitchSize(previewLabel(labelled)).x;
+    float width = ui::scaled(layout::kEdgeMargin) + ui::toggleSwitchSize(previewLabel(labelled)).x;
     if (Platform::canToggleFullscreen())
         width += ui::scaled(layout::kActionGap) + ui::pillButtonWidth(text::kExitFullscreen, ICON_MINIMIZE_2);
     return width;
@@ -294,7 +297,7 @@ struct IdentityRow
 [[nodiscard]] IdentityRow fitIdentityRow()
 {
     const float width  = ImGui::GetWindowWidth();
-    const float margin = ui::scaled(layout::kActionMargin);
+    const float margin = ui::scaled(layout::kEdgeMargin);
 
     constexpr auto kByPreference = std::to_array<IdentityRow>({
         { .caption = true, .shortLabels = false },
@@ -348,7 +351,7 @@ void drawViewSelector(UiContext& ctx, const char* ViewOption::*label, float cent
 
 // =============================================================================
 //  Window controls: [Fullscreen] | [minimize] [maximize] [close]
-//  With an OS frame (Wayland) only the fullscreen pill is drawn.
+//  With an OS frame only the fullscreen pill is drawn.
 // =============================================================================
 
 [[nodiscard]] bool frameButton(const char* id, const char* tooltip, const char* icon,
@@ -424,7 +427,7 @@ void drawActions(UiState& state, bool labelled)
 
     // Sized for the longer label, so the pill never shifts when the label changes.
     const ImVec2 size(ui::pillButtonWidth(text::kExitFullscreen, ICON_MINIMIZE_2), height);
-    ImGui::SetCursorPos(ImVec2(ImGui::GetWindowWidth() - ui::scaled(layout::kActionMargin) - size.x,
+    ImGui::SetCursorPos(ImVec2(ImGui::GetWindowWidth() - ui::scaled(layout::kEdgeMargin) - size.x,
                                centeredY(height)));
     drawFullscreenPill(state, size);
 }
@@ -438,6 +441,7 @@ void drawActions(UiState& state, bool labelled)
                             .canFullscreen = Platform::canToggleFullscreen(),
                             .preview       = ctx.state.preview,
                             .smoothMotion  = ctx.settings.smoothMotion,
+                            .chart         = ctx.settings.chart.view,
                             .consoleOpen   = ctx.state.console.open,
                             .shortcutsOpen = ctx.state.shortcutsOpen,
                             .aboutOpen     = ctx.state.aboutOpen,
@@ -500,8 +504,9 @@ void drawCompactBar(UiContext& ctx)
     const ImVec2 menu  = ui::scaled(layout::kCompactMenuWidth, ui::layout::kMenuRowHeight);
     const float menuX  = ctx.width - (Platform::hasNativeFrame() ? margin : frameButtonsWidth()) - menu.x;
 
-    drawThemeBadge(ctx.state, ImVec2(margin, centeredY(badge, compactRowHeight())), badge);
-    const float left = margin + badge + gap;
+    const float badgeX = ui::scaled(layout::kBrandMargin);
+    drawThemeBadge(ctx.state, ImVec2(badgeX, centeredY(badge, compactRowHeight())), badge);
+    const float left = badgeX + badge + gap;
 
     float right = menuX;
     // The way out stays in sight where it fits; the menu, Esc and Z work everywhere.
@@ -558,7 +563,7 @@ void drawWideBar(UiContext& ctx)
     drawBrand(ctx.state, row.caption);
     const float width = ImGui::GetWindowWidth();
     drawViewSelector(ctx, row.shortLabels ? &ViewOption::shortLabel : &ViewOption::label, width * 0.5f,
-                     width - actionsWidth(row.previewLabel) - ui::scaled(layout::kActionMargin),
+                     width - actionsWidth(row.previewLabel) - ui::scaled(layout::kEdgeMargin),
                      identityRowHeight());
     drawActions(ctx.state, row.previewLabel);
     endBar(ctx.state);

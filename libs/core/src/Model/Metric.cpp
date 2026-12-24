@@ -14,19 +14,19 @@ namespace {
 /// @brief Metadata for each Metric, in enum order.
 constexpr MetricInfo kInfo[] = {
     { .label="Comparisons", .shortLabel="Comparisons", .winLabel="Fewest comparisons",
-      .unit=nullptr, .value=[](const SortStatistics& s) -> double { return static_cast<double>(s.comparisons); } },
+      .unit=nullptr, .value=[](const SortStatistics& s) -> double { return static_cast<double>(s.comparisons); }, },
 
     { .label="Swaps", .shortLabel="Swaps", .winLabel="Fewest swaps",
-      .unit=nullptr, .value=[](const SortStatistics& s) -> double { return static_cast<double>(s.swaps); } },
+      .unit=nullptr, .value=[](const SortStatistics& s) -> double { return static_cast<double>(s.swaps); }, },
 
     { .label="Reads", .shortLabel="Reads", .winLabel="Fewest reads",
-      .unit=nullptr, .value=[](const SortStatistics& s) -> double { return static_cast<double>(s.reads); } },
+      .unit=nullptr, .value=[](const SortStatistics& s) -> double { return static_cast<double>(s.reads); }, },
 
     { .label="Writes", .shortLabel="Writes", .winLabel="Fewest writes",
-      .unit=nullptr, .value=[](const SortStatistics& s) -> double { return static_cast<double>(s.writes); } },
+      .unit=nullptr, .value=[](const SortStatistics& s) -> double { return static_cast<double>(s.writes); }, },
 
     { .label="Compute time", .shortLabel="Time (ms)", .winLabel="Shortest compute time",
-      .unit="ms", .value=[](const SortStatistics& s) -> double { return static_cast<double>(s.computeTimeMs); } },
+      .unit="ms", .value=[](const SortStatistics& s) -> double { return static_cast<double>(s.computeTimeMs); }, },
 };
 static_assert(std::size(kInfo) == kMetrics.size(), "one MetricInfo per Metric, in enum order");
 

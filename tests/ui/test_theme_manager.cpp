@@ -2,11 +2,16 @@
 // SPDX-License-Identifier: MIT
 
 #include "Sortly/System.hpp"
+#include "Sortly/Theme/BuiltinThemes.hpp"
+#include "Sortly/Theme/Palette.hpp"
 #include "Sortly/Theme/ThemeManager.hpp"
 
 #include <gtest/gtest.h>
+#include <implot.h>
 #include <vigil/logging/log_system.h>
 
+#include <algorithm>
+#include <cmath>
 #include <filesystem>
 #include <fstream>
 #include <iterator>
@@ -226,4 +231,61 @@ TEST_F(ThemeImportTest, RejectsABaseThatIsMissingOrLoops)
     ASSERT_TRUE(ThemeManager::importTheme(R"({"name":"Parent"})", m_Folder).has_value());
     ASSERT_TRUE(ThemeManager::importTheme(R"({"name":"Child","base":"Parent"})", m_Folder).has_value());
     EXPECT_EQ(errorOf(R"({"name":"Parent","base":"Child"})"), ThemeError::MissingBase);
+}
+
+TEST(HeatColorTest, RunsThroughTheThreeColorsAndKeepsGettingLighter)
+{
+    const auto expectColor = [](const ImVec4& actual, palette::Color expected) {
+        const ImVec4& color = palette::getColor(expected);
+        EXPECT_FLOAT_EQ(actual.x, color.x);
+        EXPECT_FLOAT_EQ(actual.y, color.y);
+        EXPECT_FLOAT_EQ(actual.z, color.z);
+    };
+    expectColor(palette::heatColor(0.0f), palette::Color::HeatLow);
+    expectColor(palette::heatColor(0.5f), palette::Color::HeatMid);
+    expectColor(palette::heatColor(1.0f), palette::Color::HeatHigh);
+    expectColor(palette::heatColor(-1.0f), palette::Color::HeatLow);
+    expectColor(palette::heatColor(2.0f), palette::Color::HeatHigh);
+
+    // The order of the values has to read even without telling the hues apart.
+    const auto lightness = [](const ImVec4& color) { return 0.2126f * color.x + 0.7152f * color.y + 0.0722f * color.z; };
+    for (int step = 1; step <= 20; ++step)
+        EXPECT_GT(lightness(palette::heatColor(static_cast<float>(step) / 20.0f)),
+                  lightness(palette::heatColor(static_cast<float>(step - 1) / 20.0f)));
+}
+
+TEST_F(ThemeManagerTest, EveryBuiltInThemeKeepsTheHeatmapReadable)
+{
+    ImGui::CreateContext();
+    ImPlot::CreateContext();
+    registerThemeHandlers();
+    for (const std::string_view theme : kBuiltinThemes)
+        ThemeManager::addBuiltInTheme(std::string(theme));
+
+    // WCAG contrast, from the relative luminance of two opaque colors.
+    const auto luminance = [](const ImVec4& color) {
+        const auto linear = [](float channel) {
+            return channel <= 0.04045f ? channel / 12.92f : std::pow((channel + 0.055f) / 1.055f, 2.4f);
+        };
+        return 0.2126f * linear(color.x) + 0.7152f * linear(color.y) + 0.0722f * linear(color.z);
+    };
+    const auto contrast = [&](const ImVec4& a, const ImVec4& b) {
+        const float one = luminance(a);
+        const float two = luminance(b);
+        return (std::max(one, two) + 0.05f) / (std::min(one, two) + 0.05f);
+    };
+
+    for (const char* name : { "Dark", "Light", "Nord Dark", "Nord Light", "Sage Light" })
+    {
+        SCOPED_TRACE(name);
+        ASSERT_TRUE(ThemeManager::changeTheme(name));
+        const ImVec4& clear = palette::getColor(palette::Color::Clear); // Behind the cells.
+
+        EXPECT_GE(contrast(palette::heatColor(1.0f), clear), 2.0f);
+        EXPECT_GT(luminance(palette::heatColor(0.5f)), luminance(palette::heatColor(0.0f)));
+        EXPECT_GT(luminance(palette::heatColor(1.0f)), luminance(palette::heatColor(0.5f)));
+    }
+
+    ImPlot::DestroyContext();
+    ImGui::DestroyContext();
 }

@@ -93,7 +93,7 @@ cmake --build --preset web-dev-debug
 .\scripts\serve_web.bat
 ```
 
-Output goes to `build/<preset>/`. Options: `SORTLY_ENABLE_UNIT_TESTS` (ON), `SORTLY_STRICT_WARNINGS`, `SORTLY_ENABLE_CLANG_TIDY`, `SORTLY_ENABLE_LTO`, `SORTLY_ENABLE_EMSCRIPTEN` (all OFF). Tests and clang-tidy cannot be enabled for web builds.
+Output goes to `build/<preset>/`. Options: `SORTLY_ENABLE_UNIT_TESTS` (ON), `SORTLY_STRICT_WARNINGS`, `SORTLY_ENABLE_CLANG_TIDY`, `SORTLY_ENABLE_LTO`, `SORTLY_ENABLE_EMSCRIPTEN`, `SORTLY_NATIVE_FRAME` (desktop: the system's title bar) (all OFF). Tests and clang-tidy cannot be enabled for web builds.
 
 Sources are collected with `GLOB_RECURSE CONFIGURE_DEPENDS`, so new `.cpp` files need no CMake edit.
 

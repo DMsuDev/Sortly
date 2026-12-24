@@ -7,6 +7,7 @@
 
 #include <vigil/logging/log_system.h>
 
+#include <algorithm>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -28,13 +29,22 @@ sortrace::LogSink vigilLogSink()
     };
 }
 
+DataSetConfig datasetConfig(int elementCount)
+{
+    // The range is pinned to the requested count so the builder never clamps it.
+    return { .count    = elementCount,
+             .minCount = 1,
+             .maxCount = elementCount,
+             .maxValue = std::max(DataSetConfig{}.maxValue, elementCount), };
+}
+
 SessionResult SessionManager::createSession(SortAlgorithmType type, const DataSetConfig& config)
 {
     auto algorithm = sortrace::make<SortValue>(type);
     if (!algorithm)
         return { .session = nullptr, .error = SessionError::NoAlgorithm };
 
-    auto rng  = m_Seeds.createEngine(m_NextIndex++);
+    std::mt19937 rng{ m_Seed };
     auto data = sortrace::DataSetBuilder::buildShuffled<SortValue>(config, rng);
     if (data.empty())
         return { .session = nullptr, .error = SessionError::NoData };

@@ -75,6 +75,7 @@ bool init(int width, int height, const char* title, int minWidth, int minHeight)
         .glslVersion     = "#version 330",
         // Wayland lets no app place its windows, so there they stay inside the main one.
         .windowsCanLeave = glfwGetPlatform() != GLFW_PLATFORM_WAYLAND,
+        .systemFrames    = s_window.hasOsFrame(),
         .onWindowCreated = setAppIcon,
     };
     if (!s_gui.init(s_window.handle(), gui))
@@ -180,7 +181,7 @@ std::string getOSVersion()
     #endif
 }
 
-std::string getArchitecture()
+std::string_view getArchitecture()
 {
     #if defined(OS_WINDOWS)
         SYSTEM_INFO info{};
@@ -196,11 +197,14 @@ std::string getArchitecture()
             default:                           return "Unknown";
         }
     #elif defined(OS_LINUX) || defined(OS_MACOS)
-        struct utsname details{};
-        if (uname(&details) != 0)
-            return "Unknown";
-
-        return std::string(details.machine);
+        // Static so the returned view stays valid.
+        static const utsname details = [] {
+            utsname out{};
+            if (uname(&out) != 0)
+                out.machine[0] = '\0';
+            return out;
+        }();
+        return details.machine[0] != '\0' ? std::string_view(details.machine) : std::string_view("Unknown");
     #else
         return "Unknown";
     #endif

@@ -52,7 +52,10 @@
       "slot-0": "#1F7A5CFF",
       "slot-1": "#2968C8FF",
       "slot-2": "#C4457EFF",
-      "slot-3": "#754CCEFF"
+      "slot-3": "#754CCEFF",
+      "heat-low": "#1F2978FF",
+      "heat-mid": "#C23380FF",
+      "heat-high": "#D98A00FF"
     }
   }
 }

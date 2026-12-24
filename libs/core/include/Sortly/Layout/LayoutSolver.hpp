@@ -31,6 +31,7 @@ struct PanelSpec
 {
     Region region     = Region::Fill;
     float  width      = 0.0f; ///< Of a Left or Right column.
+    float  minWidth   = 0.0f; ///< It narrows down to this before the window turns compact; 0 = fixed.
     float  height     = 0.0f; ///< Of a Top bar.
     float  compactHeight = 0.0f;       ///< Of a Top bar in a compact window or in preview; 0 = same as height.
     const char* tab      = nullptr;    ///< Name in the tab bar of a compact window.
@@ -55,6 +56,10 @@ struct LayoutResult
 /// @brief Positions every panel inside the window. Top bars touch its edges; the rest keep a margin.
 /// @return Rectangles in screen pixels from the window's corner. An empty one is not shown.
 [[nodiscard]] LayoutResult solveLayout(std::span<const PanelSpec> panels, const LayoutInput& input);
+
+/// @brief True if two cards can share a row and still show their titles.
+/// @param width Room for the cards, in screen pixels.
+[[nodiscard]] bool cardsFitInPairs(float width, float scale);
 
 /// @brief Cards in each row of a compact window: two while each stays wide enough to read.
 /// @param width Room for the cards, in screen pixels.

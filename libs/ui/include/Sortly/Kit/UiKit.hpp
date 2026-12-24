@@ -7,4 +7,5 @@
 #include "Sortly/Kit/Cards.hpp"
 #include "Sortly/Kit/Overlay.hpp"
 #include "Sortly/Kit/Scoped.hpp"
+#include "Sortly/Kit/Scroll.hpp"
 #include "Sortly/Kit/Text.hpp"

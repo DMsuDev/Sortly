@@ -19,16 +19,16 @@
 
 ## Overview
 
-**Sortly** is a sorting algorithm visualizer written in **C++**, for Windows, Linux, macOS and the browser. It is built on [sortrace](https://github.com/DMsuDev/sortrace), a library that runs each algorithm once and records what it does. Sortly plays that recording back, so you can pause it, step through it or run it in reverse.
+**Sortly** is a sorting algorithm visualizer written in **C++** for Windows, Linux, macOS and the browser. It uses [sortrace](https://github.com/DMsuDev/sortrace), a library that runs each algorithm once and records what it does. Sortly plays that recording back, so you can pause it, step through it or run it in reverse.
 
-It is built with **GLFW**, **OpenGL**, **Dear ImGui** and **ImPlot**.
+The interface is made with **GLFW**, **OpenGL**, **Dear ImGui** and **ImPlot**. To download Sortly or build it from source, see the [install guide](docs/INSTALL.md).
 
 > [!NOTE]
-> This project is currently under active development. The application is reasonably stable at this stage, but future releases may introduce significant changes.
+> Sortly is under active development. It is reasonably stable, but future releases may bring significant changes.
 
 <div align="center">
-  <img width="760px" alt="Sortly comparing four sorting algorithms" src="docs/assets/preview.png">
-  <p><sub><i>Comparing sorting algorithms side-by-side in the desktop app</i></sub></p>
+  <img width="900px" alt="Three Sortly windows: four algorithms as bars, two as heatmaps, and the narrow layout with line charts" src="docs/assets/sortly-overview.png">
+  <p><sub><i>Comparing sorting algorithms side by side</i></sub></p>
   <a href="https://dmsudev.github.io/Sortly/">
     <img src="docs/assets/demo-button.svg" alt="Launch Interactive Demo">
   </a>
@@ -36,17 +36,36 @@ It is built with **GLFW**, **OpenGL**, **Dear ImGui** and **ImPlot**.
 
 ## Features
 
-- Watch one algorithm or compare up to four side by side, all sorting the same data. Bubble, cocktail, selection, insertion, quick, merge, heap and shell sort are included.
-- Play, pause, stop and step forward or backward, at any speed from 1 to 100, on arrays of 16 to 512 values.
-- Read comparisons, swaps, reads, writes, compute time and complexity for each algorithm. When you compare, a chart shows one metric at a time and a summary names the most efficient algorithm.
-- Pick one of five themes (Dark, Light, Nord Dark, Nord Light, Sage Light) or [import your own](docs/CUSTOMIZATION.md#your-own-theme).
+### Compare algorithms
+
+- Choose from bubble, cocktail, selection, insertion, quick, merge, heap and shell sort.
+- Read the comparisons, swaps, reads, writes, compute time and complexity of each one.
+- When you compare, a chart shows one metric at a time and a summary names the most efficient algorithm.
+
+### Control the playback
+
+- Play, pause, stop, or step forward and backward, at any speed from 1 to 100.
+- Click or drag the timeline to jump to any step. It marks where each algorithm finishes.
+- Sort arrays of 16 to 1024 values.
+
+### Change the view
+
+- See the array as bars, a line or a heatmap, where the color of each cell shows its value.
+- Draw bars and cells without gaps, or fill the area under the line.
+- Watch a new array come in element by element, and the chart widen or narrow as its size changes.
+- Draw fewer elements to keep large arrays easy to read.
 - Turn on preview mode to hide the panels and give the charts the whole window.
-- Open the console, the shortcut list and the About box as separate windows.
-- Use it on a phone or a narrow window, where the panels become tabs.
+- Use it on a phone or in a narrow window.
 
-On the desktop, the separate windows can be moved outside the main one. In the browser, and on Linux with Wayland, they float inside it.
+## Themes
 
-### Keyboard shortcuts
+Sortly comes with five themes: Dark, Light, Nord Dark, Nord Light and Sage Light. To make your own and import it, see the [customization guide](docs/CUSTOMIZATION.md#your-own-theme).
+
+<div align="center">
+  <img width="900px" alt="The same comparison in the five built-in themes" src="docs/assets/sortly-themes.png">
+</div>
+
+## Keyboard shortcuts
 
 | Keys         | Action                        |
 | ------------ | ----------------------------- |
@@ -55,6 +74,9 @@ On the desktop, the separate windows can be moved outside the main one. In the b
 | `Right`      | Step forward                  |
 | `R`          | Rebuild the runs              |
 | `N`          | New array                     |
+| `B`          | Bars view                     |
+| `L`          | Lines view                    |
+| `H`          | Heatmap view                  |
 | `F11`        | Toggle fullscreen (desktop)   |
 | `Z`          | Toggle preview mode           |
 | `Esc`        | Leave preview mode            |
@@ -64,15 +86,14 @@ On the desktop, the separate windows can be moved outside the main one. In the b
 
 Sortly separates _computing_ a sort from _showing_ it. [sortrace](https://github.com/DMsuDev/sortrace) does the recording and the replay:
 
+```mermaid
+flowchart LR
+    A[Array] --> B[Algorithm runs once] --> C[Recorded operations] <--> D[Playback] --> E[Charts and statistics]
+```
+
 1. An algorithm runs once over a copy of the data and records every step as an operation (compare, swap, overwrite, pivot).
 2. The recorder builds each operation from the real buffer, so recorded values never disagree with what happened.
 3. A playback replays those operations over its own copy of the data, forward or backward, at any speed.
-
-## Documentation
-
-- [Install](docs/INSTALL.md): release packages and building from source.
-- [Customize and extend](docs/CUSTOMIZATION.md): write a theme or change the app.
-- [Contributing](CONTRIBUTING.md): how to send a change.
 
 ## Related projects
 

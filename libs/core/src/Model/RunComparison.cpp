@@ -25,11 +25,12 @@ std::optional<double> bestValue(std::span<const RunStats> runs, Metric metric)
 
 bool isBest(std::span<const RunStats> runs, std::size_t index, Metric metric)
 {
-    if (index >= runs.size() || !runs[index])
+    if (index >= runs.size())
         return false;
 
-    const std::optional<double> best = bestValue(runs, metric);
-    return best && metricValue(*runs[index], metric) <= *best;
+    const RunStats&             stats = runs[index];
+    const std::optional<double> best  = bestValue(runs, metric);
+    return stats && best && metricValue(*stats, metric) <= *best;
 }
 
 std::optional<MetricWinner> findWinner(std::span<const RunStats> runs)

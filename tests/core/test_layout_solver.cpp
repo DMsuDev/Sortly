@@ -15,7 +15,7 @@ enum : std::size_t { kTop, kLeft, kFill, kRight };
 
 constexpr auto kPanels = std::to_array<PanelSpec>({
     { .region = Region::Top, .height = 90.0f, .compactHeight = 56.0f },
-    { .region = Region::Left, .width = 260.0f },
+    { .region = Region::Left, .width = 260.0f, .minWidth = 210.0f },
     { .region = Region::Fill },
     { .region = Region::Right, .width = 300.0f },
 });
@@ -79,11 +79,30 @@ TEST(LayoutSolverTest, NarrowOrShortWindowsAreCompact)
         return solveLayout(kPanels, { .width = width, .height = height, .scale = scale }).compact;
     };
 
-    EXPECT_TRUE(compact(1160.0f, 900.0f));
-    EXPECT_FALSE(compact(1161.0f, 900.0f));
+    EXPECT_TRUE(compact(900.0f, 900.0f));
+    EXPECT_FALSE(compact(901.0f, 900.0f));
     EXPECT_TRUE(compact(1400.0f, 499.0f));
     EXPECT_FALSE(compact(1400.0f, 500.0f));
-    EXPECT_TRUE(compact(2200.0f, 1800.0f, 2.0f)); // Design pixels, not screen pixels.
+    EXPECT_TRUE(compact(1800.0f, 1800.0f, 2.0f)); // Design pixels, not screen pixels.
+}
+
+TEST(LayoutSolverTest, DefaultWindowOnAScaledDisplayIsNotCompact)
+{
+    // What the default window gets on a 1920x1080 display with a taskbar.
+    for (const float scale : { 1.25f, 1.5f })
+        EXPECT_FALSE(solveLayout(kPanels, { .width = 1469.0f, .height = 918.0f, .scale = scale }).compact) << scale;
+}
+
+TEST(LayoutSolverTest, AColumnWithAMinimumNarrowsBeforeTheWindowTurnsCompact)
+{
+    const auto full   = solve(1160.0f, 900.0f);
+    const auto middle = solve(1030.0f, 900.0f);
+    const auto narrow = solve(901.0f, 900.0f);
+
+    EXPECT_FLOAT_EQ(full[kLeft].w, 260.0f);
+    EXPECT_FLOAT_EQ(middle[kLeft].w, 235.0f);
+    EXPECT_NEAR(narrow[kLeft].w, 210.0f, 0.2f);
+    EXPECT_FLOAT_EQ(narrow[kRight].w, 300.0f); // It has no minimum, so its width is fixed.
 }
 
 TEST(LayoutSolverTest, CompactWindowShowsOnePanelAboveTheTabBar)
@@ -136,6 +155,13 @@ TEST(LayoutSolverTest, PreviewHidesTheTabBarOfACompactWindow)
     expectRect(layout.panels[kFill], 8.0f, 64.0f, 374.0f, 628.0f);
     EXPECT_FLOAT_EQ(layout.panels[kRight].w, 0.0f);
     EXPECT_FLOAT_EQ(layout.tabBar.w, 0.0f);
+}
+
+TEST(LayoutSolverTest, CardsShareARowOnlyWhileTheirTitlesFit)
+{
+    EXPECT_FALSE(cardsFitInPairs(341.0f, 1.0f));
+    EXPECT_TRUE(cardsFitInPairs(342.0f, 1.0f));
+    EXPECT_FALSE(cardsFitInPairs(600.0f, 2.0f)); // Design pixels, not screen pixels.
 }
 
 TEST(LayoutSolverTest, CompactCardsPairUpWhileBothStayReadable)

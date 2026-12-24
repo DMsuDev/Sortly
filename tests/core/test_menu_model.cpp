@@ -53,7 +53,7 @@ TEST(MenuModelTest, ChecksFollowTheState)
     const auto menus = ui::buildMenus(off);
 
     ASSERT_EQ(menus.size(), 4u);
-    ASSERT_EQ(menus[0].items.size(), 3u);
+    ASSERT_EQ(menus[0].items.size(), 6u);
     EXPECT_EQ(menus[0].items[0].command.id, AppCommand::ToggleFullscreen);
     EXPECT_TRUE(menus[0].items[0].checked);
     EXPECT_EQ(menus[0].items[2].command.id, AppCommand::ToggleSmoothMotion);
@@ -68,7 +68,7 @@ TEST(MenuModelTest, HidesFullscreenWhereTheAppCannotToggleIt)
     const auto menus = ui::buildMenus(web);
 
     ASSERT_EQ(menus.size(), 4u);
-    ASSERT_EQ(menus[0].items.size(), 2u);
+    ASSERT_EQ(menus[0].items.size(), 5u);
     EXPECT_EQ(menus[0].items[0].command.id, AppCommand::TogglePreview);
 }
 
@@ -134,4 +134,24 @@ TEST(MenuModelTest, ThemesEndsWithImportSetApart)
     const ui::MenuItem& last = menus[1].items.back();
     EXPECT_EQ(last.command.id, AppCommand::ImportTheme);
     EXPECT_TRUE(last.separated);
+}
+
+TEST(MenuModelTest, ViewOffersEveryChartAndChecksTheActiveOne)
+{
+    ui::MenuContext lines = context();
+    lines.chart           = ChartView::Lines;
+    const auto menus      = ui::buildMenus(lines);
+
+    ASSERT_FALSE(menus.empty());
+    const auto id   = [](const ui::MenuItem& item) { return item.command.id; };
+    const auto bars = std::ranges::find(menus[0].items, AppCommand::ShowBars, id);
+    const auto line = std::ranges::find(menus[0].items, AppCommand::ShowLines, id);
+    ASSERT_NE(bars, menus[0].items.end());
+    ASSERT_NE(line, menus[0].items.end());
+    EXPECT_TRUE(bars->separated);
+    EXPECT_FALSE(bars->checked);
+    EXPECT_TRUE(line->checked);
+    const auto heat = std::ranges::find(menus[0].items, AppCommand::ShowHeatmap, id);
+    ASSERT_NE(heat, menus[0].items.end());
+    EXPECT_FALSE(heat->checked);
 }

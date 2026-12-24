@@ -68,15 +68,8 @@ constexpr double kBackgroundFrameSeconds = 1.0 / 30.0;
 GuiApplication::GuiApplication()
     : m_Run([this](SortAlgorithmType type, const RunSettings& settings) {
           // Same seed for every algorithm so they all sort the identical dataset.
-          m_Sessions.setSeedProvider(SeedProvider::globalSeed(settings.seed));
-
-          // The range is pinned to the requested count so the builder never clamps it.
-          const DataSetConfig config{
-              .count    = settings.elementCount,
-              .minCount = 1,
-              .maxCount = settings.elementCount
-          };
-          return m_Sessions.createSession(type, config);
+          m_Sessions.setSeed(settings.seed);
+          return m_Sessions.createSession(type, datasetConfig(settings.elementCount));
       })
 {}
 
@@ -114,7 +107,7 @@ bool GuiApplication::init()
         vigil::LogSystem::Init({
             .Main         = { .Name = "Sortly" },
             .ConsoleLevel = System::isDebugBuild() ? vigil::LogLevel::Trace
-                                                   : vigil::LogLevel::Info
+                                                   : vigil::LogLevel::Info,
         });
         vigil::CrashHandler::Install();
         ConsoleLog::instance().attach(); // Before the first message, so the console has them all.
@@ -145,7 +138,7 @@ bool GuiApplication::init()
         m_Workspace.add(std::make_unique<VisualizationPanel>(),
                         { .region = Region::Fill, .tab = ICON_CHART "  Visualizer" });
         m_Workspace.add(std::make_unique<ControlsPanel>(),
-                        { .region = Region::Left, .width = 260.0f, .tab = ICON_SLIDERS "  Settings" });
+                        { .region = Region::Left, .width = 260.0f, .minWidth = 210.0f, .tab = ICON_SLIDERS "  Settings" });
         m_Workspace.add(std::make_unique<SummaryPanel>(),
                         { .region = Region::Right, .width = 300.0f, .tab = ICON_TROPHY "  Summary" });
 
@@ -280,6 +273,10 @@ void GuiApplication::executeCommands()
             case AppCommand::ToggleConsole:  m_State.console.open = !m_State.console.open; break;
             case AppCommand::ToggleShortcuts: m_State.shortcutsOpen = !m_State.shortcutsOpen; break;
             case AppCommand::ToggleAbout:    m_State.aboutOpen = !m_State.aboutOpen; break;
+            case AppCommand::Seek:
+                if (m_Run.canDrive(m_Settings))
+                    m_Run.seekAll(static_cast<std::size_t>(std::stoull(command.arg))); // size_t is 32-bit on the web.
+                break;
             case AppCommand::NextTheme:      ui::ThemeManager::requestNext(); break;
             case AppCommand::ApplyTheme:     ui::ThemeManager::requestChange(command.arg); break;
             case AppCommand::ImportTheme:    Platform::requestThemeFile(); break;

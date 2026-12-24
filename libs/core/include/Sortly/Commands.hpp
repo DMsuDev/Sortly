@@ -20,9 +20,13 @@ enum class AppCommand
     Stop,
     StepBack,
     StepForward,
+    Seek,               ///< Command::arg is the step of the timeline to go to.
     ResetAll,           ///< Rebuild the runs from the current settings.
     NewArray,
     ToggleSmoothMotion,
+    ShowBars,
+    ShowLines,
+    ShowHeatmap,
     TogglePreview,      ///< Preview mode shows only the header and the charts.
     ToggleConsole,
     ToggleShortcuts,

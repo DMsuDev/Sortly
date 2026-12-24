@@ -132,7 +132,7 @@ namespace System {
 
 std::string_view getOSName()       { return "Web"; }
 std::string      getOSVersion()    { return "WebAssembly"; }
-std::string      getArchitecture() { return "wasm32"; }
+std::string_view getArchitecture() { return "wasm32"; }
 
 std::optional<std::filesystem::path> findAsset(std::string_view relative)
 {

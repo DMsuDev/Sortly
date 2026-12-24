@@ -5,6 +5,7 @@ Checks:
 - -*
 - bugprone-*
 - -bugprone-easily-swappable-parameters
+- -bugprone-signed-bitwise                 # ImGui and ImPlot flags are plain ints, combined with |.
 - -bugprone-exception-escape               # False positives on STL container move constructors (std::map, std::vector).
 - -bugprone-throwing-static-initialization # Only fails on OOM at startup; noisy with STL globals.
 - clang-analyzer-*

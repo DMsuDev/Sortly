@@ -53,6 +53,17 @@ ctest --preset linux-dev-release
 
 The program is written to `build/<preset>/bin/<Debug or Release>/`.
 
+### System title bar
+
+Sortly draws its own title bar. To use the one of your system instead, add `-DSORTLY_NATIVE_FRAME=ON` when you configure any desktop preset:
+
+```bash
+cmake --preset linux-dev -DSORTLY_NATIVE_FRAME=ON
+cmake --build --preset linux-dev-release
+```
+
+CMake remembers the value, so pass `-DSORTLY_NATIVE_FRAME=OFF` to go back. Wayland always uses the system's title bar.
+
 ## Build for WebAssembly
 
 Set the `EMSDK` environment variable, then:
