@@ -58,6 +58,9 @@ On the desktop, the separate windows can be moved outside the main one. In the b
 | `Right`      | Step forward                  |
 | `R`          | Rebuild the runs              |
 | `N`          | New array                     |
+| `B`          | Bars view                     |
+| `L`          | Lines view                    |
+| `H`          | Heatmap view                  |
 | `F11`        | Toggle fullscreen (desktop)   |
 | `Z`          | Toggle preview mode           |
 | `Esc`        | Leave preview mode            |

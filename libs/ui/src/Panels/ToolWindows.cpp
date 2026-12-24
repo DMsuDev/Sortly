@@ -20,7 +20,7 @@ namespace {
 
 namespace palette = ui::palette;
 
-constexpr ImVec2 kShortcutsSize(440.0f, 280.0f);
+constexpr ImVec2 kShortcutsSize(440.0f, 340.0f);
 constexpr ImVec2 kAboutSize(440.0f, 250.0f);
 constexpr float  kAboutColumn = 100.0f;
 
