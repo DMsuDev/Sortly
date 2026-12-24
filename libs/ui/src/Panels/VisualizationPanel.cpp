@@ -9,6 +9,7 @@
 #include "Sortly/Icons.hpp"
 #include "Sortly/Theme/UiTheme.hpp"
 #include "Sortly/Widgets/ArrayPlot.hpp"
+#include "Sortly/Widgets/ChartControls.hpp"
 #include "Sortly/Widgets/PlaybackBar.hpp"
 #include "Sortly/Widgets/RunCard.hpp"
 #include "Sortly/Kit/Text.hpp"
@@ -29,17 +30,22 @@ namespace {
 
 namespace palette = ui::palette;
 
-void drawHeader(const RunController& run)
+void drawHeader(const RunController& run, ChartSettings& chart)
 {
     const auto runs = run.runs();
     const bool compare = runs.size() > 1;
 
     ImGui::PushFont(ui::fonts::Heading);
+    const float titleHeight = ImGui::GetTextLineHeight();
     const std::string title = compare
         ? std::format("{}  Comparing {} algorithms", ICON_COMPARE, runs.size())
         : std::format("{}  Sorting visualization", ICON_CHART);
     ImGui::TextUnformatted(title.c_str());
     ImGui::PopFont();
+
+    ImGui::SameLine(ImGui::GetContentRegionMax().x - ui::chartControlsWidth());
+    ImGui::SetCursorPosY(ImGui::GetCursorPosY() - (ui::chartControlsWidth() - titleHeight) * 0.5f);
+    ui::drawChartControls(chart);
 
     std::size_t dataAmount = 0;
     for (const Run& entry : runs)
@@ -139,6 +145,7 @@ constexpr float kMinCardHeight  = 220.0f; // Smallest otherwise: below this the 
 constexpr float kStripMaxWidth  = 560.0f;
 constexpr float kStripMinWidth  = 360.0f; // Narrower than this, the legend does not share the row.
 constexpr float kLegendSpace    = 16.0f;  // Between the playback buttons and the legend.
+constexpr float kStripWithOptionsMinWidth = 300.0f; // Narrower, the chart options get their own row.
 
 float layoutScore(const RowLayout& rows, const ImVec2& area, float gapX, float gapY)
 {
@@ -182,7 +189,8 @@ RowLayout chooseRows(std::size_t count, const ImVec2& area, const ImVec2& gap, b
     return *best;
 }
 
-void drawGrid(const RunController& run, const RunVisuals& visuals, const ImVec2& area, bool compact)
+void drawGrid(const RunController& run, const RunVisuals& visuals, const ChartSettings& chart,
+              const ImVec2& area, bool compact)
 {
     const auto runs = run.runs();
     const ImVec2 gap(ui::scaled(ui::layout::kCardGap), ImGui::GetStyle().ItemSpacing.y);
@@ -204,34 +212,54 @@ void drawGrid(const RunController& run, const RunVisuals& visuals, const ImVec2&
         {
             if (column > 0)
                 ImGui::SameLine(0.0f, gap.x);
-            ui::drawRunCard(slot, runs[slot], visuals.visualFor(runs[slot]), ImVec2(cardW, cardH));
+            ui::drawRunCard(slot, runs[slot], visuals.visualFor(runs[slot]), chart, ImVec2(cardW, cardH));
         }
     }
 }
 
-// The playback buttons, with the legend beside them when both fit. Returns whether it did.
+// The playback buttons, with the legend beside them when both fit, and the chart options at the end of
+// the row. Returns whether the legend fit.
 bool drawToolbar(UiContext& ctx)
 {
+    const float avail  = ImGui::GetContentRegionAvail().x;
+    const float gear   = ui::chartControlsWidth();
+    const float gap    = ImGui::GetStyle().ItemSpacing.x;
+    const bool  inRow  = avail - gear - gap >= ui::scaled(kStripWithOptionsMinWidth);
+    const float room   = inRow ? avail - gear - gap : avail;
+
+    if (!inRow)
+    {
+        const ImVec2 row = ImGui::GetCursorScreenPos();
+        ImGui::SetCursorScreenPos(ImVec2(row.x + avail - gear, row.y));
+        ui::drawChartControls(ctx.settings.chart);
+        ImGui::SetCursorScreenPos(ImVec2(row.x, ImGui::GetCursorScreenPos().y));
+    }
+
     const ImVec2 start  = ImGui::GetCursorScreenPos();
-    const float  avail  = ImGui::GetContentRegionAvail().x;
     const float  legend = legendWidth();
-    const float  room   = avail - legend - ui::scaled(kLegendSpace);
-    const bool   shared = room >= ui::scaled(kStripMinWidth);
-    const float  width  = std::min(shared ? room : avail, ui::scaled(kStripMaxWidth));
+    const float  beside = room - legend - ui::scaled(kLegendSpace);
+    const bool   shared = beside >= ui::scaled(kStripMinWidth);
+    const float  width  = std::min(shared ? beside : room, ui::scaled(kStripMaxWidth));
 
     if (!shared)
-        ImGui::SetCursorScreenPos(ImVec2(start.x + (avail - width) * 0.5f, start.y));
+        ImGui::SetCursorScreenPos(ImVec2(start.x + (room - width) * 0.5f, start.y));
     ui::drawPlaybackStrip(ctx.run, ctx.settings, ctx.state, width);
+    const float top    = ImGui::GetItemRectMin().y;
+    const float bottom = ImGui::GetItemRectMax().y;
+    const float after  = ImGui::GetCursorScreenPos().y;
 
     if (shared)
     {
-        const float top    = ImGui::GetItemRectMin().y;
-        const float bottom = ImGui::GetItemRectMax().y;
         const ui::ScopedFont font(ui::fonts::Label);
-        ImGui::SetCursorScreenPos(ImVec2(start.x + avail - legend, (top + bottom - ImGui::GetTextLineHeight()) * 0.5f));
+        ImGui::SetCursorScreenPos(ImVec2(start.x + room - legend, (top + bottom - ImGui::GetTextLineHeight()) * 0.5f));
         drawLegend();
-        ImGui::SetCursorScreenPos(ImVec2(start.x, bottom));
     }
+    if (inRow)
+    {
+        ImGui::SetCursorScreenPos(ImVec2(start.x + avail - gear, top));
+        ui::drawChartControls(ctx.settings.chart);
+    }
+    ImGui::SetCursorScreenPos(ImVec2(start.x, shared ? bottom : after));
     ImGui::Spacing();
     return shared;
 }
@@ -252,7 +280,7 @@ void VisualizationPanel::draw(UiContext& ctx)
 
     if (!focused)
     {
-        drawHeader(ctx.run);
+        drawHeader(ctx.run, ctx.settings.chart);
         ImGui::Spacing();
     }
 
@@ -270,7 +298,7 @@ void VisualizationPanel::draw(UiContext& ctx)
 
         // Only the cards scroll: the playback buttons and the legend stay put.
         ImGui::BeginChild("##Cards", ImVec2(0.0f, gridH));
-        drawGrid(ctx.run, ctx.visuals, ImVec2(ImGui::GetContentRegionAvail().x, gridH), ctx.compact);
+        drawGrid(ctx.run, ctx.visuals, ctx.settings.chart, ImVec2(ImGui::GetContentRegionAvail().x, gridH), ctx.compact);
         ImGui::EndChild();
 
         if (!legendOnTop)

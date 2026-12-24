@@ -54,7 +54,7 @@ protected:
         ImGui::SetNextWindowPos(ImVec2(0.0f, 0.0f));
         ImGui::SetNextWindowSize(ImVec2(600.0f, 500.0f));
         ImGui::Begin("Test");
-        ui::drawRunCard(0, m_Run, nullptr, m_CardSize);
+        ui::drawRunCard(0, m_Run, nullptr, ChartSettings{}, m_CardSize);
         ImGui::End();
         ImGui::Render();
     }

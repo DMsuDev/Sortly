@@ -41,6 +41,7 @@ constexpr float kStatsButtonHeight = 20.0f;
 constexpr float kStatsPopupWidth   = 200.0f;
 constexpr float kStatsButtonWidth  = 62.0f;
 constexpr float kMinTextGap        = 8.0f;
+constexpr double kGappedBarWidth   = 0.78; // Relative to the slot of each bar.
 constexpr float kTitleMark         = 10.0f; // Square before the title, and the state when it is a dot.
 constexpr float kTitleGap          = 8.0f;  // Between the square and the title.
 
@@ -312,7 +313,7 @@ void drawFooter(const Run& run, const ImVec4& color, bool compact)
         rightAlignedOnLine(complexity, palette::getColor(palette::Color::TextDim));
 }
 
-void drawBody(const Run& run, const RunVisual* visual, const ImVec4& color)
+void drawBody(const Run& run, const RunVisual* visual, const ChartSettings& chart, const ImVec4& color)
 {
     const ImVec2 avail  = ImGui::GetContentRegionAvail();
     const bool   beside = statsFitBeside(avail);
@@ -324,7 +325,8 @@ void drawBody(const Run& run, const RunVisual* visual, const ImVec4& color)
         .fade   = visual ? &visual->fade : nullptr,
     };
 
-    arrayPlot("##Plot", run.currentData(), plotState, { .accentColor = color }, plot);
+    arrayPlot("##Plot", run.currentData(), plotState,
+              { .accentColor = color, .barWidth = chart.barGap ? kGappedBarWidth : 1.0 }, plot);
 
     if (beside)
     {
@@ -353,7 +355,8 @@ bool statsFitBeside(const ImVec2& body)
         && body.y - scaled(kFooterHeight) >= scaled(kViablePlotHeight);
 }
 
-void drawRunCard(std::size_t slot, const Run& run, const RunVisual* visual, const ImVec2& size)
+void drawRunCard(std::size_t slot, const Run& run, const RunVisual* visual, const ChartSettings& chart,
+                 const ImVec2& size)
 {
     const ImVec4 color = palette::getSlotColor(slot);
 
@@ -375,7 +378,7 @@ void drawRunCard(std::size_t slot, const Run& run, const RunVisual* visual, cons
         if (run.error != RunError::None)
             drawError(runErrorText(run.error));
         else if (run.session)
-            drawBody(run, visual, color);
+            drawBody(run, visual, chart, color);
 
         ImGui::EndChild();
     }

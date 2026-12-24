@@ -62,3 +62,13 @@ TEST(RunSettingsTest, SameRunAsIgnoresPlaybackSpeedAndMotion)
     b.elementCount += 1;
     EXPECT_FALSE(a.sameRunAs(b));
 }
+
+TEST(RunSettingsTest, SameRunAsIgnoresTheChartSettings)
+{
+    RunSettings a;
+    RunSettings b = a;
+
+    b.chart.barGap = !a.chart.barGap;
+
+    EXPECT_TRUE(a.sameRunAs(b));
+}

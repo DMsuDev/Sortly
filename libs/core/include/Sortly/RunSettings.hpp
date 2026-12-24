@@ -3,6 +3,7 @@
 
 #pragma once
 
+#include "Sortly/ChartSettings.hpp"
 #include "Sortly/SortTypes.hpp"
 
 #include <cmath>
@@ -59,6 +60,8 @@ struct RunSettings
     int   speed        = 45;   // kMinSpeed..kMaxSpeed, exponential: see stepDelayMs().
     bool  smoothMotion = true; // Bars slide and colors fade instead of jumping.
 
+    ChartSettings chart;
+
     // Same seed + same element count = same dataset, so every algorithm of a run (and of
     // later runs) is compared on identical input. reshuffle() picks a new one.
     std::uint32_t seed = 0;
@@ -87,7 +90,7 @@ struct RunSettings
     /// with the first algorithms not yet chosen. Unavailable views are ignored.
     void setView(ViewMode mode);
 
-    /// @brief True if @p other would produce the same runs (speed and motion are not part of it).
+    /// @brief True if @p other would produce the same runs (speed, motion and chart are not part of it).
     [[nodiscard]] bool sameRunAs(const RunSettings& other) const
     {
         return algorithms == other.algorithms && elementCount == other.elementCount && seed == other.seed;
