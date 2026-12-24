@@ -7,7 +7,6 @@
 #include "Sortly/Icons.hpp"
 #include "Sortly/Theme/UiTheme.hpp"
 #include "Sortly/Layout/LayoutSolver.hpp"
-#include "Sortly/Widgets/PlaybackBar.hpp"
 #include "Sortly/Kit/UiKit.hpp"
 
 #include <sortrace/algorithms/registry.hpp>
@@ -32,7 +31,7 @@ constexpr float kAlgorithmRowGap        = 8.0f;
 constexpr float kPackedRowGap           = 3.0f;
 constexpr float kSeparatorPadding       = 6.0f; // Above and below each separator.
 constexpr float kPackedSeparatorPadding = 1.0f;
-constexpr float kSeparators             = 2.0f;
+constexpr float kSeparators             = 1.0f;
 
 // The sizes that packing shrinks, in whole screen pixels: ImGui snaps items to them, and the height
 // taken by what was drawn has to be known exactly.
@@ -146,24 +145,6 @@ bool drawArraySettings(RunSettings& settings, UiState& state)
     return changed;
 }
 
-void drawSpeed(RunSettings& settings)
-{
-    ui::sectionLabel(ICON_GAUGE, "ANIMATION SPEED");
-    sliderValue(std::format("{}", settings.speed));
-    ImGui::Spacing();
-
-    ImGui::SetNextItemWidth(-1.0f);
-    // AlwaysClamp: a value typed with Ctrl+click stays in range too.
-    ImGui::SliderInt("##Speed", &settings.speed, RunSettings::kMinSpeed, RunSettings::kMaxSpeed, "",
-                     ImGuiSliderFlags_AlwaysClamp);
-
-    ImGui::PushFont(ui::fonts::Label);
-    ImGui::TextDisabled("Slow");
-    ImGui::SameLine(ImGui::GetContentRegionMax().x - ImGui::CalcTextSize("Fast").x);
-    ImGui::TextDisabled("Fast");
-    ImGui::PopFont();
-}
-
 } // namespace
 
 void ControlsPanel::draw(UiContext& ctx)
@@ -182,15 +163,11 @@ void ControlsPanel::draw(UiContext& ctx)
     RunSettings& settings = ctx.settings;
     bool changed = false;
 
-    // The settings scroll; the playback controls stay pinned below them. The footer height is the
-    // one measured on the previous frame, so the scrolling area never overlaps it.
-    ui::beginScrollArea("##Settings", -m_FooterHeight);
+    ui::beginScrollArea("##Settings", 0.0f);
     const SettingsSpacing spacing = SettingsSpacing::at(m_Packing);
     changed |= drawAlgorithmList(settings, spacing);
     sectionSeparator(spacing);
     changed |= drawArraySettings(settings, ctx.state);
-    sectionSeparator(spacing);
-    drawSpeed(settings);
     // Judged by what it would take unpacked, which does not depend on how it was drawn: anything else
     // makes the column flicker. A narrow window is for fingers, so it keeps its sizes and scrolls.
     const float ease = SettingsSpacing::at(0.0f).height();
@@ -199,14 +176,6 @@ void ControlsPanel::draw(UiContext& ctx)
                             : ui::layout::packingToFit(full, ImGui::GetWindowHeight(),
                                                        ease - SettingsSpacing::at(1.0f).height());
     ImGui::EndChild();
-
-    const float footerTop = ImGui::GetCursorPosY();
-    ImGui::Separator();
-    ImGui::Spacing();
-    ui::sectionLabel(ICON_PLAY, "CONTROLS");
-    ImGui::Spacing();
-    ui::drawPlaybackControls(ctx.run, settings, ctx.state);
-    m_FooterHeight = ImGui::GetCursorPosY() - footerTop;
 
     // The workspace always shows what is selected: changing it rebuilds the runs, ready to play.
     if (changed)

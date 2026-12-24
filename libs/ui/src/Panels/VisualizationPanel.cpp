@@ -10,7 +10,6 @@
 #include "Sortly/Theme/UiTheme.hpp"
 #include "Sortly/Widgets/ArrayPlot.hpp"
 #include "Sortly/Widgets/ChartControls.hpp"
-#include "Sortly/Widgets/PlaybackBar.hpp"
 #include "Sortly/Widgets/RunCard.hpp"
 #include "Sortly/Kit/Buttons.hpp"
 #include "Sortly/Kit/Text.hpp"
@@ -183,10 +182,6 @@ const std::vector<RowLayout>& candidateLayouts(std::size_t count)
 constexpr float kPlotAspect     = 1.7f;
 constexpr float kSoloCardHeight = 300.0f; // Smallest a card gets with a compact row to itself.
 constexpr float kMinCardHeight  = 220.0f; // Smallest otherwise: below this the plot is clipped.
-constexpr float kStripMaxWidth  = 560.0f;
-constexpr float kStripMinWidth  = 360.0f; // Narrower than this, the legend does not share the row.
-constexpr float kLegendSpace    = 16.0f;  // Between the playback buttons and the legend.
-constexpr float kStripWithOptionsMinWidth = 300.0f; // Narrower, the chart controls get their own row.
 
 float layoutScore(const RowLayout& rows, const ImVec2& area, float gapX, float gapY)
 {
@@ -258,65 +253,17 @@ void drawGrid(const RunController& run, const RunVisuals& visuals, const ChartSe
     }
 }
 
-// The playback buttons, with the legend beside them when both fit, and the chart controls at the end of
-// the row. Returns whether the legend fit.
-bool drawToolbar(UiContext& ctx)
+// Short of room, the chart controls take a row of their own above the cards, without the title.
+void drawViewRow(RunSettings& settings)
 {
-    const float avail  = ImGui::GetContentRegionAvail().x;
-    const float gap    = ImGui::GetStyle().ItemSpacing.x;
-    float       legend = legendWidth(false);
+    const float  avail    = ImGui::GetContentRegionAvail().x;
+    const bool   labelled = ui::chartControlsWidth(true) <= avail;
+    const ImVec2 row      = ImGui::GetCursorScreenPos();
 
-    // The views are named if the legend still fits, or if the controls end up on a row of their own.
-    bool labelled = avail - ui::chartControlsWidth(true) - gap - legend - ui::scaled(kLegendSpace) >=
-                    ui::scaled(kStripMinWidth);
-    const bool inRow = labelled ||
-                       avail - ui::chartControlsWidth(false) - gap >= ui::scaled(kStripWithOptionsMinWidth);
-    if (!inRow)
-        labelled = ui::chartControlsWidth(true) <= avail;
-
-    const float controls = ui::chartControlsWidth(labelled);
-    const float room     = inRow ? avail - controls - gap : avail;
-
-    if (!inRow)
-    {
-        const ImVec2 row = ImGui::GetCursorScreenPos();
-        ImGui::SetCursorScreenPos(ImVec2(row.x + (avail - controls) * 0.5f, row.y));
-        ui::drawChartControls(ctx.settings.chart, ctx.settings.elementCount, labelled);
-        ImGui::SetCursorScreenPos(ImVec2(row.x, ImGui::GetCursorScreenPos().y));
-    }
-
-    // The color scale goes beside the buttons only if the legend can keep its place with it.
-    const bool scale = ctx.settings.chart.view == ChartView::Heatmap &&
-                       room - legendWidth(true) - ui::scaled(kLegendSpace) >= ui::scaled(kStripMinWidth);
-    if (scale)
-        legend = legendWidth(true);
-
-    const ImVec2 start  = ImGui::GetCursorScreenPos();
-    const float  beside = room - legend - ui::scaled(kLegendSpace);
-    const bool   shared = beside >= ui::scaled(kStripMinWidth);
-    const float  width  = std::min(shared ? beside : room, ui::scaled(kStripMaxWidth));
-
-    if (!shared)
-        ImGui::SetCursorScreenPos(ImVec2(start.x + (room - width) * 0.5f, start.y));
-    ui::drawPlaybackStrip(ctx.run, ctx.settings, ctx.state, width);
-    const float top    = ImGui::GetItemRectMin().y;
-    const float bottom = ImGui::GetItemRectMax().y;
-    const float after  = ImGui::GetCursorScreenPos().y;
-
-    if (shared)
-    {
-        const ui::ScopedFont font(ui::fonts::Label);
-        ImGui::SetCursorScreenPos(ImVec2(start.x + room - legend, (top + bottom - ImGui::GetTextLineHeight()) * 0.5f));
-        drawLegend(scale);
-    }
-    if (inRow)
-    {
-        ImGui::SetCursorScreenPos(ImVec2(start.x + avail - controls, top));
-        ui::drawChartControls(ctx.settings.chart, ctx.settings.elementCount, labelled);
-    }
-    ImGui::SetCursorScreenPos(ImVec2(start.x, shared ? bottom : after));
+    ImGui::SetCursorScreenPos(ImVec2(row.x + (avail - ui::chartControlsWidth(labelled)) * 0.5f, row.y));
+    ui::drawChartControls(settings.chart, settings.elementCount, labelled);
+    ImGui::SetCursorScreenPos(ImVec2(row.x, ImGui::GetCursorScreenPos().y));
     ImGui::Spacing();
-    return shared;
 }
 
 } // namespace
@@ -333,39 +280,34 @@ void VisualizationPanel::draw(UiContext& ctx)
                       ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse);
     ImGui::PopStyleVar();
 
-    if (!focused)
+    if (focused)
+    {
+        drawViewRow(ctx.settings);
+    }
+    else
     {
         drawHeader(ctx.run, ctx.settings);
         ImGui::Spacing();
     }
 
+    // The legend goes with the timeline, which stays at the bottom whatever the cards take.
+    const float width  = ImGui::GetContentRegionAvail().x;
+    const bool  scale  = ctx.settings.chart.view == ChartView::Heatmap && legendWidth(true) <= width;
+    const float legend = legendWidth(scale);
+    const float bottom = ui::Timeline::height(width, legend) + ImGui::GetStyle().ItemSpacing.y * 2.0f;
+    const float gridH  = std::max(ui::scaled(120.0f), ImGui::GetContentRegionAvail().y - bottom);
+
+    // Only the cards scroll.
+    ImGui::BeginChild("##Cards", ImVec2(0.0f, gridH));
     if (ctx.run.runs().empty())
-    {
         ui::centeredText(ICON_INFO "  Choose the algorithms to compare in the side panel.", palette::getColor(palette::Color::TextDim));
-    }
     else
-    {
-        // The settings column holds the playback buttons; without it they go above the cards.
-        const bool legendOnTop = focused && drawToolbar(ctx);
-
-        const float legendH = legendOnTop ? 0.0f : ui::scaled(34.0f);
-        const float gridH   = std::max(ui::scaled(120.0f), ImGui::GetContentRegionAvail().y - legendH);
-
-        // Only the cards scroll: the playback buttons and the legend stay put.
-        ImGui::BeginChild("##Cards", ImVec2(0.0f, gridH));
         drawGrid(ctx.run, ctx.visuals, ctx.settings.chart, ImVec2(ImGui::GetContentRegionAvail().x, gridH), ctx.compact);
-        ImGui::EndChild();
+    ImGui::EndChild();
 
-        if (!legendOnTop)
-        {
-            ImGui::Spacing();
-            const float avail  = ImGui::GetContentRegionAvail().x;
-            const bool  scale  = ctx.settings.chart.view == ChartView::Heatmap && legendWidth(true) <= avail;
-            const float offset = (avail - legendWidth(scale)) * 0.5f;
-            ImGui::SetCursorPosX(ImGui::GetCursorPosX() + std::max(offset, 0.0f));
-            drawLegend(scale);
-        }
-    }
+    ImGui::Spacing();
+    ImGui::SetCursorScreenPos(m_Timeline.draw(ctx.run, ctx.settings, ctx.state, width, legend));
+    drawLegend(scale);
 
     ImGui::EndChild();
 }
