@@ -273,6 +273,10 @@ void GuiApplication::executeCommands()
             case AppCommand::ToggleConsole:  m_State.console.open = !m_State.console.open; break;
             case AppCommand::ToggleShortcuts: m_State.shortcutsOpen = !m_State.shortcutsOpen; break;
             case AppCommand::ToggleAbout:    m_State.aboutOpen = !m_State.aboutOpen; break;
+            case AppCommand::Seek:
+                if (m_Run.canDrive(m_Settings))
+                    m_Run.seekAll(std::stoull(command.arg));
+                break;
             case AppCommand::NextTheme:      ui::ThemeManager::requestNext(); break;
             case AppCommand::ApplyTheme:     ui::ThemeManager::requestChange(command.arg); break;
             case AppCommand::ImportTheme:    Platform::requestThemeFile(); break;

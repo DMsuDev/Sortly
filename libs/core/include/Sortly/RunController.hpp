@@ -44,6 +44,14 @@ public:
     void pauseAll();
     void stopAll();
     void stepAll(bool forward);
+    /// @brief Takes every run to @p step, or to its end if it is shorter, and leaves it paused there.
+    /// Step 0 is the same as stopAll().
+    void seekAll(std::size_t step);
+
+    /// @brief Length of the shared timeline: that of the longest ready run.
+    [[nodiscard]] std::size_t stepCount() const;
+    /// @brief Where the shared timeline is: the position of the run furthest along.
+    [[nodiscard]] std::size_t stepIndex() const;
 
     [[nodiscard]] std::span<const Run> runs() const { return m_Runs; }
 

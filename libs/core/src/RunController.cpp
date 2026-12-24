@@ -5,6 +5,7 @@
 
 #include <vigil/logging/log_system.h>
 
+#include <algorithm>
 #include <chrono>
 #include <utility>
 
@@ -186,6 +187,46 @@ void RunController::stepAll(bool forward)
         if (forward) run.playback.stepForward();
         else         run.playback.stepBackward();
     }
+}
+
+void RunController::seekAll(std::size_t step)
+{
+    if (step == 0)
+    {
+        stopAll();
+        return;
+    }
+
+    m_Autoplay = false;
+    for (Run& run : m_Runs)
+    {
+        if (!run.ready())
+            continue;
+
+        SortPlayback& playback = run.playback;
+        playback.pause();
+        const std::size_t target = std::min(step, playback.getTotalOperations());
+        while (playback.getCurrentOperationIndex() < target && playback.stepForward()) {}
+        while (playback.getCurrentOperationIndex() > target && playback.stepBackward()) {}
+    }
+}
+
+std::size_t RunController::stepCount() const
+{
+    std::size_t longest = 0;
+    for (const Run& run : m_Runs)
+        if (run.ready())
+            longest = std::max(longest, run.playback.getTotalOperations());
+    return longest;
+}
+
+std::size_t RunController::stepIndex() const
+{
+    std::size_t furthest = 0;
+    for (const Run& run : m_Runs)
+        if (run.ready())
+            furthest = std::max(furthest, run.playback.getCurrentOperationIndex());
+    return furthest;
 }
 
 bool RunController::computing() const
