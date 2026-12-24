@@ -244,7 +244,7 @@ bool drawToolbar(UiContext& ctx)
     if (!inRow)
     {
         const ImVec2 row = ImGui::GetCursorScreenPos();
-        ImGui::SetCursorScreenPos(ImVec2(row.x + avail - controls, row.y));
+        ImGui::SetCursorScreenPos(ImVec2(row.x + (avail - controls) * 0.5f, row.y));
         ui::drawChartControls(ctx.settings.chart, labelled);
         ImGui::SetCursorScreenPos(ImVec2(row.x, ImGui::GetCursorScreenPos().y));
     }
