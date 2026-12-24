@@ -25,6 +25,10 @@ struct SessionResult
     SessionError error = SessionError::None;
 };
 
+/// @brief The dataset of @p elementCount elements: values from 1 to 500, or to the element count
+/// when 500 would make them repeat.
+[[nodiscard]] DataSetConfig datasetConfig(int elementCount);
+
 /// @brief Builds sessions and seeds their datasets.
 /// Ownership of each session goes to the caller, so nothing here can leave a
 /// frontend holding a dangling pointer.

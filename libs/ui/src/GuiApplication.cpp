@@ -69,14 +69,7 @@ GuiApplication::GuiApplication()
     : m_Run([this](SortAlgorithmType type, const RunSettings& settings) {
           // Same seed for every algorithm so they all sort the identical dataset.
           m_Sessions.setSeed(settings.seed);
-
-          // The range is pinned to the requested count so the builder never clamps it.
-          const DataSetConfig config{
-              .count    = settings.elementCount,
-              .minCount = 1,
-              .maxCount = settings.elementCount,
-          };
-          return m_Sessions.createSession(type, config);
+          return m_Sessions.createSession(type, datasetConfig(settings.elementCount));
       })
 {}
 

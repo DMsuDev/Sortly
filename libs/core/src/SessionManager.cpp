@@ -7,6 +7,7 @@
 
 #include <vigil/logging/log_system.h>
 
+#include <algorithm>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -26,6 +27,15 @@ sortrace::LogSink vigilLogSink()
             case sortrace::LogLevel::Error: VIGIL_LOG_ERROR("{}", text); break;
         }
     };
+}
+
+DataSetConfig datasetConfig(int elementCount)
+{
+    // The range is pinned to the requested count so the builder never clamps it.
+    return { .count    = elementCount,
+             .minCount = 1,
+             .maxCount = elementCount,
+             .maxValue = std::max(DataSetConfig{}.maxValue, elementCount), };
 }
 
 SessionResult SessionManager::createSession(SortAlgorithmType type, const DataSetConfig& config)

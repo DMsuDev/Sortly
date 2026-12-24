@@ -6,6 +6,9 @@
 #include <vigil/logging/log_system.h>
 
 #include <gtest/gtest.h>
+
+#include <algorithm>
+#include <set>
 #include <vector>
 
 using namespace Sortly;
@@ -52,4 +55,27 @@ TEST_F(SessionManagerTest, AnotherSeedGivesOtherData)
     m_Sessions.setSeed(8);
 
     EXPECT_NE(first, dataFor(SortAlgorithmType::BubbleSort));
+}
+
+TEST_F(SessionManagerTest, EveryElementOfTheLargestArrayHasItsOwnValue)
+{
+    const auto session = m_Sessions.createSession(SortAlgorithmType::BubbleSort, datasetConfig(1024)).session;
+    ASSERT_TRUE(session);
+
+    const auto data = session->getData();
+    const std::set<SortValue> distinct(data.begin(), data.end());
+
+    EXPECT_EQ(data.size(), 1024u);
+    EXPECT_EQ(distinct.size(), 1024u);
+}
+
+TEST_F(SessionManagerTest, SmallArraysKeepTheUsualRangeOfValues)
+{
+    const auto session = m_Sessions.createSession(SortAlgorithmType::BubbleSort, datasetConfig(64)).session;
+    ASSERT_TRUE(session);
+
+    const auto data = session->getData();
+
+    EXPECT_EQ(data.size(), 64u);
+    EXPECT_EQ(*std::ranges::max_element(data), 500);
 }
