@@ -4,6 +4,146 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Conventional Commits](https://www.conventionalcommits.org/) and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [0.8.0] - 2026-12-24
+
+### 🚀 Features
+
+- **ui**: Use larger algorithm rows and a scrollbar outside the content ([e9689b2](https://github.com/DMsuDev/Sortly/commit/e9689b28efadf99984e0920411eaff647344da14))
+
+  Algorithm rows are taller and further apart, show the complexity and number the selected ones after their card. The side panels keep their content width when a scrollbar appears, which now sits in the right margin.
+
+- **ui**: Move card statistics behind a button when space is short ([adc0d47](https://github.com/DMsuDev/Sortly/commit/adc0d47f4fcd3270c37e4b43584f1927ec48c29b))
+
+  A card that cannot show the statistics column without squeezing its plot now offers a Stats button: hovering it shows them and clicking keeps them open until a click elsewhere. The row of statistics under the plot is gone.
+
+- **ui**: Drop the numbers from the algorithm rows ([16b7e78](https://github.com/DMsuDev/Sortly/commit/16b7e7813089eabf9e7a21381e1ef1fa62777214))
+
+  A selected row is marked by a circle filled with the color of its card, without the slot number.
+
+- **animation**: Fade element colors between states ([cf46ddd](https://github.com/DMsuDev/Sortly/commit/cf46ddd1bdb6e21a0cd436332e01163e1efe3f38))
+
+  Colors now ease in and out, and they travel with their bar through a swap. A highlight appears within half a playback step, and its trail shortens as the speed goes up so it does not bury the comparisons. The menu option is now called Smooth animations and also turns the fades off.
+
+- **chart**: Add chart options with gapless bars ([915f8c0](https://github.com/DMsuDev/Sortly/commit/915f8c010a33254511122ec2276c46f12e72dc4d))
+
+- **chart**: Add a line view with optional fill ([ad03a0e](https://github.com/DMsuDev/Sortly/commit/ad03a0e8a0197e6316f1eb970aa1c792830777bf))
+
+- **theme**: Add heatmap colors ([5d13d69](https://github.com/DMsuDev/Sortly/commit/5d13d699e7e27662f8e2f8d6c1b447dcf6533ff9))
+
+- **chart**: Add a heatmap view ([1f4ff0c](https://github.com/DMsuDev/Sortly/commit/1f4ff0cfb313cc521dcb8149b725d71d6ddc7e6b))
+
+- **chart**: Add downsampling from x2 to x16 ([03df0ed](https://github.com/DMsuDev/Sortly/commit/03df0ed778c097a0fb1912d8d5878540c77139de))
+
+  Draws one of every N values, keeping at least 16 on screen. Each drawn element is the one of its group that the algorithm used last, so activity elsewhere in the group stays visible. The algorithm and its statistics still use every value.
+
+- **settings**: Allow arrays of up to 1024 values ([4a00bc2](https://github.com/DMsuDev/Sortly/commit/4a00bc2ffbff3f17d94b7b4d7f3b4495f11a8242))
+
+  Counts that no longer fit in the summary table, the comparison chart or a card's statistics column are shortened to three digits. The summary table shows the full number on hover.
+
+- **animation**: Reveal new arrays element by element ([d1bc889](https://github.com/DMsuDev/Sortly/commit/d1bc889f5e5db204a40157e0904f90e0cb4354d9))
+
+  Each card keeps what it last showed. A new one brings its elements in one at a time, and a new array replaces the old values behind a marker with a short trail. Playing, stepping or turning smooth animations off ends it at once.
+
+- **animation**: Grow and shrink the chart with the array size ([2c19f5a](https://github.com/DMsuDev/Sortly/commit/2c19f5a7a7ae10a5f6fd51206f19b66a8d3a7c8f))
+
+  With more elements the pass runs left to right and widens the view. With fewer it runs right to left, taking the surplus away before replacing the rest.
+
+- **settings**: Scale the playback speed with the array size ([de94630](https://github.com/DMsuDev/Sortly/commit/de94630d43bb0ca141950f74de026bdae58515aa))
+
+  Above 64 values each speed runs faster in proportion, so a 1024-value bubble sort no longer takes an hour at the default speed.
+
+- **ui**: Add shortcuts for the chart views ([820e287](https://github.com/DMsuDev/Sortly/commit/820e287b9a308450f6d576eee588532862f51c65))
+
+  B, L and H pick bars, lines and heatmap. The View menu and the shortcuts window list them.
+
+- **chart**: Show the color scale of the heatmap ([05e1a25](https://github.com/DMsuDev/Sortly/commit/05e1a25e32ee3c1fce1a8d8bed78c61da7885110))
+
+  A low to high ramp follows the legend in the heatmap view, and is left out where it does not fit.
+
+- **playback**: Jump to any step ([92a6487](https://github.com/DMsuDev/Sortly/commit/92a648799ab0b418529e12fb6c25b43be91395a4))
+
+  RunController seeks every run to the same step and stops the shorter ones at their end, so a timeline can move the whole comparison.
+
+- **ui**: Drive the playback from a timeline below the charts ([bdd5c83](https://github.com/DMsuDev/Sortly/commit/bdd5c836bb0e4574935a575bfa209501873d3fda))
+
+  A draggable timeline with a finish mark per algorithm replaces the playback bar. It holds the buttons, the legend and the speed, which leave the settings column.
+
+- **ui**: Put the timeline on one row ([807612a](https://github.com/DMsuDev/Sortly/commit/807612aa41a38bd2f49b9fffc781e97f3be74d5b))
+
+  The buttons, the bar and the speed share a row where there is width for them. The legend moves under the title, replacing the fixed sentence, and the cards drop their own progress bar to gain height.
+
+- **window**: Add an option to use the system's title bar ([fdebd27](https://github.com/DMsuDev/Sortly/commit/fdebd27d6c6f4dffb653c300ea4109045a3b4e4a))
+
+  SORTLY_NATIVE_FRAME frames the main window and the tool windows with the system's title bar. Fullscreen hides it while it lasts.
+
+### 🐛 Bug Fixes
+
+- **ui**: Balance the header margins around the logo ([a6275bf](https://github.com/DMsuDev/Sortly/commit/a6275bfc50d2d703df90d4435671f2918562c59c))
+
+  The clear border of logo.png added to a 20 px brand margin, so the mark sat further from the left edge than the actions sit from the right. Both sides now share one margin, in the wide and the compact header.
+
+- **ui**: Keep card titles and states apart in narrow cards ([88d9b31](https://github.com/DMsuDev/Sortly/commit/88d9b31213dc30f6b0da76e9540268df755efd12))
+
+  The state becomes a colored dot with a tooltip when its label does not fit beside the title, and the footer drops the step counts before they reach the Stats button.
+
+- **layout**: Keep the full workspace on scaled displays ([f36cd5a](https://github.com/DMsuDev/Sortly/commit/f36cd5a5c075492e96d51b631f3e70e5ea0b3cc2))
+
+  The compact view now starts at 900 instead of 1160, so the default window no longer sits at its edge on a 1920x1080 display at 125%, or below it at 150%. The settings column narrows gradually to make room, and cards go one per row when two would be too narrow for their titles.
+
+- **ui**: Center the view selector in narrow windows ([2a99471](https://github.com/DMsuDev/Sortly/commit/2a994711e207a5ae63d7995e5bfdd660397dd1cf))
+
+- **ui**: Fit the settings column into short windows ([ac446b6](https://github.com/DMsuDev/Sortly/commit/ac446b6853b42c99963a521e7435392ee11f129c))
+
+  At the size the desktop app opens with, the array size slider was cut in half. The algorithm rows and separators now pack just enough for every setting to fit, and keep their size where there is room and in narrow windows.
+
+- **ui**: Keep the array size in range and its value readable ([b87a40a](https://github.com/DMsuDev/Sortly/commit/b87a40ac008f3b2dc1d9cba8f4119a3c645248c7))
+
+  A value typed with Ctrl+click is clamped, the slider is logarithmic, and both sliders show their value beside the title instead of under the grab.
+
+- **settings**: Give every element its own value in large arrays ([5cb3b61](https://github.com/DMsuDev/Sortly/commit/5cb3b613af6da3269c778e9738611c545cba4b3a))
+
+  Values went from 1 to 500, so arrays above that repeated them. The range now grows with the element count.
+
+- **theme**: Make the high heatmap color visible in light themes ([ec5a276](https://github.com/DMsuDev/Sortly/commit/ec5a2760752ecad74c05e3af187f960075908ded))
+
+  The light themes inherited the pale yellow of Dark, which nearly matched their background. They now ramp up to amber.
+
+- **chart**: Draw the line from edge to edge ([fd678db](https://github.com/DMsuDev/Sortly/commit/fd678db4233ed6180ac43f046f337821230cfc7b))
+
+  In the Lines view the axis left half a slot before the first element and after the last one, room that only bars need.
+
+- **window**: Let the window manager do fullscreen on Linux ([8648355](https://github.com/DMsuDev/Sortly/commit/86483557185c89ef47616c3d541328d74d1097bf))
+
+  A window moved and resized to cover the screen is still a normal one to the window manager, which may keep its gaps or ignore the position and leave it growing to one side.
+
+- **web**: Narrow the seek step to size_t ([3a8b3f8](https://github.com/DMsuDev/Sortly/commit/3a8b3f8f0f7dede00765674cd9f3ca82e4394166))
+
+  size_t is 32-bit on wasm32, so passing std::stoull to seekAll failed the web-dist build with -Werror,-Wshorten-64-to-32.
+
+### 🚜 Refactor
+
+- **animation**: Classify element states in core ([6a2c6d3](https://github.com/DMsuDev/Sortly/commit/6a2c6d3a78023b6e40128fb87e91d67acb0a676e))
+
+  Which state each element is in now lives in libs/core, where it can be tested without a window. The plot only chooses the colors.
+
+- **ui**: Drop the settings column packing ([b50f0ac](https://github.com/DMsuDev/Sortly/commit/b50f0ac6400af0fedb70a34f782e382c93c50d52))
+
+  Without the pinned controls the settings fit at the default height, so the column no longer squeezes its rows. Short windows scroll.
+
+### 🛠️ Build System
+
+- **deps**: Update sortrace to 0.3.0, vigil to 0.12.0 and foundry to 0.9.0 ([387975d](https://github.com/DMsuDev/Sortly/commit/387975d53f40a637bf5db15b038b85318240358a))
+
+  sortrace 0.2.0 removed SeedProvider, so SessionManager now takes the dataset seed directly and builds the same data for a given seed. Shell Sort is now listed as O(n^2), as sortrace corrected it.
+
+### 🔧 Maintenance
+
+- Stop running the build when only VERSION changes ([535fd28](https://github.com/DMsuDev/Sortly/commit/535fd28fd53def9d154ec2b9e313905499012f3f))
+
+  A version bump on its own no longer builds or republishes the web demo. The release workflows still read VERSION to validate the tag.
+
+- Fix clang-tidy warnings ([baa2e95](https://github.com/DMsuDev/Sortly/commit/baa2e95005b5b5652b8ac5a108b9cae03d7e394f))
+
 ## [0.7.0] - 2026-12-23
 
 ### 🚀 Features
