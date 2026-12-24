@@ -61,12 +61,6 @@ struct LayoutResult
 /// @param width Room for the cards, in screen pixels.
 [[nodiscard]] bool cardsFitInPairs(float width, float scale);
 
-/// @brief How far a column has to pack its contents so they fit without scrolling: 0 not at all, 1 all
-/// the way.
-/// @param fullHeight Height of the contents unpacked.
-/// @param savings    Height that packing all the way takes off.
-[[nodiscard]] float packingToFit(float fullHeight, float room, float savings);
-
 /// @brief Cards in each row of a compact window: two while each stays wide enough to read.
 /// @param width Room for the cards, in screen pixels.
 [[nodiscard]] std::size_t compactCardsPerRow(float width, std::size_t count, float scale);

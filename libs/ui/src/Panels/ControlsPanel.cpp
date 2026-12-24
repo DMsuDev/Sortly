@@ -6,7 +6,6 @@
 #include "Sortly/Theme/Palette.hpp"
 #include "Sortly/Icons.hpp"
 #include "Sortly/Theme/UiTheme.hpp"
-#include "Sortly/Layout/LayoutSolver.hpp"
 #include "Sortly/Kit/UiKit.hpp"
 
 #include <sortrace/algorithms/registry.hpp>
@@ -14,7 +13,6 @@
 #include <imgui.h>
 
 #include <algorithm>
-#include <cmath>
 #include <cstddef>
 #include <cstdio>
 #include <format>
@@ -24,45 +22,16 @@ namespace Sortly {
 
 namespace {
 
-// Design pixels: at ease, and packed for a window too short to show every setting.
-constexpr float kAlgorithmRowHeight     = 38.0f;
-constexpr float kPackedRowHeight        = 27.0f;
-constexpr float kAlgorithmRowGap        = 8.0f;
-constexpr float kPackedRowGap           = 3.0f;
-constexpr float kSeparatorPadding       = 6.0f; // Above and below each separator.
-constexpr float kPackedSeparatorPadding = 1.0f;
-constexpr float kSeparators             = 1.0f;
+// Design pixels.
+constexpr float kAlgorithmRowHeight = 38.0f;
+constexpr float kAlgorithmRowGap    = 8.0f;
+constexpr float kSeparatorPadding   = 6.0f; // Above and below each separator.
 
-// The sizes that packing shrinks, in whole screen pixels: ImGui snaps items to them, and the height
-// taken by what was drawn has to be known exactly.
-struct SettingsSpacing
+void sectionSeparator()
 {
-    float row     = 0.0f; // One algorithm.
-    float gap     = 0.0f; // Between algorithms.
-    float padding = 0.0f; // Above and below each separator.
-
-    [[nodiscard]] static SettingsSpacing at(float packing)
-    {
-        const auto size = [packing](float ease, float packed) {
-            return std::floor(ui::scaled(std::lerp(ease, packed, packing)));
-        };
-        return { .row     = size(kAlgorithmRowHeight, kPackedRowHeight),
-                 .gap     = size(kAlgorithmRowGap, kPackedRowGap),
-                 .padding = size(kSeparatorPadding, kPackedSeparatorPadding), };
-    }
-
-    /// @return Height these sizes take in the settings column.
-    [[nodiscard]] float height() const
-    {
-        return static_cast<float>(sortrace::algorithms().size()) * (row + gap) + kSeparators * 2.0f * padding;
-    }
-};
-
-void sectionSeparator(const SettingsSpacing& spacing)
-{
-    ImGui::Dummy(ImVec2(0.0f, spacing.padding));
+    ImGui::Dummy(ImVec2(0.0f, ui::scaled(kSeparatorPadding)));
     ImGui::Separator();
-    ImGui::Dummy(ImVec2(0.0f, spacing.padding));
+    ImGui::Dummy(ImVec2(0.0f, ui::scaled(kSeparatorPadding)));
 }
 
 /// The value of a slider goes beside its title, where the grab cannot cover it.
@@ -73,7 +42,7 @@ void sliderValue(const std::string& text)
 }
 
 /// @return True if the selection changed.
-bool drawAlgorithmList(RunSettings& settings, const SettingsSpacing& spacing)
+bool drawAlgorithmList(RunSettings& settings)
 {
     ui::sectionLabel(ICON_LIST, "ALGORITHMS");
     {
@@ -84,7 +53,7 @@ bool drawAlgorithmList(RunSettings& settings, const SettingsSpacing& spacing)
     ImGui::Spacing();
 
     ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing,
-                        ImVec2(ImGui::GetStyle().ItemSpacing.x, spacing.gap));
+                        ImVec2(ImGui::GetStyle().ItemSpacing.x, ui::scaled(kAlgorithmRowGap)));
     bool changed = false;
     for (const auto& info : sortrace::algorithms())
     {
@@ -101,7 +70,7 @@ bool drawAlgorithmList(RunSettings& settings, const SettingsSpacing& spacing)
         *out = '\0';
 
         if (ui::chip(label, info.meta.complexity, selected, ui::palette::getSlotColor(slot),
-                     ImVec2(-1.0f, spacing.row)))
+                     ImVec2(-1.0f, ui::scaled(kAlgorithmRowHeight))))
             changed |= settings.toggle(info.type);
         ImGui::EndDisabled();
     }
@@ -164,17 +133,9 @@ void ControlsPanel::draw(UiContext& ctx)
     bool changed = false;
 
     ui::beginScrollArea("##Settings", 0.0f);
-    const SettingsSpacing spacing = SettingsSpacing::at(m_Packing);
-    changed |= drawAlgorithmList(settings, spacing);
-    sectionSeparator(spacing);
+    changed |= drawAlgorithmList(settings);
+    sectionSeparator();
     changed |= drawArraySettings(settings, ctx.state);
-    // Judged by what it would take unpacked, which does not depend on how it was drawn: anything else
-    // makes the column flicker. A narrow window is for fingers, so it keeps its sizes and scrolls.
-    const float ease = SettingsSpacing::at(0.0f).height();
-    const float full = ImGui::GetCursorPosY() - spacing.height() + ease;
-    m_Packing = ctx.compact ? 0.0f
-                            : ui::layout::packingToFit(full, ImGui::GetWindowHeight(),
-                                                       ease - SettingsSpacing::at(1.0f).height());
     ImGui::EndChild();
 
     // The workspace always shows what is selected: changing it rebuilds the runs, ready to play.

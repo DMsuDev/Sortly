@@ -11,9 +11,6 @@ class ControlsPanel final : public IPanel
 {
 public:
     void draw(UiContext& ctx) override;
-
-private:
-    float m_Packing      = 0.0f;   // How tight the settings are drawn to fit without scrolling, 0 to 1.
 };
 
 } // namespace Sortly

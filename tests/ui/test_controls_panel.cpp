@@ -2,7 +2,6 @@
 // SPDX-License-Identifier: MIT
 
 #include "../../libs/ui/src/Panels/ControlsPanel.hpp"
-#include "Sortly/System.hpp"
 #include "Sortly/Theme/UiTheme.hpp"
 
 #include <imgui.h>
@@ -11,7 +10,6 @@
 #include <gtest/gtest.h>
 
 #include <cstring>
-#include <vector>
 
 using namespace Sortly;
 
@@ -34,17 +32,15 @@ protected:
 
     void TearDown() override
     {
-        System::impl::setGlobalScale(1.0f);
         ui::fonts::Body = ui::fonts::Label = nullptr;
         ImGui::DestroyContext();
     }
 
-    // Every vertex of one frame.
-    std::vector<float> frame(ControlsPanel& panel, float height)
+    void frame(ControlsPanel& panel, float height)
     {
         ImGui::GetIO().DisplaySize = ImVec2(800.0f, height);
         UiContext ctx{ .settings = m_Settings, .run = m_Run, .visuals = m_Visuals, .state = m_State,
-                       .width = 320.0f, .height = height };
+                       .width = 320.0f, .height = height, };
         ImGui::NewFrame();
         ImGui::SetNextWindowPos(ImVec2(0.0f, 0.0f));
         ImGui::SetNextWindowSize(ImVec2(800.0f, height));
@@ -52,15 +48,6 @@ protected:
         panel.draw(ctx);
         ImGui::End();
         ImGui::Render();
-
-        std::vector<float> vertices;
-        for (const ImDrawList* list : ImGui::GetDrawData()->CmdLists)
-            for (const ImDrawVert& vertex : list->VtxBuffer)
-            {
-                vertices.push_back(vertex.pos.x);
-                vertices.push_back(vertex.pos.y);
-            }
-        return vertices;
     }
 
     static constexpr float kTall = 900.0f;
@@ -123,31 +110,6 @@ protected:
 };
 
 } // namespace
-
-TEST_F(ControlsPanelTest, HoldsStillAtEveryHeightAndScale)
-{
-    for (const float scale : { 1.0f, 1.25f, 1.5f, 1.75f, 2.0f })
-    {
-        System::impl::setGlobalScale(scale);
-        ControlsPanel panel; // Kept across heights, like a window being resized.
-        std::vector<int> moving;
-        for (int height = static_cast<int>(450.0f * scale); height < static_cast<int>(1000.0f * scale); ++height)
-        {
-            const auto size = static_cast<float>(height);
-            for (int i = 0; i < 12; ++i)
-                frame(panel, size);
-            const std::vector<float> settled = frame(panel, size);
-            for (int i = 0; i < 4; ++i)
-                if (frame(panel, size) != settled)
-                {
-                    moving.push_back(height);
-                    break;
-                }
-        }
-        EXPECT_TRUE(moving.empty()) << "scale " << scale << ": " << moving.size() << " heights flicker, from "
-                                    << moving.front() << " to " << moving.back();
-    }
-}
 
 TEST_F(ControlsPanelTest, ATypedArraySizeStaysInRange)
 {
