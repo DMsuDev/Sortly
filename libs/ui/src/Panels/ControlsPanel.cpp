@@ -6,6 +6,7 @@
 #include "Sortly/Theme/Palette.hpp"
 #include "Sortly/Icons.hpp"
 #include "Sortly/Theme/UiTheme.hpp"
+#include "Sortly/Layout/LayoutSolver.hpp"
 #include "Sortly/Widgets/PlaybackBar.hpp"
 #include "Sortly/Kit/UiKit.hpp"
 
@@ -14,6 +15,7 @@
 #include <imgui.h>
 
 #include <algorithm>
+#include <cmath>
 #include <cstddef>
 #include <cstdio>
 #include <format>
@@ -23,18 +25,49 @@ namespace Sortly {
 
 namespace {
 
-constexpr float kAlgorithmRowHeight = 38.0f;
-constexpr float kAlgorithmRowGap    = 8.0f;
+// Design pixels: at ease, and packed for a window too short to show every setting.
+constexpr float kAlgorithmRowHeight     = 38.0f;
+constexpr float kPackedRowHeight        = 27.0f;
+constexpr float kAlgorithmRowGap        = 8.0f;
+constexpr float kPackedRowGap           = 3.0f;
+constexpr float kSeparatorPadding       = 6.0f; // Above and below each separator.
+constexpr float kPackedSeparatorPadding = 1.0f;
+constexpr float kSeparators             = 2.0f;
 
-void sectionSeparator()
+// The sizes that packing shrinks, in whole screen pixels: ImGui snaps items to them, and the height
+// taken by what was drawn has to be known exactly.
+struct SettingsSpacing
 {
-    ImGui::Dummy(ImVec2(0.0f, ui::scaled(6.0f)));
+    float row     = 0.0f; // One algorithm.
+    float gap     = 0.0f; // Between algorithms.
+    float padding = 0.0f; // Above and below each separator.
+
+    [[nodiscard]] static SettingsSpacing at(float packing)
+    {
+        const auto size = [packing](float ease, float packed) {
+            return std::floor(ui::scaled(std::lerp(ease, packed, packing)));
+        };
+        return { .row     = size(kAlgorithmRowHeight, kPackedRowHeight),
+                 .gap     = size(kAlgorithmRowGap, kPackedRowGap),
+                 .padding = size(kSeparatorPadding, kPackedSeparatorPadding), };
+    }
+
+    /// @return Height these sizes take in the settings column.
+    [[nodiscard]] float height() const
+    {
+        return static_cast<float>(sortrace::algorithms().size()) * (row + gap) + kSeparators * 2.0f * padding;
+    }
+};
+
+void sectionSeparator(const SettingsSpacing& spacing)
+{
+    ImGui::Dummy(ImVec2(0.0f, spacing.padding));
     ImGui::Separator();
-    ImGui::Dummy(ImVec2(0.0f, ui::scaled(6.0f)));
+    ImGui::Dummy(ImVec2(0.0f, spacing.padding));
 }
 
 /// @return True if the selection changed.
-bool drawAlgorithmList(RunSettings& settings)
+bool drawAlgorithmList(RunSettings& settings, const SettingsSpacing& spacing)
 {
     ui::sectionLabel(ICON_LIST, "ALGORITHMS");
     {
@@ -45,7 +78,7 @@ bool drawAlgorithmList(RunSettings& settings)
     ImGui::Spacing();
 
     ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing,
-                        ImVec2(ImGui::GetStyle().ItemSpacing.x, ui::scaled(kAlgorithmRowGap)));
+                        ImVec2(ImGui::GetStyle().ItemSpacing.x, spacing.gap));
     bool changed = false;
     for (const auto& info : sortrace::algorithms())
     {
@@ -62,7 +95,7 @@ bool drawAlgorithmList(RunSettings& settings)
         *out = '\0';
 
         if (ui::chip(label, info.meta.complexity, selected, ui::palette::getSlotColor(slot),
-                     ImVec2(-1.0f, ui::scaled(kAlgorithmRowHeight))))
+                     ImVec2(-1.0f, spacing.row)))
             changed |= settings.toggle(info.type);
         ImGui::EndDisabled();
     }
@@ -141,11 +174,19 @@ void ControlsPanel::draw(UiContext& ctx)
     // The settings scroll; the playback controls stay pinned below them. The footer height is the
     // one measured on the previous frame, so the scrolling area never overlaps it.
     ui::beginScrollArea("##Settings", -m_FooterHeight);
-    changed |= drawAlgorithmList(settings);
-    sectionSeparator();
+    const SettingsSpacing spacing = SettingsSpacing::at(m_Packing);
+    changed |= drawAlgorithmList(settings, spacing);
+    sectionSeparator(spacing);
     changed |= drawArraySettings(settings, ctx.state);
-    sectionSeparator();
+    sectionSeparator(spacing);
     drawSpeed(settings);
+    // Judged by what it would take unpacked, which does not depend on how it was drawn: anything else
+    // makes the column flicker. A narrow window is for fingers, so it keeps its sizes and scrolls.
+    const float ease = SettingsSpacing::at(0.0f).height();
+    const float full = ImGui::GetCursorPosY() - spacing.height() + ease;
+    m_Packing = ctx.compact ? 0.0f
+                            : ui::layout::packingToFit(full, ImGui::GetWindowHeight(),
+                                                       ease - SettingsSpacing::at(1.0f).height());
     ImGui::EndChild();
 
     const float footerTop = ImGui::GetCursorPosY();

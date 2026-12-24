@@ -173,4 +173,13 @@ TEST(LayoutSolverTest, CompactCardsPairUpWhileBothStayReadable)
     EXPECT_EQ(compactCardsPerRow(1000.0f, 4, 2.0f), 1u); // Design pixels, not screen pixels.
 }
 
+TEST(LayoutSolverTest, AColumnPacksOnlyAsMuchAsItNeedsToFit)
+{
+    EXPECT_FLOAT_EQ(packingToFit(500.0f, 600.0f, 100.0f), 0.0f);
+    EXPECT_FLOAT_EQ(packingToFit(600.0f, 600.0f, 100.0f), 0.0f);
+    EXPECT_FLOAT_EQ(packingToFit(625.0f, 600.0f, 100.0f), 0.25f);
+    EXPECT_FLOAT_EQ(packingToFit(900.0f, 600.0f, 100.0f), 1.0f); // It scrolls for the rest.
+    EXPECT_FLOAT_EQ(packingToFit(900.0f, 600.0f, 0.0f), 0.0f);
+}
+
 } // namespace

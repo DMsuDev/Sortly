@@ -116,6 +116,11 @@ bool cardsFitInPairs(float width, float scale)
     return width >= (kCardMinWidth * 2.0f + kCardGap) * std::max(scale, 0.1f);
 }
 
+float packingToFit(float fullHeight, float room, float savings)
+{
+    return savings > 0.0f ? std::clamp((fullHeight - room) / savings, 0.0f, 1.0f) : 0.0f;
+}
+
 std::size_t compactCardsPerRow(float width, std::size_t count, float scale)
 {
     const float pair = (kCompactCardMinWidth * 2.0f + kCardGap) * std::max(scale, 0.1f);
