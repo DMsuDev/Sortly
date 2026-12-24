@@ -3,7 +3,7 @@
 
 #include "Sortly/Widgets/ArrayPlot.hpp"
 #include "Sortly/Animation/BarMotion.hpp"
-#include "Sortly/Animation/ElementState.hpp"
+#include "Sortly/Animation/StateFade.hpp"
 #include "Sortly/Scaling.hpp"
 #include "Sortly/Theme/Palette.hpp"
 
@@ -12,7 +12,7 @@
 
 #include <algorithm>
 #include <array>
-#include <cmath>
+#include <tuple>
 #include <utility>
 #include <vector>
 
@@ -20,21 +20,23 @@ namespace Sortly::ui {
 
 namespace {
 
-constexpr auto kStateCount = std::to_underlying(ElementState::Count);
-// ImPlot item names, in ElementState order, which is also the draw order.
-constexpr std::array<const char*, kStateCount> kStateLabels = { "Idle", "Placed", "Pivot", "Compare", "Write", "Sorted" };
+// A bar with more highlight color than this is drawn over its neighbors.
+constexpr float kHighlightWeight = 0.01f;
 
 struct BarBatch
 {
     std::vector<float> x;
     std::vector<float> y;
+    std::vector<ImU32> colors;
 
-    void add(ImVec2 bar) noexcept             { x.push_back(bar.x); y.push_back(bar.y); }
-    void clear() noexcept                     { x.clear(); y.clear(); }
+    void add(ImVec2 bar, ImU32 color)         { x.push_back(bar.x); y.push_back(bar.y); colors.push_back(color); }
+    void clear() noexcept                     { x.clear(); y.clear(); colors.clear(); }
     [[nodiscard]] bool empty() const noexcept { return x.empty(); }
 };
 
-using BarBatches = std::array<BarBatch, kStateCount>;
+// Plain bars, then the highlighted ones, which stay on top while they move.
+using BarBatches = std::array<BarBatch, 2>;
+constexpr std::array<const char*, 2> kBatchLabels = { "Bars", "Highlights" };
 
 // Reused across frames to avoid per-frame heap allocations on the UI thread.
 BarBatches& acquireBatches()
@@ -69,31 +71,53 @@ BarBatches& acquireBatches()
     return palette::getColor(palette::Color::Accent);
 }
 
+using StateColors = std::array<ImVec4, std::tuple_size_v<StateWeights>>;
+
+[[nodiscard]] ImU32 mixColors(const StateColors& colors, const StateWeights& weights)
+{
+    ImVec4 mixed(0.0f, 0.0f, 0.0f, 0.0f);
+    for (std::size_t i = 0uz; i < weights.size(); ++i)
+    {
+        mixed.x += colors[i].x * weights[i];
+        mixed.y += colors[i].y * weights[i];
+        mixed.z += colors[i].z * weights[i];
+        mixed.w += colors[i].w * weights[i];
+    }
+    return ImGui::ColorConvertFloat4ToU32(mixed);
+}
+
+[[nodiscard]] bool isHighlighted(const StateWeights& weights)
+{
+    return weights[std::to_underlying(ElementState::Pivot)] + weights[std::to_underlying(ElementState::Compare)] +
+           weights[std::to_underlying(ElementState::Write)] > kHighlightWeight;
+}
+
 void renderBars(std::span<const SortValue> data, const ArrayPlotState& state, const ArrayPlotStyle& style)
 {
     const BarMotion* motion = (state.motion && state.motion->size() == data.size()) ? state.motion : nullptr;
-    const float       sweep = std::clamp(state.sweep, 0.0f, 1.0f);
-    const auto        swept = static_cast<std::size_t>(std::ceil(sweep * static_cast<float>(data.size())));
+    const StateFade* fade   = (motion && state.fade && state.fade->size() == data.size()) ? state.fade : nullptr;
+
+    StateColors colors;
+    for (std::size_t i = 0uz; i < colors.size(); ++i)
+        colors[i] = stateColor(static_cast<ElementState>(i), style);
+    const StateWeights idle{ 1.0f };
 
     BarBatches& batches = acquireBatches();
     for (std::size_t slot = 0uz; slot < data.size(); ++slot)
     {
-        const ElementState element = state.playback ? elementState(*state.playback, motion, slot, swept)
-                                                    : ElementState::Idle;
-        batches[std::to_underlying(element)].add(barPosition(motion, data, slot));
+        const StateWeights& weights = fade ? fade->weights(motion->owner(slot)) : idle;
+        batches[isHighlighted(weights) ? 1 : 0].add(barPosition(motion, data, slot), mixColors(colors, weights));
     }
 
-    for (std::size_t i = 0uz; i < kStateCount; ++i)
+    for (std::size_t i = 0uz; i < batches.size(); ++i)
     {
-        const BarBatch& batch = batches[i];
+        BarBatch& batch = batches[i];
         if (batch.empty())
             continue;
 
-        const ImPlotSpec spec{
-            ImPlotProp_FillColor, stateColor(static_cast<ElementState>(i), style),
-            ImPlotProp_LineColor, ImVec4(0.0f, 0.0f, 0.0f, 0.0f)
-        };
-        ImPlot::PlotBars(kStateLabels[i], batch.x.data(), batch.y.data(),
+        ImPlotSpec spec{ ImPlotProp_LineColor, ImVec4(0.0f, 0.0f, 0.0f, 0.0f) };
+        spec.FillColors = batch.colors.data();
+        ImPlot::PlotBars(kBatchLabels[i], batch.x.data(), batch.y.data(),
                          static_cast<int>(batch.x.size()), style.barWidth, spec);
     }
 }

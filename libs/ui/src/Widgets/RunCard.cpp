@@ -320,9 +320,8 @@ void drawBody(const Run& run, const RunVisual* visual, const ImVec4& color)
                       std::max(scaled(kMinPlotHeight), avail.y - scaled(kFooterHeight)));
 
     const ArrayPlotState plotState{
-        .playback  = run.ready() ? &run.playback : nullptr,
-        .motion    = visual ? &visual->motion : nullptr,
-        .sweep     = visual ? visual->sweepProgress() : 1.0f,
+        .motion = visual ? &visual->motion : nullptr,
+        .fade   = visual ? &visual->fade : nullptr,
     };
 
     arrayPlot("##Plot", run.currentData(), plotState, { .accentColor = color }, plot);

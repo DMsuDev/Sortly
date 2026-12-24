@@ -4,6 +4,7 @@
 #include "Sortly/Animation/RunVisuals.hpp"
 
 #include <algorithm>
+#include <cmath>
 
 namespace Sortly {
 
@@ -27,10 +28,19 @@ void RunVisuals::update(std::span<const Run> runs, float deltaTime, float stepDe
         const SortPlayback& playback = run.playback;
         RunVisual& visual = m_Visuals[run.session->getSessionId()];
 
-        visual.motion.update(playback, deltaTime, easeSeconds, smooth);
+        const bool jumped = visual.motion.update(playback, deltaTime, easeSeconds, smooth);
 
         // Stepping back, Stop or a restart leave Finished, which rewinds the sweep.
         visual.sweepSeconds = playback.isFinished() ? visual.sweepSeconds + deltaTime : 0.0f;
+
+        const std::size_t count = visual.motion.size();
+        if (jumped || visual.fade.size() != count)
+            visual.fade.reset(count);
+
+        const auto swept = static_cast<std::size_t>(std::ceil(visual.sweepProgress() * static_cast<float>(count)));
+        for (std::size_t slot = 0; slot < count; ++slot)
+            visual.fade.update(visual.motion.owner(slot), elementState(playback, &visual.motion, slot, swept),
+                               deltaTime, stepDelayMs * 0.001f, smooth);
     }
 
     std::erase_if(m_Visuals, [runs](const auto& entry) {

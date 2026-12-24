@@ -21,7 +21,7 @@ std::vector<Menu> buildMenus(const MenuContext& context)
                            .icon    = ICON_EYE,
                            .command = { .id = AppCommand::TogglePreview, .arg = {} },
                            .checked = context.preview, });
-    view.items.push_back({ .label   = "Smooth bar motion",
+    view.items.push_back({ .label   = "Smooth animations",
                            .icon    = ICON_ACTIVITY,
                            .command = { .id = AppCommand::ToggleSmoothMotion, .arg = {} },
                            .checked = context.smoothMotion, });

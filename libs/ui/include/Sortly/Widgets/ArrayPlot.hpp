@@ -10,16 +10,18 @@
 #include <cstddef>
 #include <span>
 
-namespace Sortly { class BarMotion; }
+namespace Sortly {
+class BarMotion;
+class StateFade;
+} // namespace Sortly
 
 namespace Sortly::ui {
 
 /// @brief Visual state of the array being plotted.
 struct ArrayPlotState
 {
-    const SortPlayback*          playback  = nullptr; // Active playback; nullptr draws plain unsorted bars.
     const BarMotion*             motion    = nullptr; // Animated bar positions; nullptr snaps to slots.
-    float                        sweep     = 1.0f;    // 0..1 completion sweep fraction once sorted.
+    const StateFade*             fade      = nullptr; // Color of each bar; nullptr draws them all idle.
 };
 
 /// @brief Visual customization for the plot.

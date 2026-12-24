@@ -57,7 +57,7 @@ struct RunSettings
 
     int   elementCount = kDefaultElements;
     int   speed        = 45;   // kMinSpeed..kMaxSpeed, exponential: see stepDelayMs().
-    bool  smoothMotion = true; // Bars slide between slots instead of jumping.
+    bool  smoothMotion = true; // Bars slide and colors fade instead of jumping.
 
     // Same seed + same element count = same dataset, so every algorithm of a run (and of
     // later runs) is compared on identical input. reshuffle() picks a new one.

@@ -4,6 +4,7 @@
 #pragma once
 
 #include "Sortly/Animation/BarMotion.hpp"
+#include "Sortly/Animation/StateFade.hpp"
 #include "Sortly/Model/Run.hpp"
 
 #include <algorithm>
@@ -19,6 +20,7 @@ struct RunVisual
     static constexpr float kSweepSeconds = 0.9f; // Total time to paint every bar green, left to right.
 
     BarMotion motion;
+    StateFade fade;
     float sweepSeconds = 0.0f; // Time since the playback finished; 0 while it has not.
 
     /// @brief 0..1 fraction of the sweep already played.

@@ -19,7 +19,8 @@ class BarMotion
 public:
     /// @param easeSeconds Time constant of the smoothing.
     /// @param smooth      false = bars jump straight to their target.
-    void update(const SortPlayback& playback, float deltaTime, float easeSeconds, bool smooth);
+    /// @return True if the playback jumped (first use, Stop, restart): nothing carries over.
+    bool update(const SortPlayback& playback, float deltaTime, float easeSeconds, bool smooth);
 
     [[nodiscard]] std::size_t size() const { return m_X.size(); }
     [[nodiscard]] std::size_t owner(std::size_t slot) const { return m_Owner[slot]; }

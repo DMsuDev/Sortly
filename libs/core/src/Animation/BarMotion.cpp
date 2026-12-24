@@ -61,9 +61,10 @@ bool BarMotion::sync(const SortPlayback& playback)
     return false;
 }
 
-void BarMotion::update(const SortPlayback& playback, float deltaTime, float easeSeconds, bool smooth)
+bool BarMotion::update(const SortPlayback& playback, float deltaTime, float easeSeconds, bool smooth)
 {
-    const bool  snap = sync(playback) || !smooth || easeSeconds <= 0.0f;
+    const bool  jumped = sync(playback);
+    const bool  snap   = jumped || !smooth || easeSeconds <= 0.0f;
     const float k    = snap ? 1.0f : 1.0f - std::exp(-deltaTime / easeSeconds);
 
     const auto& data = playback.getData();
@@ -73,6 +74,7 @@ void BarMotion::update(const SortPlayback& playback, float deltaTime, float ease
         m_X[bar]      += (static_cast<float>(slot) - m_X[bar]) * k;
         m_Height[bar] += (static_cast<float>(data[slot]) - m_Height[bar]) * k;
     }
+    return jumped;
 }
 
 } // namespace Sortly
