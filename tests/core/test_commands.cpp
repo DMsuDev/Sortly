@@ -95,6 +95,9 @@ TEST_F(CommandsTest, ShowingAnotherViewKeepsThePlaybackGoing)
     build();
     EXPECT_EQ(step(), 1u);
 
+    EXPECT_TRUE(send(AppCommand::ShowHeatmap));
+    EXPECT_EQ(m_Settings.chart.view, ChartView::Heatmap);
+
     EXPECT_TRUE(send(AppCommand::ShowBars));
     EXPECT_EQ(m_Settings.chart.view, ChartView::Bars);
 }

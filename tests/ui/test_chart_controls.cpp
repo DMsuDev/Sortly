@@ -110,11 +110,25 @@ TEST_F(ChartControlsTest, NoGapTogglesTheSpaceBetweenBarsAndStaysOpen)
 
 TEST_F(ChartControlsTest, TheSelectorChangesTheView)
 {
-    clickSegment(0.75f);
+    clickSegment(0.83f);
+    EXPECT_EQ(m_Chart.view, ChartView::Heatmap);
+
+    clickSegment(0.5f);
     EXPECT_EQ(m_Chart.view, ChartView::Lines);
 
-    clickSegment(0.25f);
+    clickSegment(0.17f);
     EXPECT_EQ(m_Chart.view, ChartView::Bars);
+}
+
+TEST_F(ChartControlsTest, TheHeatmapHasItsOwnGapOption)
+{
+    m_Chart.view = ChartView::Heatmap;
+    openOptions();
+    ASSERT_TRUE(popupOpen());
+
+    click(firstOption());
+    EXPECT_FALSE(m_Chart.heatmapGap);
+    EXPECT_TRUE(m_Chart.barGap);
 }
 
 TEST_F(ChartControlsTest, LinesOfferTheirOwnOption)

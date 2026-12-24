@@ -8,6 +8,7 @@
 #include "Sortly/Model/Run.hpp"
 
 #include <algorithm>
+#include <cstddef>
 #include <cstdint>
 #include <span>
 #include <unordered_map>
@@ -18,6 +19,7 @@ namespace Sortly {
 struct RunVisual
 {
     static constexpr float kSweepSeconds = 0.9f; // Total time to paint every bar green, left to right.
+    static constexpr float kGlowSeconds  = 0.4f; // How long the sorted flash of one element lasts.
 
     BarMotion motion;
     StateFade fade;
@@ -25,6 +27,17 @@ struct RunVisual
 
     /// @brief 0..1 fraction of the sweep already played.
     [[nodiscard]] float sweepProgress() const { return std::clamp(sweepSeconds / kSweepSeconds, 0.0f, 1.0f); }
+
+    /// @brief The sorted flash of @p slot, @p seconds into the sweep, for views that do not stay green:
+    /// 0 until the sweep reaches it, 1 as it does and back to 0 shortly after.
+    [[nodiscard]] static float sweepGlow(float seconds, std::size_t slot, std::size_t count)
+    {
+        if (count == 0)
+            return 0.0f;
+
+        const float age = seconds - kSweepSeconds * static_cast<float>(slot) / static_cast<float>(count);
+        return age < 0.0f ? 0.0f : std::clamp(1.0f - age / kGlowSeconds, 0.0f, 1.0f);
+    }
 
     /// @brief True once the finished playback has also finished its sweep.
     [[nodiscard]] bool sweepDone() const { return sweepSeconds >= kSweepSeconds; }

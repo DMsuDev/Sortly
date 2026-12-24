@@ -3,7 +3,9 @@
 
 #include "Sortly/Widgets/ArrayPlot.hpp"
 #include "Sortly/Animation/BarMotion.hpp"
+#include "Sortly/Animation/RunVisuals.hpp"
 #include "Sortly/Animation/StateFade.hpp"
+#include "Sortly/Layout/HeatmapGrid.hpp"
 #include "Sortly/Scaling.hpp"
 #include "Sortly/Theme/Palette.hpp"
 
@@ -12,6 +14,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cmath>
 #include <tuple>
 #include <utility>
 #include <vector>
@@ -27,6 +30,13 @@ constexpr float kHighlightWeight = 0.01f;
 constexpr float kLineWeight  = 2.0f;
 constexpr float kPointRadius = 4.0f;
 constexpr float kFillAlpha   = 0.30f;
+
+// Heatmap. Design pixels, except the fractions of a cell's side.
+constexpr float kPlotInset    = 6.0f; // Around the cells, like the padding of the other views.
+constexpr float kCellGap      = 2.0f;
+constexpr float kMaxGapShare  = 0.2f;
+constexpr float kOutlineWidth = 3.0f;
+constexpr float kOutlineShare = 0.18f;
 
 struct BarBatch
 {
@@ -150,6 +160,86 @@ void renderBars(std::span<const SortValue> data, const ArrayPlotState& state, co
     }
 }
 
+// The color an element is outlined with in the heatmap, or transparent. Its fill already tells its
+// value, so only the operations on it and the passing sorted sweep show.
+// @p sorted is how much of the sorted color it has: that of its own fade, or of the sweep once finished.
+[[nodiscard]] ImVec4 outlineColor(const StateWeights& weights, const ArrayPlotStyle& style, float sorted)
+{
+    ImVec4 mixed(0.0f, 0.0f, 0.0f, 0.0f);
+    float  total = 0.0f;
+    for (const ElementState state : { ElementState::Pivot, ElementState::Compare, ElementState::Write, ElementState::Sorted })
+    {
+        const float  amount = state == ElementState::Sorted ? sorted : weights[std::to_underlying(state)];
+        const ImVec4 color  = stateColor(state, style);
+        mixed.x += color.x * amount;
+        mixed.y += color.y * amount;
+        mixed.z += color.z * amount;
+        total   += amount;
+    }
+    if (total <= kHighlightWeight)
+        return { 0.0f, 0.0f, 0.0f, 0.0f };
+
+    return { mixed.x / total, mixed.y / total, mixed.z / total, std::min(total, 1.0f) };
+}
+
+// A grid read like text. Cells never move: on a swap each one blends into its new value.
+void renderHeatmap(std::span<const SortValue> data, const ArrayPlotState& state, const ArrayPlotStyle& style,
+                   const ImVec2& size)
+{
+    const ImVec2 origin = ImGui::GetCursorScreenPos();
+    const ImVec2 end(origin.x + size.x, origin.y + size.y);
+    ImGui::Dummy(size);
+
+    ImDrawList* draw = ImGui::GetWindowDrawList();
+    draw->AddRectFilled(origin, end, palette::getColorU32(palette::Color::Clear, 0.80f));
+    draw->AddRect(origin, end, palette::getColorU32(palette::Color::Border));
+    if (data.empty())
+        return;
+
+    const Elements elements(data, state, style);
+    const float    inset = scaled(kPlotInset);
+    const ImVec2   area(size.x - inset * 2.0f, size.y - inset * 2.0f);
+    const HeatmapGrid grid = solveHeatmapGrid(data.size(), area.x, area.y);
+    const float cellW = area.x / static_cast<float>(grid.columns);
+    const float cellH = area.y / static_cast<float>(grid.rows);
+    const float side  = std::min(cellW, cellH);
+    const float gap   = style.cellGap ? std::min(scaled(kCellGap), std::floor(side * kMaxGapShare)) : 0.0f;
+    const float line  = std::clamp(std::floor(side * kOutlineShare), 1.0f, std::max(1.0f, scaled(kOutlineWidth)));
+    const auto  top   = static_cast<float>(std::max<SortValue>(1, *std::ranges::max_element(data)));
+
+    for (std::size_t slot = 0uz; slot < data.size(); ++slot)
+    {
+        const auto column = static_cast<float>(slot % grid.columns);
+        const std::size_t fullRows = slot / grid.columns; // Whole rows above this cell.
+        const auto row    = static_cast<float>(fullRows);
+        // Whole pixels, so neighbors meet without seams.
+        const ImVec2 min(std::floor(origin.x + inset + column * cellW), std::floor(origin.y + inset + row * cellH));
+        const ImVec2 max(std::floor(origin.x + inset + (column + 1.0f) * cellW) - gap,
+                         std::floor(origin.y + inset + (row + 1.0f) * cellH) - gap);
+
+        const float value = elements.motion ? elements.motion->level(slot) : static_cast<float>(data[slot]);
+        const ImU32 fill  = ImGui::ColorConvertFloat4ToU32(palette::heatColor(value / top));
+        draw->AddRectFilled(min, max, fill);
+
+        const StateWeights& weights = elements.weights(slot);
+        const ImVec4 outline = outlineColor(weights, style,
+                                            state.sweepSeconds > 0.0f
+                                                ? RunVisual::sweepGlow(state.sweepSeconds, slot, data.size())
+                                                : weights[std::to_underlying(ElementState::Sorted)]);
+        if (outline.w <= 0.0f)
+            continue;
+
+        // The operation color, then a thin dark line that separates it from any cell color, then the cell.
+        draw->AddRectFilled(min, max, ImGui::ColorConvertFloat4ToU32(outline));
+        const auto inner = [&](float by, ImU32 color) {
+            if (max.x - min.x > by * 2.0f && max.y - min.y > by * 2.0f)
+                draw->AddRectFilled(ImVec2(min.x + by, min.y + by), ImVec2(max.x - by, max.y - by), color);
+        };
+        inner(line, palette::getColorU32(palette::Color::Clear, outline.w));
+        inner(line + 1.0f, fill);
+    }
+}
+
 // Elements stay in their slot and only their height changes: moving them sideways would knot the line.
 void renderLines(std::span<const SortValue> data, const ArrayPlotState& state, const ArrayPlotStyle& style)
 {
@@ -221,6 +311,12 @@ ImVec4 operationColor(SortOperationType type)
 void arrayPlot(const char* id, std::span<const SortValue> data, const ArrayPlotState& state,
                const ArrayPlotStyle& style, const ImVec2& size)
 {
+    if (style.view == ChartView::Heatmap) // Plain rectangles: no axes to set up.
+    {
+        renderHeatmap(data, state, style, size);
+        return;
+    }
+
     const ImVec4& border = palette::getColor(palette::Color::Border);
 
     ImPlot::PushStyleColor(ImPlotCol_FrameBg,    ImVec4(0.0f, 0.0f, 0.0f, 0.0f));
@@ -245,6 +341,7 @@ void arrayPlot(const char* id, std::span<const SortValue> data, const ArrayPlotS
             {
                 case ChartView::Bars:  renderBars(data, state, style); break;
                 case ChartView::Lines: renderLines(data, state, style); break;
+                case ChartView::Heatmap: break;
             }
         }
 

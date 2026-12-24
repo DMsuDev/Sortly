@@ -10,6 +10,7 @@ enum class ChartView
 {
     Bars,
     Lines,
+    Heatmap,
 };
 
 /// @brief How the charts look. It does not change what the algorithms do, so changing it never
@@ -19,6 +20,7 @@ struct ChartSettings
     ChartView view        = ChartView::Bars;
     bool      barGap      = true;  ///< Space between neighboring bars.
     bool      filledLines = false; ///< Cover the area under the line.
+    bool      heatmapGap  = true;  ///< Space between neighboring cells.
 };
 
 } // namespace Sortly

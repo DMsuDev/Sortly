@@ -34,6 +34,10 @@ std::vector<Menu> buildMenus(const MenuContext& context)
                            .icon    = ICON_CHART_LINE,
                            .command = { .id = AppCommand::ShowLines, .arg = {} },
                            .checked = context.chart == ChartView::Lines, });
+    view.items.push_back({ .label   = "Heatmap view",
+                           .icon    = ICON_GRID_3X3,
+                           .command = { .id = AppCommand::ShowHeatmap, .arg = {} },
+                           .checked = context.chart == ChartView::Heatmap, });
 
     Menu themes{ .label = "Themes", .items = {} };
     for (const std::string& name : context.themes)

@@ -323,13 +323,15 @@ void drawBody(const Run& run, const RunVisual* visual, const ChartSettings& char
     const ArrayPlotState plotState{
         .motion = visual ? &visual->motion : nullptr,
         .fade   = visual ? &visual->fade : nullptr,
+        .sweepSeconds = visual ? visual->sweepSeconds : 0.0f,
     };
 
     arrayPlot("##Plot", run.currentData(), plotState,
               { .accentColor = color,
                 .view        = chart.view,
                 .barWidth    = chart.barGap ? kGappedBarWidth : 1.0,
-                .filledLines = chart.filledLines, }, plot);
+                .filledLines = chart.filledLines,
+                .cellGap     = chart.heatmapGap, }, plot);
 
     if (beside)
     {

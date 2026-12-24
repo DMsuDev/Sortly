@@ -25,6 +25,7 @@ enum class AppCommand
     ToggleSmoothMotion,
     ShowBars,
     ShowLines,
+    ShowHeatmap,
     TogglePreview,      ///< Preview mode shows only the header and the charts.
     ToggleConsole,
     ToggleShortcuts,

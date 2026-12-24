@@ -37,7 +37,7 @@ It is built with **GLFW**, **OpenGL**, **Dear ImGui** and **ImPlot**.
 ## Features
 
 - Watch one algorithm or compare up to four side by side, all sorting the same data. Bubble, cocktail, selection, insertion, quick, merge, heap and shell sort are included.
-- See the array as bars or as a line. Bars can be drawn without gaps, and the line can fill the area under it.
+- See the array as bars, a line or a heatmap, where the color of each cell shows its value. Bars and cells can be drawn without gaps, and the line can fill the area under it.
 - Play, pause, stop and step forward or backward, at any speed from 1 to 100, on arrays of 16 to 512 values.
 - Read comparisons, swaps, reads, writes, compute time and complexity for each algorithm. When you compare, a chart shows one metric at a time and a summary names the most efficient algorithm.
 - Pick one of five themes (Dark, Light, Nord Dark, Nord Light, Sage Light) or [import your own](docs/CUSTOMIZATION.md#your-own-theme).

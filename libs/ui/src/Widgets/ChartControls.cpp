@@ -26,9 +26,10 @@ struct ViewChoice
     const char* tooltip;
 };
 
-constexpr std::array<ViewChoice, 2> kViews = { {
+constexpr std::array<ViewChoice, 3> kViews = { {
     { .view = ChartView::Bars, .named = ICON_CHART "  Bars", .icon = ICON_CHART, .tooltip = "Bars view" },
     { .view = ChartView::Lines, .named = ICON_CHART_LINE "  Lines", .icon = ICON_CHART_LINE, .tooltip = "Lines view" },
+    { .view = ChartView::Heatmap, .named = ICON_GRID_3X3 "  Heatmap", .icon = ICON_GRID_3X3, .tooltip = "Heatmap view" },
 }, };
 
 // Design pixels.
@@ -37,41 +38,44 @@ constexpr float kSegmentGap   = 2.0f;
 constexpr float kOptionsGap   = 8.0f;  // Between the selector and the options button.
 constexpr float kTrackPadding = 3.0f;
 
-// Every segment is as wide as the longest name.
-[[nodiscard]] float segmentWidth(bool labelled)
+// Each segment takes what its own name needs: at the width of the longest one, the names would not
+// fit beside the title in the default window.
+[[nodiscard]] float segmentWidth(const ViewChoice& choice, bool labelled)
 {
-    float width = compactButtonHeight();
     if (!labelled)
-        return width;
+        return compactButtonHeight();
 
     const ScopedFont font(fonts::Body);
-    for (const ViewChoice& choice : kViews)
-        width = std::max(width, ImGui::CalcTextSize(choice.named).x + scaled(kNamePadding) * 2.0f);
-    return width;
+    return std::max(compactButtonHeight(), ImGui::CalcTextSize(choice.named).x + scaled(kNamePadding) * 2.0f);
 }
 
 [[nodiscard]] float selectorWidth(bool labelled)
 {
-    const auto count = static_cast<float>(kViews.size());
-    return segmentWidth(labelled) * count + scaled(kSegmentGap) * (count - 1.0f);
+    float width = -scaled(kSegmentGap);
+    for (const ViewChoice& choice : kViews)
+        width += segmentWidth(choice, labelled) + scaled(kSegmentGap);
+    return width;
 }
 
 void drawViewSelector(ChartSettings& chart, bool labelled)
 {
-    const ImVec2 size(segmentWidth(labelled), compactButtonHeight());
+    const float  height = compactButtonHeight();
     const ImVec2 origin = ImGui::GetCursorScreenPos();
     const float  track  = scaled(kTrackPadding);
     ImGui::GetWindowDrawList()->AddRectFilled(
         ImVec2(origin.x - track, origin.y - track),
-        ImVec2(origin.x + selectorWidth(labelled) + track, origin.y + size.y + track),
+        ImVec2(origin.x + selectorWidth(labelled) + track, origin.y + height + track),
         palette::getColorU32(palette::Color::Track), ImGui::GetStyle().FrameRounding + track);
 
+    float x = origin.x;
     for (std::size_t i = 0; i < kViews.size(); ++i)
     {
         const ViewChoice& choice = kViews[i];
         const bool        active = chart.view == choice.view;
+        const ImVec2      size(segmentWidth(choice, labelled), height);
         // Placed by hand: SameLine would drop them to the line's own top, wherever the first one is.
-        ImGui::SetCursorScreenPos(ImVec2(origin.x + static_cast<float>(i) * (size.x + scaled(kSegmentGap)), origin.y));
+        ImGui::SetCursorScreenPos(ImVec2(x, origin.y));
+        x += size.x + scaled(kSegmentGap);
 
         ImGui::PushID(static_cast<int>(i));
         {
@@ -98,6 +102,10 @@ void drawViewOptions(ChartSettings& chart)
         case ChartView::Lines:
             if (toggleSwitch("##FilledLines", "Filled lines", chart.filledLines))
                 chart.filledLines = !chart.filledLines;
+            break;
+        case ChartView::Heatmap:
+            if (toggleSwitch("##HeatmapNoGap", "No gap", !chart.heatmapGap))
+                chart.heatmapGap = !chart.heatmapGap;
             break;
     }
 }

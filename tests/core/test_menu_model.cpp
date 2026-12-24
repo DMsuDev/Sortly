@@ -53,7 +53,7 @@ TEST(MenuModelTest, ChecksFollowTheState)
     const auto menus = ui::buildMenus(off);
 
     ASSERT_EQ(menus.size(), 4u);
-    ASSERT_EQ(menus[0].items.size(), 5u);
+    ASSERT_EQ(menus[0].items.size(), 6u);
     EXPECT_EQ(menus[0].items[0].command.id, AppCommand::ToggleFullscreen);
     EXPECT_TRUE(menus[0].items[0].checked);
     EXPECT_EQ(menus[0].items[2].command.id, AppCommand::ToggleSmoothMotion);
@@ -68,7 +68,7 @@ TEST(MenuModelTest, HidesFullscreenWhereTheAppCannotToggleIt)
     const auto menus = ui::buildMenus(web);
 
     ASSERT_EQ(menus.size(), 4u);
-    ASSERT_EQ(menus[0].items.size(), 4u);
+    ASSERT_EQ(menus[0].items.size(), 5u);
     EXPECT_EQ(menus[0].items[0].command.id, AppCommand::TogglePreview);
 }
 
@@ -151,4 +151,7 @@ TEST(MenuModelTest, ViewOffersEveryChartAndChecksTheActiveOne)
     EXPECT_TRUE(bars->separated);
     EXPECT_FALSE(bars->checked);
     EXPECT_TRUE(line->checked);
+    const auto heat = std::ranges::find(menus[0].items, AppCommand::ShowHeatmap, id);
+    ASSERT_NE(heat, menus[0].items.end());
+    EXPECT_FALSE(heat->checked);
 }

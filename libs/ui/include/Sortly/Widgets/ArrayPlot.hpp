@@ -23,6 +23,7 @@ struct ArrayPlotState
 {
     const BarMotion*             motion    = nullptr; // Animated bar positions; nullptr snaps to slots.
     const StateFade*             fade      = nullptr; // Color of each bar; nullptr draws them all idle.
+    float                        sweepSeconds = 0.0f; // Time since the run finished; 0 while it has not.
 };
 
 /// @brief Visual customization for the plot.
@@ -32,13 +33,14 @@ struct ArrayPlotStyle
     ChartView view      = ChartView::Bars;
     double barWidth     = 0.78;  // Relative bar width in (0, 1].
     bool   filledLines  = false; // Cover the area under the line.
+    bool   cellGap      = true;  // Space between the cells of the heatmap.
     int    guideLines   = 5;     // Horizontal background reference lines.
 };
 
 /// @brief Semantic color associated with a sorting operation.
 [[nodiscard]] ImVec4 operationColor(SortOperationType type);
 
-/// @brief Renders the array as bars or as a line, with operation highlights and smooth motion.
+/// @brief Renders the array as bars, a line or a heatmap, with operation highlights and smooth motion.
 void arrayPlot(const char* id, std::span<const SortValue> data, const ArrayPlotState& state,
                const ArrayPlotStyle& style, const ImVec2& size);
 

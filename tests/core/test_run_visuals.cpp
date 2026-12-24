@@ -155,3 +155,13 @@ TEST_F(RunVisualsTest, StopClearsTheColorsAtOnce)
     for (std::size_t slot = 0; slot < 3; ++slot)
         EXPECT_FLOAT_EQ(at(weightsAt(visuals, runs[0], slot), ElementState::Idle), 1.0f) << slot;
 }
+
+TEST(RunVisualTest, TheSweepGlowStartsAtFullStrengthAndFadesOnceItHasPassed)
+{
+    const float halfway = RunVisual::kSweepSeconds * 0.5f + 0.001f;
+    EXPECT_FLOAT_EQ(RunVisual::sweepGlow(halfway, 6, 10), 0.0f);      // Not reached yet.
+    EXPECT_NEAR(RunVisual::sweepGlow(halfway, 5, 10), 1.0f, 0.01f);   // Just reached.
+    EXPECT_GT(RunVisual::sweepGlow(halfway, 3, 10), 0.0f);
+    EXPECT_LT(RunVisual::sweepGlow(halfway, 3, 10), 1.0f);
+    EXPECT_FLOAT_EQ(RunVisual::sweepGlow(10.0f, 9, 10), 0.0f);
+}

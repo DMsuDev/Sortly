@@ -58,6 +58,9 @@ bool applyRunCommand(AppCommand command, RunSettings& settings, RunController& r
         case AppCommand::ShowLines:
             settings.chart.view = ChartView::Lines;
             return true;
+        case AppCommand::ShowHeatmap:
+            settings.chart.view = ChartView::Heatmap;
+            return true;
 
         case AppCommand::None:
         case AppCommand::TogglePreview:

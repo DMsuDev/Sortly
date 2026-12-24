@@ -12,7 +12,7 @@ A theme is a JSON file with a `name`. With `base` it starts from another theme, 
 }
 ```
 
-Load it with **Themes > Import theme...**. [`assets/themes/dark.json`](../assets/themes/dark.json) lists every color.
+Load it with **Themes > Import theme...**. [`assets/themes/dark.json`](../assets/themes/dark.json) lists every color. `heat-low`, `heat-mid` and `heat-high` are the colors of the heatmap, from the smallest value to the largest.
 
 The desktop app keeps a copy, so the theme is there the next time:
 

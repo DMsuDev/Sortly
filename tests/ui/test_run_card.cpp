@@ -54,7 +54,7 @@ protected:
         ImGui::SetNextWindowPos(ImVec2(0.0f, 0.0f));
         ImGui::SetNextWindowSize(ImVec2(600.0f, 500.0f));
         ImGui::Begin("Test");
-        ui::drawRunCard(0, m_Run, nullptr, m_Chart, m_CardSize);
+        ui::drawRunCard(0, m_Run, m_Visual, m_Chart, m_CardSize);
         ImGui::End();
         ImGui::Render();
     }
@@ -90,6 +90,7 @@ protected:
     }
 
     ChartSettings m_Chart;
+    const RunVisual* m_Visual = nullptr;
 
     int drawnVertices()
     {
@@ -190,4 +191,22 @@ TEST_F(RunCardStatsButtonTest, FilledLinesCoverTheAreaUnderTheLine)
 
     m_Chart.filledLines = true;
     EXPECT_GT(drawnVertices(), outline);
+}
+
+TEST_F(RunCardStatsButtonTest, TheHeatmapOutlinesTheElementsInPlay)
+{
+    auto recording     = std::make_shared<SortRecording>();
+    recording->initial = { 4, 1, 3, 2 };
+    recording->operations = { SortOperation{ .type = SortOperationType::Compare, .indexA = 0, .indexB = 1 } };
+    ASSERT_TRUE(m_Run.playback.load(recording));
+
+    RunVisual visual;
+    visual.motion.update(m_Run.playback, 0.0f, 0.0f, false);
+    visual.fade.reset(visual.motion.size());
+    m_Visual     = &visual;
+    m_Chart.view = ChartView::Heatmap;
+    const int idle = drawnVertices();
+
+    visual.fade.update(0, ElementState::Compare, 1.0f, 0.1f, false);
+    EXPECT_GT(drawnVertices(), idle);
 }
