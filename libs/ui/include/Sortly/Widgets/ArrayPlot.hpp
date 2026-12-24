@@ -12,6 +12,7 @@
 #include <span>
 
 namespace Sortly {
+class ArrayReveal;
 class BarMotion;
 class StateFade;
 } // namespace Sortly
@@ -24,6 +25,7 @@ struct ArrayPlotState
     const BarMotion*             motion    = nullptr; // Animated bar positions; nullptr snaps to slots.
     const StateFade*             fade      = nullptr; // Color of each bar; nullptr draws them all idle.
     float                        sweepSeconds = 0.0f; // Time since the run finished; 0 while it has not.
+    const ArrayReveal*           reveal    = nullptr; // While it runs, it is drawn instead of the data.
 };
 
 /// @brief Visual customization for the plot.

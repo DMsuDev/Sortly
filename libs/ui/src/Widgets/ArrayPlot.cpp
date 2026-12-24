@@ -30,6 +30,11 @@ constexpr float kLineWeight  = 2.0f;
 constexpr float kPointRadius = 4.0f;
 constexpr float kFillAlpha   = 0.30f;
 
+// The pointer over the element an ArrayReveal is on. Design pixels.
+constexpr float kMarkerWidth  = 10.0f;
+constexpr float kMarkerHeight = 7.0f;
+constexpr float kMarkerGap    = 3.0f; // Between its tip and the element.
+
 // Heatmap. Design pixels, except the fractions of a cell's side.
 constexpr float kPlotInset    = 6.0f; // Around the cells, like the padding of the other views.
 constexpr float kCellGap      = 2.0f;
@@ -78,16 +83,22 @@ BarBatches& acquireBatches()
 
 using StateColors = std::array<ImVec4, std::tuple_size_v<StateWeights>>;
 
-[[nodiscard]] ImU32 mixColors(const StateColors& colors, const StateWeights& weights)
+// The colors of its states, turned toward the accent color as far as the cursor is on it.
+[[nodiscard]] ImU32 elementColor(const StateColors& colors, const ChartElement& element)
 {
     ImVec4 mixed(0.0f, 0.0f, 0.0f, 0.0f);
-    for (std::size_t i = 0uz; i < weights.size(); ++i)
+    for (std::size_t i = 0uz; i < element.weights.size(); ++i)
     {
-        mixed.x += colors[i].x * weights[i];
-        mixed.y += colors[i].y * weights[i];
-        mixed.z += colors[i].z * weights[i];
-        mixed.w += colors[i].w * weights[i];
+        mixed.x += colors[i].x * element.weights[i];
+        mixed.y += colors[i].y * element.weights[i];
+        mixed.z += colors[i].z * element.weights[i];
+        mixed.w += colors[i].w * element.weights[i];
     }
+    const ImVec4& accent = palette::getColor(palette::Color::Accent);
+    mixed.x = std::lerp(mixed.x, accent.x, element.glow);
+    mixed.y = std::lerp(mixed.y, accent.y, element.glow);
+    mixed.z = std::lerp(mixed.z, accent.z, element.glow);
+    mixed.w = std::lerp(mixed.w, accent.w, element.glow);
     return ImGui::ColorConvertFloat4ToU32(mixed);
 }
 
@@ -111,8 +122,10 @@ void renderBars(std::span<const ChartElement> elements, const ArrayPlotStyle& st
     const StateColors colors  = stateColors(style);
     BarBatches&       batches = acquireBatches();
     for (const ChartElement& element : elements)
-        batches[highlightWeight(element.weights) > kHighlightWeight ? 1 : 0].add(ImVec2(element.x, element.value),
-                                                                                  mixColors(colors, element.weights));
+    {
+        const float highlight = std::max(highlightWeight(element.weights), element.glow);
+        batches[highlight > kHighlightWeight ? 1 : 0].add(ImVec2(element.x, element.value), elementColor(colors, element));
+    }
 
     for (std::size_t i = 0uz; i < batches.size(); ++i)
     {
@@ -149,9 +162,17 @@ void renderBars(std::span<const ChartElement> elements, const ArrayPlotStyle& st
     return { mixed.x / total, mixed.y / total, mixed.z / total, std::min(total, 1.0f) };
 }
 
+// How much of the array the elements of a chart stand for.
+struct ChartSpan
+{
+    std::size_t count = 0; // Size of the whole array, which the elements may be a sample of.
+    std::size_t slots = 0; // Elements drawn once every one has entered.
+    float       shown = 0; // Elements the view spans now, with decimals while one is coming in.
+};
+
 // A grid read like text. Cells never move: on a swap each one blends into its new value.
-// @p count is the size of the whole array, which @p elements may be a sample of, and @p top its maximum.
-void renderHeatmap(std::span<const ChartElement> elements, std::size_t count, float top, float sweepSeconds,
+// @p top is the value the hottest color stands for.
+void renderHeatmap(std::span<const ChartElement> elements, const ChartSpan& span, float top, float sweepSeconds,
                    const ArrayPlotStyle& style, const ImVec2& size)
 {
     const ImVec2 origin = ImGui::GetCursorScreenPos();
@@ -166,13 +187,17 @@ void renderHeatmap(std::span<const ChartElement> elements, std::size_t count, fl
 
     const float    inset = scaled(kPlotInset);
     const ImVec2   area(size.x - inset * 2.0f, size.y - inset * 2.0f);
-    const HeatmapGrid grid = solveHeatmapGrid(elements.size(), area.x, area.y);
+    // Sized for the final array, so cells stay where they are while elements enter; with more of them
+    // than that, the rows get thinner as they leave.
+    const HeatmapGrid grid = solveHeatmapGrid(span.slots, area.x, area.y);
+    const float rows  = std::max(static_cast<float>(grid.rows), span.shown / static_cast<float>(grid.columns));
     const float cellW = area.x / static_cast<float>(grid.columns);
-    const float cellH = area.y / static_cast<float>(grid.rows);
+    const float cellH = area.y / rows;
     const float side  = std::min(cellW, cellH);
     const float gap   = style.cellGap ? std::min(scaled(kCellGap), std::floor(side * kMaxGapShare)) : 0.0f;
     const float line  = std::clamp(std::floor(side * kOutlineShare), 1.0f, std::max(1.0f, scaled(kOutlineWidth)));
 
+    draw->PushClipRect(ImVec2(origin.x + inset, origin.y + inset), ImVec2(end.x - inset, end.y - inset), true);
     for (std::size_t i = 0uz; i < elements.size(); ++i)
     {
         const ChartElement& element = elements[i];
@@ -187,10 +212,12 @@ void renderHeatmap(std::span<const ChartElement> elements, std::size_t count, fl
         const ImU32 fill = ImGui::ColorConvertFloat4ToU32(palette::heatColor(element.value / top));
         draw->AddRectFilled(min, max, fill);
 
-        const ImVec4 outline = outlineColor(element.weights, style,
-                                            sweepSeconds > 0.0f
-                                                ? RunVisual::sweepGlow(sweepSeconds, element.slot, count)
-                                                : element.weights[std::to_underlying(ElementState::Sorted)]);
+        ImVec4 outline = outlineColor(element.weights, style,
+                                      sweepSeconds > 0.0f
+                                          ? RunVisual::sweepGlow(sweepSeconds, element.slot, span.count)
+                                          : element.weights[std::to_underlying(ElementState::Sorted)]);
+        if (element.glow > outline.w)
+            outline = palette::withAlpha(palette::getColor(palette::Color::Accent), element.glow);
         if (outline.w <= 0.0f)
             continue;
 
@@ -203,6 +230,7 @@ void renderHeatmap(std::span<const ChartElement> elements, std::size_t count, fl
         inner(line, palette::getColorU32(palette::Color::Clear, outline.w));
         inner(line + 1.0f, fill);
     }
+    draw->PopClipRect();
 }
 
 // Elements stay in their slot and only their height changes: moving them sideways would knot the line.
@@ -218,11 +246,11 @@ void renderLines(std::span<const ChartElement> elements, const ArrayPlotStyle& s
     for (const ChartElement& element : elements)
     {
         const ImVec2 at(element.x, element.value);
-        const ImU32  color = mixColors(colors, element.weights);
+        const ImU32  color = elementColor(colors, element);
         line.add(at, color);
 
         // A point grows on the highlighted elements and shrinks as their color fades.
-        const float highlight = highlightWeight(element.weights);
+        const float highlight = std::max(highlightWeight(element.weights), element.glow);
         if (highlight > kHighlightWeight)
         {
             points.add(at, color);
@@ -254,6 +282,24 @@ void renderLines(std::span<const ChartElement> elements, const ArrayPlotStyle& s
     ImPlot::PlotScatter("Points", points.x.data(), points.y.data(), static_cast<int>(points.x.size()), dots);
 }
 
+// A pointer over the element the pass is on. Inside a plot.
+void renderCursorMarker(double x, double value)
+{
+    const ImVec2 origin = ImPlot::GetPlotPos();
+    const float  half   = scaled(kMarkerWidth) * 0.5f;
+    const float  right  = std::max(origin.x + half, origin.x + ImPlot::GetPlotSize().x - half);
+    const ImVec2 point  = ImPlot::PlotToPixels(x, value);
+    // An element entering at the edge is only partly in view; its pointer stays whole.
+    const float  at     = std::clamp(point.x, origin.x + half, right);
+    const float  tip    = point.y - scaled(kMarkerGap);
+    const float  base   = tip - scaled(kMarkerHeight);
+
+    ImPlot::PushPlotClipRect();
+    ImPlot::GetPlotDrawList()->AddTriangleFilled(ImVec2(at - half, base), ImVec2(at + half, base), ImVec2(at, tip),
+                                                 palette::getColorU32(palette::Color::Accent));
+    ImPlot::PopPlotClipRect();
+}
+
 } // namespace
 
 ImVec4 operationColor(SortOperationType type)
@@ -275,13 +321,32 @@ void arrayPlot(const char* id, std::span<const SortValue> data, const ArrayPlotS
 {
     // Reused across frames, like the batches.
     static thread_local std::vector<ChartElement> s_elements;
-    collectElements(data, state.motion, state.fade, effectiveDownsample(style.downsample, data.size()),
-                    style.view == ChartView::Bars, s_elements);
-    const SortValue highest = data.empty() ? 1 : std::max<SortValue>(1, *std::ranges::max_element(data));
+    const ArrayReveal* reveal = state.reveal && state.reveal->active() ? state.reveal : nullptr;
+
+    // Sampled for the size it will have, so the factor does not change halfway.
+    const std::size_t count  = reveal ? reveal->size() : data.size();
+    const auto        stride = static_cast<std::size_t>(effectiveDownsample(style.downsample, count));
+    if (reveal)
+        collectElements(*reveal, static_cast<int>(stride), s_elements);
+    else
+        collectElements(data, state.motion, state.fade, static_cast<int>(stride), style.view == ChartView::Bars, s_elements);
+
+    ChartSpan span{ .count = count, .slots = s_elements.size(), .shown = static_cast<float>(s_elements.size()) };
+    if (reveal)
+    {
+        span.slots = (count + stride - 1) / stride;
+        span.shown = std::max(1.0f, reveal->shown() / static_cast<float>(stride));
+    }
+
+    float highest = 1.0f;
+    if (reveal)
+        highest = std::max(highest, reveal->top());
+    else if (!data.empty())
+        highest = std::max(highest, static_cast<float>(*std::ranges::max_element(data)));
 
     if (style.view == ChartView::Heatmap) // Plain rectangles: no axes to set up.
     {
-        renderHeatmap(s_elements, data.size(), static_cast<float>(highest), state.sweepSeconds, style, size);
+        renderHeatmap(s_elements, span, highest, state.sweepSeconds, style, size);
         return;
     }
 
@@ -303,13 +368,18 @@ void arrayPlot(const char* id, std::span<const SortValue> data, const ArrayPlotS
         if (!data.empty())
         {
             const double top = static_cast<double>(highest) * 1.1; // Of every value, so sampling keeps the scale.
-            ImPlot::SetupAxesLimits(-0.5, static_cast<double>(s_elements.size()) - 0.5, 0.0, top, ImPlotCond_Always);
+            ImPlot::SetupAxesLimits(-0.5, static_cast<double>(span.shown) - 0.5, 0.0, top, ImPlotCond_Always);
             ImPlot::SetupAxisTicks(ImAxis_Y1, 0.0, top, style.guideLines);
             switch (style.view)
             {
                 case ChartView::Bars:  renderBars(s_elements, style); break;
                 case ChartView::Lines: renderLines(s_elements, style); break;
                 case ChartView::Heatmap: break;
+            }
+            if (const auto cursor = reveal ? reveal->cursor() : std::nullopt)
+            {
+                const std::size_t drawn = std::min(*cursor / stride, s_elements.size() - 1); // Its group's element.
+                renderCursorMarker(static_cast<double>(drawn), static_cast<double>(s_elements[drawn].value));
             }
         }
 

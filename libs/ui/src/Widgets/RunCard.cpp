@@ -336,6 +336,7 @@ void drawBody(const Run& run, const RunVisual* visual, const ChartSettings& char
         .motion = visual ? &visual->motion : nullptr,
         .fade   = visual ? &visual->fade : nullptr,
         .sweepSeconds = visual ? visual->sweepSeconds : 0.0f,
+        .reveal = visual ? &visual->reveal : nullptr,
     };
 
     arrayPlot("##Plot", run.currentData(), plotState,

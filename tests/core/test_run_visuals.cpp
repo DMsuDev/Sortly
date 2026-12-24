@@ -165,3 +165,71 @@ TEST(RunVisualTest, TheSweepGlowStartsAtFullStrengthAndFadesOnceItHasPassed)
     EXPECT_LT(RunVisual::sweepGlow(halfway, 3, 10), 1.0f);
     EXPECT_FLOAT_EQ(RunVisual::sweepGlow(10.0f, 9, 10), 0.0f);
 }
+
+namespace {
+
+std::vector<Sortly::Run> oneRun(SessionManager& sessions, std::uint32_t seed)
+{
+    sessions.setSeed(seed);
+    std::vector<Sortly::Run> runs(1);
+    runs[0].session = sessions.createSession(SortAlgorithmType::BubbleSort, DataSetConfig{ .count = 32 }).session;
+    return runs;
+}
+
+} // namespace
+
+TEST_F(RunVisualsTest, ACardAppearsAndThenPassesFromWhatItShowedToTheNewData)
+{
+    SessionManager sessions;
+    auto runs = oneRun(sessions, 1);
+
+    RunVisuals visuals;
+    visuals.update(runs, 0.0f, kStepMs, true); // Still computing: the pass does not wait for the timeline.
+    const RunVisual* visual = visuals.visualFor(runs[0]);
+    ASSERT_NE(visual, nullptr);
+    ASSERT_TRUE(visual->reveal.active());
+    EXPECT_FLOAT_EQ(visual->reveal.shown(), 1.0f);
+
+    visuals.update(runs, 10.0f, kStepMs, true);
+    const std::vector<SortValue> before(runs[0].currentData().begin(), runs[0].currentData().end());
+
+    runs = oneRun(sessions, 2);
+    visuals.update(runs, 0.0f, kStepMs, true);
+    visual = visuals.visualFor(runs[0]);
+    ASSERT_TRUE(visual->reveal.active());
+    EXPECT_FLOAT_EQ(visual->reveal.shown(), 32.0f);
+    for (std::size_t slot = 0; slot < before.size(); ++slot)
+        EXPECT_FLOAT_EQ(visual->reveal.value(slot), static_cast<float>(before[slot])) << slot;
+}
+
+TEST_F(RunVisualsTest, TheSameDataInANewSessionDoesNotAnimate)
+{
+    SessionManager sessions;
+    auto runs = oneRun(sessions, 1);
+
+    RunVisuals visuals;
+    visuals.update(runs, 10.0f, kStepMs, true);
+    runs = oneRun(sessions, 1); // Another algorithm over the same data.
+    visuals.update(runs, 0.0f, kStepMs, true);
+
+    EXPECT_FALSE(visuals.visualFor(runs[0])->reveal.active());
+}
+
+TEST_F(RunVisualsTest, PlayingOrTurningAnimationsOffEndsThePass)
+{
+    SessionManager sessions;
+    std::vector<Sortly::Run> runs(1);
+    loadSwapRun(sessions, runs);
+
+    RunVisuals still;
+    still.update(runs, 0.0f, kStepMs, false);
+    EXPECT_FALSE(still.visualFor(runs[0])->reveal.active());
+
+    RunVisuals visuals;
+    visuals.update(runs, 0.0f, kStepMs, true);
+    ASSERT_TRUE(visuals.visualFor(runs[0])->reveal.active());
+
+    runs[0].playback.stepForward();
+    visuals.update(runs, 0.0f, kStepMs, true);
+    EXPECT_FALSE(visuals.visualFor(runs[0])->reveal.active());
+}

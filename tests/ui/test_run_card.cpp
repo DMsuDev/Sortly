@@ -235,3 +235,19 @@ TEST_F(RunCardStatsButtonTest, ACountThatDoesNotFitIsShortenedAndATimeNeverIs)
     EXPECT_EQ(ui::fittedMetric(stats, Metric::ComputeTime, 1.0f), "240.14");
     ImGui::EndFrame();
 }
+
+TEST_F(RunCardStatsButtonTest, ACardThatIsAppearingDrawsWhatHasEnteredSoFar)
+{
+    RunVisual appearing;
+    appearing.reveal.start({}, std::vector<float>(16, 1.0f));
+
+    for (const ChartView view : { ChartView::Bars, ChartView::Heatmap })
+    {
+        m_Chart.view = view;
+        m_Visual     = nullptr;
+        const int full = drawnVertices();
+
+        m_Visual = &appearing;
+        EXPECT_LT(drawnVertices(), full) << static_cast<int>(view);
+    }
+}

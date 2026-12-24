@@ -3,6 +3,7 @@
 
 #pragma once
 
+#include "Sortly/Animation/ArrayReveal.hpp"
 #include "Sortly/Animation/BarMotion.hpp"
 #include "Sortly/Animation/StateFade.hpp"
 #include "Sortly/Model/Run.hpp"
@@ -12,6 +13,7 @@
 #include <cstdint>
 #include <span>
 #include <unordered_map>
+#include <vector>
 
 namespace Sortly {
 
@@ -21,6 +23,7 @@ struct RunVisual
     static constexpr float kSweepSeconds = 0.9f; // Total time to paint every bar green, left to right.
     static constexpr float kGlowSeconds  = 0.4f; // How long the sorted flash of one element lasts.
 
+    ArrayReveal reveal; // The pass from what the card showed before to the data of this run.
     BarMotion motion;
     StateFade fade;
     float sweepSeconds = 0.0f; // Time since the playback finished; 0 while it has not.
@@ -44,20 +47,21 @@ struct RunVisual
 };
 
 /// @brief The animation state of every run, keyed by session. A new run gets new sessions, so no
-/// stale bar identity can survive a restart.
+/// stale bar identity can survive a restart. Only what each card last showed carries over.
 class RunVisuals
 {
 public:
-    /// @brief Advances the animation of every ready run and forgets the ones whose session is gone.
+    /// @brief Advances the animation of every run and forgets the ones whose session is gone.
     /// @param stepDelayMs Time between playback steps; the bars' easing follows it.
-    /// @param smooth      false = bars jump straight to their target.
+    /// @param smooth      false = everything jumps straight to its target.
     void update(std::span<const Run> runs, float deltaTime, float stepDelayMs, bool smooth);
 
-    /// @return The visual state of @p run, or nullptr if it has none yet (not ready).
+    /// @return The visual state of @p run, or nullptr if it has none (no session).
     [[nodiscard]] const RunVisual* visualFor(const Run& run) const;
 
 private:
     std::unordered_map<std::uint32_t, RunVisual> m_Visuals;
+    std::vector<std::vector<float>>              m_Shown; // Per card, what it showed on the last frame.
 };
 
 } // namespace Sortly

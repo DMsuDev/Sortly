@@ -4,6 +4,7 @@
 #include "Sortly/Animation/ChartElements.hpp"
 
 #include <algorithm>
+#include <cmath>
 #include <utility>
 
 namespace Sortly {
@@ -107,6 +108,24 @@ void collectElements(std::span<const SortValue> data, const BarMotion* motion, c
         if (fade)
             element.weights = stride == 1 ? fade->weights(motion->owner(slot))
                                           : groupWeights(*motion, *fade, first, last, slot);
+        out.push_back(element);
+    }
+}
+
+void collectElements(const ArrayReveal& reveal, int step, std::vector<ChartElement>& out)
+{
+    const auto stride = static_cast<std::size_t>(std::max(step, 1));
+    const auto shown  = static_cast<std::size_t>(std::ceil(reveal.shown()));
+
+    out.clear();
+    for (std::size_t first = 0; first < shown; first += stride)
+    {
+        ChartElement element{ .slot  = first,
+                              .x     = static_cast<float>(out.size()),
+                              .value = reveal.value(first),
+                              .weights = { 1.0f }, };
+        for (std::size_t slot = first; slot < std::min(first + stride, shown); ++slot)
+            element.glow = std::max(element.glow, reveal.glow(slot));
         out.push_back(element);
     }
 }

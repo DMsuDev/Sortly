@@ -3,6 +3,7 @@
 
 #pragma once
 
+#include "Sortly/Animation/ArrayReveal.hpp"
 #include "Sortly/Animation/BarMotion.hpp"
 #include "Sortly/Animation/StateFade.hpp"
 #include "Sortly/SortTypes.hpp"
@@ -31,6 +32,7 @@ struct ChartElement
     float        x     = 0.0f; ///< Among the drawn ones: 0, 1, 2... and in between while a bar slides.
     float        value = 0.0f;
     StateWeights weights{};
+    float        glow  = 0.0f; ///< How much of the cursor of an ArrayReveal is on it.
 };
 
 /// @brief Fills @p out with one of every @p step elements: the one of the group the algorithm used last,
@@ -41,5 +43,9 @@ struct ChartElement
 /// @param slide  Elements follow their bar sideways. Only used with a step of 1.
 void collectElements(std::span<const SortValue> data, const BarMotion* motion, const StateFade* fade,
                      int step, bool slide, std::vector<ChartElement>& out);
+
+/// @brief The same for the elements a pass has on screen: the first of every group, lit by whichever
+/// member is closest to the cursor.
+void collectElements(const ArrayReveal& reveal, int step, std::vector<ChartElement>& out);
 
 } // namespace Sortly

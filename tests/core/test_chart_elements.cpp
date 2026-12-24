@@ -158,3 +158,23 @@ TEST_F(ChartElementsTest, AGroupShowsTheElementTheAlgorithmTouchedLast)
     collect(4, false);
     EXPECT_EQ(m_Out[1].slot, 4u);
 }
+
+TEST(RevealElementsTest, DrawsWhatHasEnteredAndLightsTheGroupUnderTheCursor)
+{
+    ArrayReveal reveal;
+    reveal.start({}, std::vector<float>(64, 10.0f));
+    reveal.update(revealSeconds(64) * 0.25f);
+    const std::size_t at = reveal.cursor().value();
+    ASSERT_NE(at % 4, 0u); // Under the cursor, but not the element drawn for its group.
+
+    std::vector<ChartElement> out;
+    collectElements(reveal, 4, out);
+
+    ASSERT_EQ(out.size(), at / 4 + 1);
+    EXPECT_EQ(out.back().slot, at / 4 * 4);
+    EXPECT_FLOAT_EQ(out.back().x, static_cast<float>(at / 4));
+    EXPECT_FLOAT_EQ(out.back().weights[kIdle], 1.0f);
+    EXPECT_GE(out.back().glow, reveal.glow(at));
+    EXPECT_FLOAT_EQ(out.front().value, 10.0f);
+    EXPECT_FLOAT_EQ(out.front().glow, 0.0f);
+}
