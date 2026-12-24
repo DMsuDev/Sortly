@@ -5,7 +5,7 @@
 
 #include <gtest/gtest.h>
 
-#include <numeric>
+#include <algorithm>
 #include <vector>
 
 using namespace Sortly;
@@ -15,7 +15,7 @@ namespace {
 std::vector<float> ascending(std::size_t count)
 {
     std::vector<float> values(count);
-    std::iota(values.begin(), values.end(), 1.0f);
+    std::ranges::generate(values, [next = 0.0f] mutable { return ++next; });
     return values;
 }
 
@@ -66,7 +66,7 @@ TEST(ArrayRevealTest, AnElementGrowsFromTheBaseAndItsGlowTrailsTheCursor)
     reveal.start({}, std::vector<float>(64, 10.0f));
     reveal.update(revealSeconds(64) * 0.25f);
 
-    const std::size_t at = reveal.cursor().value();
+    const std::size_t at = reveal.cursor().value_or(0);
     EXPECT_LT(reveal.value(at), 10.0f);
     EXPECT_GT(reveal.glow(at), 0.5f);
     EXPECT_GT(reveal.glow(at - 1), 0.0f);

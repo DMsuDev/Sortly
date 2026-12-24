@@ -120,7 +120,7 @@ TEST_F(RunVisualsTest, SteppingBackRestoresThePreviousColors)
     runs[0].playback.stepForward();
     settle(visuals, runs);
     const std::vector<StateWeights> before = { weightsAt(visuals, runs[0], 0), weightsAt(visuals, runs[0], 1),
-                                               weightsAt(visuals, runs[0], 2) };
+                                               weightsAt(visuals, runs[0], 2), };
     ASSERT_GT(at(before[0], ElementState::Write), 0.99f);
 
     runs[0].playback.stepForward();
