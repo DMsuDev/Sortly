@@ -98,7 +98,8 @@ private:
     void applyScale(float scale) noexcept;
 
     std::unique_ptr<GLFWwindow, Deleter> m_Handle;
-    bool m_OsFrame = false;
+    bool m_OsFrame     = false; // The system draws the title bar and the borders.
+    bool m_CanPosition = true;  // False on Wayland.
 
     // Scale
     float m_UiScale         = 1.0f;

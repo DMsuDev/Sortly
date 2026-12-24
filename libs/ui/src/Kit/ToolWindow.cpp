@@ -115,7 +115,10 @@ ToolWindow::ToolWindow(const char* title, bool& open, ImVec2 designSize, UiState
     if (!m_Visible)
         return;
 
-    drawHeader(title, open, state);
+    // Where the system frames a window of its own, its bar already has the title and the buttons.
+    const ImGuiViewport* viewport = ImGui::GetWindowViewport();
+    if (viewport == main || (viewport->Flags & ImGuiViewportFlags_NoDecoration) != 0)
+        drawHeader(title, open, state);
 
     // The content scrolls under the header, never with it.
     const ScopedColor clear(ImGuiCol_ChildBg, ImVec4(0.0f, 0.0f, 0.0f, 0.0f));

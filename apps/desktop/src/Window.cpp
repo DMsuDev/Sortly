@@ -111,9 +111,9 @@ Rect initialFrame(int width, int height, float scale, const Rect& area)
 }
 
 // Monitor showing most of the window; the primary one as a fallback.
-GLFWmonitor* monitorOf(GLFWwindow* window, bool osFrame)
+GLFWmonitor* monitorOf(GLFWwindow* window, bool canPosition)
 {
-    if (osFrame)
+    if (!canPosition)
         return glfwGetPrimaryMonitor(); // Wayland reports no window position (and logs errors if asked).
 
     int wx = 0, wy = 0, ww = 0, wh = 0;
@@ -231,8 +231,14 @@ bool Window::create(int width, int height, const char* title, int minWidth, int 
 
     // Wayland cannot move or resize windows from code, so there the OS keeps its frame.
 #if GLFW_VERSION_MAJOR > 3 || (GLFW_VERSION_MAJOR == 3 && GLFW_VERSION_MINOR >= 4)
-    m_OsFrame = glfwGetPlatform() == GLFW_PLATFORM_WAYLAND;
+    m_CanPosition = glfwGetPlatform() != GLFW_PLATFORM_WAYLAND;
 #endif
+#if defined(SORTLY_NATIVE_FRAME)
+    constexpr bool kNativeFrame = true;
+#else
+    constexpr bool kNativeFrame = false;
+#endif
+    m_OsFrame = kNativeFrame || !m_CanPosition;
 
     glfwWindowHint(GLFW_CONTEXT_VERSION_MAJOR, 3);
     glfwWindowHint(GLFW_CONTEXT_VERSION_MINOR, 3);
@@ -327,6 +333,7 @@ void Window::destroy() noexcept
     glfwTerminate(); // This class owns GLFW's lifetime. No-op if it was not initialized.
 
     m_OsFrame         = false;
+    m_CanPosition     = true;
     m_UiScale         = 1.0f;
     m_DesignMinWidth  = 1;
     m_DesignMinHeight = 1;
@@ -355,7 +362,7 @@ void Window::pollEvents() noexcept
     // Remember the last normal geometry, to restore it after fullscreen.
     if (!isMaximized() && !isFullscreen() && !isMinimized())
     {
-        if (!m_OsFrame)
+        if (m_CanPosition)
             glfwGetWindowPos(window, &m_Windowed.x, &m_Windowed.y);
         glfwGetWindowSize(window, &m_Windowed.width, &m_Windowed.height);
     }
@@ -368,7 +375,7 @@ void Window::pollEvents() noexcept
 
     m_ScaleDirty = false;
 
-    const Rect  area  = workAreaOf(monitorOf(window, m_OsFrame));
+    const Rect  area  = workAreaOf(monitorOf(window, m_CanPosition));
     const float scale = fitScale(queryUiScale(window), m_DesignMinWidth, m_DesignMinHeight, area);
     if (std::abs(scale - m_UiScale) <= kScaleEpsilon)
         return;
@@ -379,18 +386,24 @@ void Window::pollEvents() noexcept
     m_ScaleChanged = true;
 
     // The OS keeps maximized and fullscreen windows on their screen.
-    if (m_OsFrame || !area.valid() || isMaximized() || isFullscreen())
+    if (!m_CanPosition || !area.valid() || isMaximized() || isFullscreen())
         return;
+
+    // A frame of the OS takes room around the window, which has to stay on screen too.
+    int left = 0, top = 0, right = 0, bottom = 0;
+    glfwGetWindowFrameSize(window, &left, &top, &right, &bottom);
+    const Rect inner{ .x = area.x + left, .y = area.y + top,
+                      .width = area.width - left - right, .height = area.height - top - bottom, };
 
     // Same proportions on the new scale, never bigger than the monitor allows, and fully inside it.
     Rect r;
     glfwGetWindowPos(window, &r.x, &r.y);
     glfwGetWindowSize(window, &r.width, &r.height);
 
-    r.width  = std::max(m_MinWidth,  std::min(scaled(r.width,  ratio), areaLimit(area.width)));
-    r.height = std::max(m_MinHeight, std::min(scaled(r.height, ratio), areaLimit(area.height)));
-    r.x      = std::max(area.x, std::min(r.x, area.x + area.width  - r.width));
-    r.y      = std::max(area.y, std::min(r.y, area.y + area.height - r.height));
+    r.width  = std::max(m_MinWidth,  std::min(scaled(r.width,  ratio), areaLimit(inner.width)));
+    r.height = std::max(m_MinHeight, std::min(scaled(r.height, ratio), areaLimit(inner.height)));
+    r.x      = std::max(inner.x, std::min(r.x, inner.x + inner.width  - r.width));
+    r.y      = std::max(inner.y, std::min(r.y, inner.y + inner.height - r.height));
     place(window, r);
 }
 
@@ -484,17 +497,23 @@ void Window::toggleFullscreen() noexcept
                         m_Windowed.width, m_Windowed.height, m_Windowed.x, m_Windowed.y);
 
         if (std::exchange(m_Borderless, false))
+        {
+            if (m_OsFrame)
+                glfwSetWindowAttrib(window, GLFW_DECORATED, GLFW_TRUE);
             place(window, m_Windowed);
+        }
         else
+        {
             glfwSetWindowMonitor(window, nullptr, m_Windowed.x, m_Windowed.y,
                                  m_Windowed.width, m_Windowed.height, GLFW_DONT_CARE);
+        }
 
         if (m_WasMaximized)
             glfwMaximizeWindow(window);
         return;
     }
 
-    GLFWmonitor*       monitor = monitorOf(window, m_OsFrame);
+    GLFWmonitor*       monitor = monitorOf(window, m_CanPosition);
     const GLFWvidmode* mode    = monitor ? glfwGetVideoMode(monitor) : nullptr;
     if (!mode)
         return;
@@ -520,7 +539,7 @@ void Window::toggleFullscreen() noexcept
 
     // A Linux window manager treats a window moved to cover the screen as any other: it may keep its gaps
     // or ignore the position, and Wayland has none to set. Native fullscreen with the current mode switches nothing.
-    if (kAskWindowManager || m_OsFrame)
+    if (kAskWindowManager || !m_CanPosition)
     {
         glfwSetWindowMonitor(window, monitor, screen.x, screen.y, screen.width, screen.height, mode->refreshRate);
         return;
@@ -529,6 +548,8 @@ void Window::toggleFullscreen() noexcept
     m_Borderless = true; // Mark fullscreen first so pollEvents() doesn't overwrite our saved window size.
     if (m_WasMaximized)
         glfwRestoreWindow(window);
+    if (m_OsFrame)
+        glfwSetWindowAttrib(window, GLFW_DECORATED, GLFW_FALSE); // Or its title bar stays on screen.
 
     place(window, screen);
 }

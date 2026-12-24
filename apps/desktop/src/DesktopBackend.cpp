@@ -75,6 +75,7 @@ bool init(int width, int height, const char* title, int minWidth, int minHeight)
         .glslVersion     = "#version 330",
         // Wayland lets no app place its windows, so there they stay inside the main one.
         .windowsCanLeave = glfwGetPlatform() != GLFW_PLATFORM_WAYLAND,
+        .systemFrames    = s_window.hasOsFrame(),
         .onWindowCreated = setAppIcon,
     };
     if (!s_gui.init(s_window.handle(), gui))

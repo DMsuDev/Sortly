@@ -12,6 +12,7 @@ struct ImGuiBackendOptions
 {
     const char* glslVersion     = nullptr;            ///< For example "#version 330"; nullptr lets ImGui pick.
     bool        windowsCanLeave = false;              ///< Windows may move outside the main one.
+    bool        systemFrames    = false;              ///< Those that leave get the system's title bar.
     void (*onWindowCreated)(GLFWwindow*) = nullptr;   ///< Called for each window outside the main one.
 };
 

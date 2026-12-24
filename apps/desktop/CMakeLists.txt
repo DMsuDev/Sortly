@@ -52,6 +52,11 @@ target_include_directories(SortlyDesktop
     "${CMAKE_CURRENT_SOURCE_DIR}/include"
     "${_gen_dir}")
 
+# Wayland uses the system's frame either way.
+if(SORTLY_NATIVE_FRAME)
+  target_compile_definitions(SortlyDesktop PRIVATE SORTLY_NATIVE_FRAME)
+endif()
+
 target_link_libraries(SortlyDesktop
   PRIVATE
     Sortly::Ui

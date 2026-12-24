@@ -351,7 +351,7 @@ void drawViewSelector(UiContext& ctx, const char* ViewOption::*label, float cent
 
 // =============================================================================
 //  Window controls: [Fullscreen] | [minimize] [maximize] [close]
-//  With an OS frame (Wayland) only the fullscreen pill is drawn.
+//  With an OS frame only the fullscreen pill is drawn.
 // =============================================================================
 
 [[nodiscard]] bool frameButton(const char* id, const char* tooltip, const char* icon,

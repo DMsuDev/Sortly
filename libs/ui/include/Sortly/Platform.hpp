@@ -38,7 +38,7 @@ namespace Sortly::Platform {
     /// @brief True when the platform supports toggling fullscreen from the UI (false on Web).
     [[nodiscard]] bool canToggleFullscreen() noexcept;
 
-    /// @brief True when the OS or browser manages the window frame (Wayland, Web).
+    /// @brief True when the OS or browser manages the window frame (Wayland, Web, SORTLY_NATIVE_FRAME).
     [[nodiscard]] bool hasNativeFrame() noexcept;
 
     /// @brief True while the pointer is on a border that resizes the window.
