@@ -60,7 +60,7 @@ public:
     void requestClose() noexcept;
     void minimize() noexcept;
     void toggleMaximize() noexcept;
-    void toggleFullscreen() noexcept; // Borderless: covers the monitor, no video mode switch.
+    void toggleFullscreen() noexcept; // No video mode switch. Native on Linux, a borderless window elsewhere.
 
     /// @brief Starts moving the window with the mouse. Call on the click; ignored if a resize is
     /// active, the window is maximized/fullscreen or the OS owns the frame.

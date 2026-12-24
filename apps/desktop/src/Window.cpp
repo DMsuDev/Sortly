@@ -512,9 +512,16 @@ void Window::toggleFullscreen() noexcept
     VIGIL_LOG_DEBUG("Entering fullscreen -> {}x{} at ({}, {})",
                     screen.width, screen.height, screen.x, screen.y);
 
-    if (m_OsFrame)
+#if defined(OS_LINUX)
+    constexpr bool kAskWindowManager = true;
+#else
+    constexpr bool kAskWindowManager = false;
+#endif
+
+    // A Linux window manager treats a window moved to cover the screen as any other: it may keep its gaps
+    // or ignore the position, and Wayland has none to set. Native fullscreen with the current mode switches nothing.
+    if (kAskWindowManager || m_OsFrame)
     {
-        // Wayland cannot position windows: the compositor's fullscreen with the current mode switches nothing.
         glfwSetWindowMonitor(window, monitor, screen.x, screen.y, screen.width, screen.height, mode->refreshRate);
         return;
     }
