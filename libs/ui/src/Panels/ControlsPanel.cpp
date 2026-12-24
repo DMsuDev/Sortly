@@ -66,6 +66,13 @@ void sectionSeparator(const SettingsSpacing& spacing)
     ImGui::Dummy(ImVec2(0.0f, spacing.padding));
 }
 
+/// The value of a slider goes beside its title, where the grab cannot cover it.
+void sliderValue(const std::string& text)
+{
+    const ui::ScopedFont font(ui::fonts::Label);
+    ui::rightAlignedOnLine(text, ui::palette::getColor(ui::palette::Color::TextBright));
+}
+
 /// @return True if the selection changed.
 bool drawAlgorithmList(RunSettings& settings, const SettingsSpacing& spacing)
 {
@@ -120,9 +127,12 @@ bool drawArraySettings(RunSettings& settings, UiState& state)
     bool changed = false;
 
     ImGui::TextUnformatted("Array size");
+    sliderValue(std::format("{} values", settings.elementCount));
     ImGui::SetNextItemWidth(-1.0f);
+    // Logarithmic: on a straight scale the small arrays would share the first few pixels.
     ImGui::SliderInt("##Elements", &settings.elementCount,
-                     RunSettings::kMinElements, RunSettings::kMaxElements, "%d values");
+                     RunSettings::kMinElements, RunSettings::kMaxElements, "",
+                     ImGuiSliderFlags_AlwaysClamp | ImGuiSliderFlags_Logarithmic);
     // Rebuilding while the slider is dragged would restart every algorithm on each frame.
     if (ImGui::IsItemDeactivatedAfterEdit())
         changed = true;
@@ -139,11 +149,12 @@ bool drawArraySettings(RunSettings& settings, UiState& state)
 void drawSpeed(RunSettings& settings)
 {
     ui::sectionLabel(ICON_GAUGE, "ANIMATION SPEED");
+    sliderValue(std::format("{}", settings.speed));
     ImGui::Spacing();
 
     ImGui::SetNextItemWidth(-1.0f);
     // AlwaysClamp: a value typed with Ctrl+click stays in range too.
-    ImGui::SliderInt("##Speed", &settings.speed, RunSettings::kMinSpeed, RunSettings::kMaxSpeed, "%d",
+    ImGui::SliderInt("##Speed", &settings.speed, RunSettings::kMinSpeed, RunSettings::kMaxSpeed, "",
                      ImGuiSliderFlags_AlwaysClamp);
 
     ImGui::PushFont(ui::fonts::Label);
