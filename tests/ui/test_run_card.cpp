@@ -54,7 +54,7 @@ protected:
         ImGui::SetNextWindowPos(ImVec2(0.0f, 0.0f));
         ImGui::SetNextWindowSize(ImVec2(600.0f, 500.0f));
         ImGui::Begin("Test");
-        ui::drawRunCard(0, m_Run, nullptr, kCardSize);
+        ui::drawRunCard(0, m_Run, nullptr, m_CardSize);
         ImGui::End();
         ImGui::Render();
     }
@@ -99,6 +99,16 @@ protected:
         return false;
     }
 
+    /// Points at the right end of the card's title row, where its state is.
+    void pointAtState()
+    {
+        frame();
+        moveTo(ImVec2(ImGui::GetStyle().WindowPadding.x + m_CardSize.x - 19.0f, 47.0f));
+        for (int i = 0; i < 60; ++i) // The tooltip waits a short delay before it appears.
+            frame();
+    }
+
+    ImVec2         m_CardSize = kCardSize;
     SessionManager m_Sessions;
     Sortly::Run    m_Run;
 };
@@ -120,6 +130,19 @@ TEST(RunCardTest, AShortCardPutsItsStatisticsBehindAButton)
 {
     // The column would be cut before its last row.
     EXPECT_FALSE(statsFitBeside(ImVec2(500.0f, 180.0f)));
+}
+
+TEST_F(RunCardStatsButtonTest, AStateThatDoesNotFitBesideTheTitleBecomesADotWithATooltip)
+{
+    m_CardSize.x = 170.0f;
+    pointAtState();
+    EXPECT_TRUE(tooltipShown());
+}
+
+TEST_F(RunCardStatsButtonTest, AStateThatFitsIsWrittenOutAndNeedsNoTooltip)
+{
+    pointAtState();
+    EXPECT_FALSE(tooltipShown());
 }
 
 TEST_F(RunCardStatsButtonTest, HoveringShowsTheStatisticsUntilThePointerLeaves)

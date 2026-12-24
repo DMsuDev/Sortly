@@ -41,6 +41,8 @@ constexpr float kStatsButtonHeight = 20.0f;
 constexpr float kStatsPopupWidth   = 200.0f;
 constexpr float kStatsButtonWidth  = 62.0f;
 constexpr float kMinTextGap        = 8.0f;
+constexpr float kTitleMark         = 10.0f; // Square before the title, and the state when it is a dot.
+constexpr float kTitleGap          = 8.0f;  // Between the square and the title.
 
 struct StateTag
 {
@@ -113,18 +115,36 @@ void drawStatRow(const char* label, std::string_view value)
     rightAlignedOnLine(value, palette::getColor(palette::Color::TextBright));
 }
 
+/// The state without its name, for a card too narrow for the pill.
+void drawStateDot(const StateTag& state, float height)
+{
+    const float  size = scaled(kTitleMark);
+    const ImVec2 pos  = ImGui::GetCursorScreenPos();
+    ImGui::Dummy(ImVec2(size, height));
+    ImGui::GetWindowDrawList()->AddCircleFilled(ImVec2(pos.x + size * 0.5f, pos.y + height * 0.5f), size * 0.5f,
+                                                toU32(state.color));
+    if (ImGui::IsItemHovered())
+        setTooltip("%s", state.label);
+}
+
 void drawHeader(std::size_t slot, const Run& run, const RunVisual* visual, const ImVec4& color)
 {
     const StateTag state = stateOf(run, visual);
+    const float    pillW = pillWidth(state.label);
 
-    char title[64];
-    const auto [out, _] = std::format_to_n(title, sizeof(title) - 1, "{}. {}", slot + 1, sortrace::toString(run.type));
-    *out = '\0';
+    std::string title = std::format("{}. {}", slot + 1, sortrace::toString(run.type));
+    float titleHeight = 0.0f;
+    bool  pillFits    = true;
 
     {
         const ScopedFont font(fonts::Heading);
-        const float  titleHeight = ImGui::GetTextLineHeight();
-        const float  dot         = scaled(10.0f);
+        titleHeight = ImGui::GetTextLineHeight();
+        pillFits    = scaled(kTitleMark + kTitleGap + kMinTextGap) + ImGui::CalcTextSize(title.c_str()).x + pillW
+                      <= ImGui::GetContentRegionAvail().x;
+        if (!pillFits) // The square already has the color of the slot; its number is the first thing to go.
+            title = sortrace::toString(run.type);
+
+        const float  dot         = scaled(kTitleMark);
         const ImVec2 pos         = ImGui::GetCursorScreenPos();
 
         ImGui::GetWindowDrawList()->AddRectFilled(
@@ -132,12 +152,15 @@ void drawHeader(std::size_t slot, const Run& run, const RunVisual* visual, const
             ImVec2(pos.x + dot, pos.y + (titleHeight + dot) * 0.5f),
             toU32(color), scaled(2.0f));
 
-        ImGui::SetCursorPosX(ImGui::GetCursorPosX() + dot + scaled(8.0f));
-        ImGui::TextUnformatted(title);
+        ImGui::SetCursorPosX(ImGui::GetCursorPosX() + dot + scaled(kTitleGap));
+        ImGui::TextUnformatted(title.c_str());
     }
 
-    ImGui::SameLine(ImGui::GetContentRegionMax().x - pillWidth(state.label));
-    pill(state.label, state.color);
+    ImGui::SameLine(ImGui::GetContentRegionMax().x - (pillFits ? pillW : scaled(kTitleMark)));
+    if (pillFits)
+        pill(state.label, state.color);
+    else
+        drawStateDot(state, titleHeight);
 }
 
 // ---------------------------------------------------------------------------
@@ -261,6 +284,13 @@ void drawFooter(const Run& run, const ImVec4& color, bool compact)
     }
 
     const ScopedFont font(fonts::Label);
+
+    // Beside the button, the step counts go before anything overlaps.
+    if (compact && ready && ImGui::CalcTextSize(caption).x + scaled(kMinTextGap + kStatsButtonWidth) > ImGui::GetContentRegionAvail().x)
+    {
+        const auto [out, _] = std::format_to_n(caption, sizeof(caption) - 1, "{:.0f}%", static_cast<double>(progress) * 100.0);
+        *out = '\0';
+    }
     ImGui::TextColored(palette::getColor(palette::Color::Muted), "%s", caption);
 
     if (compact)
