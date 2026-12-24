@@ -31,7 +31,7 @@ namespace {
 
 namespace palette = ui::palette;
 
-void drawHeader(const RunController& run, ChartSettings& chart)
+void drawHeader(const RunController& run, RunSettings& settings)
 {
     const auto runs = run.runs();
     const bool compare = runs.size() > 1;
@@ -50,7 +50,7 @@ void drawHeader(const RunController& run, ChartSettings& chart)
     const bool  labelled = ImGui::GetCursorPosX() + ui::chartControlsWidth(true) <= right;
     ImGui::SetCursorPosX(right - ui::chartControlsWidth(labelled));
     ImGui::SetCursorPosY(ImGui::GetCursorPosY() - (ui::compactButtonHeight() - titleHeight) * 0.5f);
-    ui::drawChartControls(chart, labelled);
+    ui::drawChartControls(settings.chart, settings.elementCount, labelled);
 
     std::size_t dataAmount = 0;
     for (const Run& entry : runs)
@@ -245,7 +245,7 @@ bool drawToolbar(UiContext& ctx)
     {
         const ImVec2 row = ImGui::GetCursorScreenPos();
         ImGui::SetCursorScreenPos(ImVec2(row.x + (avail - controls) * 0.5f, row.y));
-        ui::drawChartControls(ctx.settings.chart, labelled);
+        ui::drawChartControls(ctx.settings.chart, ctx.settings.elementCount, labelled);
         ImGui::SetCursorScreenPos(ImVec2(row.x, ImGui::GetCursorScreenPos().y));
     }
 
@@ -270,7 +270,7 @@ bool drawToolbar(UiContext& ctx)
     if (inRow)
     {
         ImGui::SetCursorScreenPos(ImVec2(start.x + avail - controls, top));
-        ui::drawChartControls(ctx.settings.chart, labelled);
+        ui::drawChartControls(ctx.settings.chart, ctx.settings.elementCount, labelled);
     }
     ImGui::SetCursorScreenPos(ImVec2(start.x, shared ? bottom : after));
     ImGui::Spacing();
@@ -293,7 +293,7 @@ void VisualizationPanel::draw(UiContext& ctx)
 
     if (!focused)
     {
-        drawHeader(ctx.run, ctx.settings.chart);
+        drawHeader(ctx.run, ctx.settings);
         ImGui::Spacing();
     }
 

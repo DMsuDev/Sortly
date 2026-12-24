@@ -331,7 +331,8 @@ void drawBody(const Run& run, const RunVisual* visual, const ChartSettings& char
                 .view        = chart.view,
                 .barWidth    = chart.barGap ? kGappedBarWidth : 1.0,
                 .filledLines = chart.filledLines,
-                .cellGap     = chart.heatmapGap, }, plot);
+                .cellGap     = chart.heatmapGap,
+                .downsample  = chart.downsample, }, plot);
 
     if (beside)
     {

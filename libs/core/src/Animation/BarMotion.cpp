@@ -16,6 +16,7 @@ void BarMotion::reset(std::span<const int> initial)
     m_X.resize(count);
     m_Height.resize(count);
     m_Level.resize(count);
+    m_Touched.assign(count, 0);
 
     for (std::size_t i = 0; i < count; ++i)
     {
@@ -26,10 +27,18 @@ void BarMotion::reset(std::span<const int> initial)
         m_Level[i]  = static_cast<float>(initial[i]);
     }
     m_Cursor = 0;
+    m_Stamp  = 0;
 }
 
-void BarMotion::applySwap(const SortOperation& op)
+void BarMotion::apply(const SortOperation& op)
 {
+    ++m_Stamp;
+    for (const int index : { op.indexA, op.indexB })
+    {
+        if (index >= 0 && static_cast<std::size_t>(index) < m_Touched.size())
+            m_Touched[static_cast<std::size_t>(index)] = m_Stamp;
+    }
+
     if (op.type != SortOperationType::Swap)
         return;
 
@@ -52,14 +61,14 @@ bool BarMotion::sync(const SortPlayback& playback)
     {
         reset(initial);
         while (m_Cursor < cursor)
-            applySwap(ops[m_Cursor++]);
+            apply(ops[m_Cursor++]);
         return true;
     }
 
     while (m_Cursor < cursor)
-        applySwap(ops[m_Cursor++]);
+        apply(ops[m_Cursor++]);
     while (m_Cursor > cursor)
-        applySwap(ops[--m_Cursor]);
+        apply(ops[--m_Cursor]);
     return false;
 }
 

@@ -40,7 +40,7 @@ protected:
         m_Start = ImGui::GetCursorScreenPos();
         m_Width = ui::chartControlsWidth(false);
         m_Side  = ui::compactButtonHeight();
-        ui::drawChartControls(m_Chart, false);
+        ui::drawChartControls(m_Chart, m_Count, false);
         ImGui::End();
         ImGui::Render();
     }
@@ -80,7 +80,17 @@ protected:
 
     static bool popupOpen() { return !ImGui::GetCurrentContext()->OpenPopupStack.empty(); }
 
+    /// The factors of the Downsample row, the last one of the options, which spans them.
+    void clickFactor(std::size_t index)
+    {
+        const ImGuiWindow* popup = ImGui::GetCurrentContext()->OpenPopupStack.back().Window;
+        const float width = popup->Size.x - popup->WindowPadding.x * 2.0f;
+        click(ImVec2(popup->Pos.x + popup->WindowPadding.x + width * (static_cast<float>(index) + 0.5f) / 5.0f,
+                     popup->Pos.y + popup->Size.y - popup->WindowPadding.y - 5.0f));
+    }
+
     ChartSettings m_Chart;
+    int           m_Count = 1024;
     ImVec2        m_Start;
     float         m_Width = 0.0f;
     float         m_Side  = 0.0f;
@@ -159,8 +169,31 @@ TEST_F(ChartControlsTest, TheControlsStayLevelOnALineRaisedBesideText)
     ImGui::SameLine();
     ImGui::SetCursorPosY(ImGui::GetCursorPosY() - 6.0f);
     const float top = ImGui::GetCursorScreenPos().y;
-    ui::drawChartControls(m_Chart, false);
+    ui::drawChartControls(m_Chart, m_Count, false);
     EXPECT_FLOAT_EQ(ImGui::GetItemRectMin().y, top); // The options button, the last of them.
     ImGui::End();
     ImGui::EndFrame();
+}
+
+TEST_F(ChartControlsTest, TheOptionsPickTheDownsampleFactor)
+{
+    openOptions();
+    ASSERT_TRUE(popupOpen());
+
+    clickFactor(2);
+    EXPECT_EQ(m_Chart.downsample, 4);
+    EXPECT_TRUE(popupOpen());
+}
+
+TEST_F(ChartControlsTest, FactorsThatWouldDrawTooFewAreDisabled)
+{
+    m_Count = 64;
+    openOptions();
+    ASSERT_TRUE(popupOpen());
+
+    clickFactor(4); // x16 would draw 4 elements.
+    EXPECT_EQ(m_Chart.downsample, 1);
+
+    clickFactor(2);
+    EXPECT_EQ(m_Chart.downsample, 4);
 }

@@ -28,19 +28,23 @@ public:
     [[nodiscard]] float       height(std::size_t bar) const { return m_Height[bar]; }
     /// @brief Smoothed value at a position, for views whose elements do not move sideways.
     [[nodiscard]] float       level(std::size_t slot) const { return m_Level[slot]; }
+    /// @brief When an operation last used a position: the higher, the later. 0 = never.
+    [[nodiscard]] std::size_t touched(std::size_t slot) const { return m_Touched[slot]; }
 
 private:
     /// @return true if the playback jumped (first use, Stop, restart): no animation.
     bool sync(const SortPlayback& playback);
     void reset(std::span<const int> initial);
-    void applySwap(const SortOperation& op);
+    void apply(const SortOperation& op);
 
     std::vector<std::size_t> m_Owner;  // slot -> bar
     std::vector<std::size_t> m_Slot;   // bar -> slot
     std::vector<float>       m_X;      // per bar
     std::vector<float>       m_Height; // per bar
     std::vector<float>       m_Level;  // per slot
+    std::vector<std::size_t> m_Touched; // per slot
     std::size_t              m_Cursor = 0;
+    std::size_t              m_Stamp  = 0;
 };
 
 } // namespace Sortly

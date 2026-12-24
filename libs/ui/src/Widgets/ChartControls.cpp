@@ -3,6 +3,7 @@
 
 #include "Sortly/Widgets/ChartControls.hpp"
 
+#include "Sortly/Animation/ChartElements.hpp"
 #include "Sortly/Icons.hpp"
 #include "Sortly/Kit/UiKit.hpp"
 #include "Sortly/Scaling.hpp"
@@ -13,6 +14,8 @@
 
 #include <algorithm>
 #include <array>
+#include <format>
+#include <string>
 
 namespace Sortly::ui {
 
@@ -110,6 +113,35 @@ void drawViewOptions(ChartSettings& chart)
     }
 }
 
+// One button per factor. The one in use is filled, which may be below the chosen one on a small array.
+void drawDownsample(ChartSettings& chart, int elementCount)
+{
+    const auto  count = static_cast<std::size_t>(std::max(elementCount, 0));
+    const int   inUse = effectiveDownsample(chart.downsample, count);
+    const ImVec2 size(compactButtonHeight() * 1.3f, compactButtonHeight());
+
+    ImGui::Separator();
+    ImGui::TextDisabled("Downsample");
+    ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, ImVec2(0.0f, 0.0f)); // Centers the factor in its button.
+    for (std::size_t i = 0; i < kDownsampleFactors.size(); ++i)
+    {
+        const int  factor    = kDownsampleFactors[i];
+        const bool available = effectiveDownsample(factor, count) == factor;
+        if (i > 0)
+            ImGui::SameLine(0.0f, scaled(kSegmentGap));
+
+        const std::string label = std::format("x{}", factor);
+        ImGui::BeginDisabled(!available);
+        if (iconButton(label.c_str(), size, factor == inUse ? ButtonKind::Primary : ButtonKind::Secondary, fonts::Body))
+            chart.downsample = factor;
+        ImGui::EndDisabled();
+
+        if (!available && ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
+            setTooltip("Fewer than %d elements would be drawn.", kMinDrawnElements);
+    }
+    ImGui::PopStyleVar();
+}
+
 } // namespace
 
 float chartControlsWidth(bool labelled)
@@ -117,7 +149,7 @@ float chartControlsWidth(bool labelled)
     return selectorWidth(labelled) + scaled(kOptionsGap) + compactButtonHeight();
 }
 
-void drawChartControls(ChartSettings& chart, bool labelled)
+void drawChartControls(ChartSettings& chart, int elementCount, bool labelled)
 {
     constexpr const char* kPopupId = "##ChartOptions";
     const float  side   = compactButtonHeight();
@@ -142,6 +174,7 @@ void drawChartControls(ChartSettings& chart, bool labelled)
         return;
 
     drawViewOptions(chart);
+    drawDownsample(chart, elementCount);
     ImGui::EndPopup();
 }
 

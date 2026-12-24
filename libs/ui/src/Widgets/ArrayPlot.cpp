@@ -2,9 +2,8 @@
 // SPDX-License-Identifier: MIT
 
 #include "Sortly/Widgets/ArrayPlot.hpp"
-#include "Sortly/Animation/BarMotion.hpp"
+#include "Sortly/Animation/ChartElements.hpp"
 #include "Sortly/Animation/RunVisuals.hpp"
-#include "Sortly/Animation/StateFade.hpp"
 #include "Sortly/Layout/HeatmapGrid.hpp"
 #include "Sortly/Scaling.hpp"
 #include "Sortly/Theme/Palette.hpp"
@@ -62,15 +61,6 @@ BarBatches& acquireBatches()
     return batches;
 }
 
-[[nodiscard]] ImVec2 barPosition(const BarMotion* motion, std::span<const SortValue> data, std::size_t slot)
-{
-    if (!motion)
-        return { static_cast<float>(slot), static_cast<float>(data[slot]) };
-
-    const std::size_t bar = motion->owner(slot);
-    return { motion->x(bar), motion->height(bar) };
-}
-
 [[nodiscard]] ImVec4 stateColor(ElementState state, const ArrayPlotStyle& style)
 {
     switch (state)
@@ -108,44 +98,21 @@ using StateColors = std::array<ImVec4, std::tuple_size_v<StateWeights>>;
            weights[std::to_underlying(ElementState::Write)];
 }
 
-// The motion and fade that match the data, and the color of each state.
-class Elements
+[[nodiscard]] StateColors stateColors(const ArrayPlotStyle& style)
 {
-public:
-    Elements(std::span<const SortValue> data, const ArrayPlotState& state, const ArrayPlotStyle& style)
-        : motion((state.motion && state.motion->size() == data.size()) ? state.motion : nullptr),
-          m_Fade((motion && state.fade && state.fade->size() == data.size()) ? state.fade : nullptr)
-    {
-        for (std::size_t i = 0uz; i < m_Colors.size(); ++i)
-            m_Colors[i] = stateColor(static_cast<ElementState>(i), style);
-    }
+    StateColors colors;
+    for (std::size_t i = 0uz; i < colors.size(); ++i)
+        colors[i] = stateColor(static_cast<ElementState>(i), style);
+    return colors;
+}
 
-    [[nodiscard]] const StateWeights& weights(std::size_t slot) const
-    {
-        static constexpr StateWeights s_idle{ 1.0f };
-        return m_Fade ? m_Fade->weights(motion->owner(slot)) : s_idle;
-    }
-
-    [[nodiscard]] ImU32 color(const StateWeights& weights) const { return mixColors(m_Colors, weights); }
-
-    const BarMotion* const motion;
-
-private:
-    const StateFade* m_Fade;
-    StateColors      m_Colors{};
-};
-
-void renderBars(std::span<const SortValue> data, const ArrayPlotState& state, const ArrayPlotStyle& style)
+void renderBars(std::span<const ChartElement> elements, const ArrayPlotStyle& style)
 {
-    const Elements elements(data, state, style);
-
-    BarBatches& batches = acquireBatches();
-    for (std::size_t slot = 0uz; slot < data.size(); ++slot)
-    {
-        const StateWeights& weights = elements.weights(slot);
-        batches[highlightWeight(weights) > kHighlightWeight ? 1 : 0].add(barPosition(elements.motion, data, slot),
-                                                                         elements.color(weights));
-    }
+    const StateColors colors  = stateColors(style);
+    BarBatches&       batches = acquireBatches();
+    for (const ChartElement& element : elements)
+        batches[highlightWeight(element.weights) > kHighlightWeight ? 1 : 0].add(ImVec2(element.x, element.value),
+                                                                                  mixColors(colors, element.weights));
 
     for (std::size_t i = 0uz; i < batches.size(); ++i)
     {
@@ -183,8 +150,9 @@ void renderBars(std::span<const SortValue> data, const ArrayPlotState& state, co
 }
 
 // A grid read like text. Cells never move: on a swap each one blends into its new value.
-void renderHeatmap(std::span<const SortValue> data, const ArrayPlotState& state, const ArrayPlotStyle& style,
-                   const ImVec2& size)
+// @p count is the size of the whole array, which @p elements may be a sample of, and @p top its maximum.
+void renderHeatmap(std::span<const ChartElement> elements, std::size_t count, float top, float sweepSeconds,
+                   const ArrayPlotStyle& style, const ImVec2& size)
 {
     const ImVec2 origin = ImGui::GetCursorScreenPos();
     const ImVec2 end(origin.x + size.x, origin.y + size.y);
@@ -193,39 +161,36 @@ void renderHeatmap(std::span<const SortValue> data, const ArrayPlotState& state,
     ImDrawList* draw = ImGui::GetWindowDrawList();
     draw->AddRectFilled(origin, end, palette::getColorU32(palette::Color::Clear, 0.80f));
     draw->AddRect(origin, end, palette::getColorU32(palette::Color::Border));
-    if (data.empty())
+    if (elements.empty())
         return;
 
-    const Elements elements(data, state, style);
     const float    inset = scaled(kPlotInset);
     const ImVec2   area(size.x - inset * 2.0f, size.y - inset * 2.0f);
-    const HeatmapGrid grid = solveHeatmapGrid(data.size(), area.x, area.y);
+    const HeatmapGrid grid = solveHeatmapGrid(elements.size(), area.x, area.y);
     const float cellW = area.x / static_cast<float>(grid.columns);
     const float cellH = area.y / static_cast<float>(grid.rows);
     const float side  = std::min(cellW, cellH);
     const float gap   = style.cellGap ? std::min(scaled(kCellGap), std::floor(side * kMaxGapShare)) : 0.0f;
     const float line  = std::clamp(std::floor(side * kOutlineShare), 1.0f, std::max(1.0f, scaled(kOutlineWidth)));
-    const auto  top   = static_cast<float>(std::max<SortValue>(1, *std::ranges::max_element(data)));
 
-    for (std::size_t slot = 0uz; slot < data.size(); ++slot)
+    for (std::size_t i = 0uz; i < elements.size(); ++i)
     {
-        const auto column = static_cast<float>(slot % grid.columns);
-        const std::size_t fullRows = slot / grid.columns; // Whole rows above this cell.
+        const ChartElement& element = elements[i];
+        const auto column = static_cast<float>(i % grid.columns);
+        const std::size_t fullRows = i / grid.columns; // Whole rows above this cell.
         const auto row    = static_cast<float>(fullRows);
         // Whole pixels, so neighbors meet without seams.
         const ImVec2 min(std::floor(origin.x + inset + column * cellW), std::floor(origin.y + inset + row * cellH));
         const ImVec2 max(std::floor(origin.x + inset + (column + 1.0f) * cellW) - gap,
                          std::floor(origin.y + inset + (row + 1.0f) * cellH) - gap);
 
-        const float value = elements.motion ? elements.motion->level(slot) : static_cast<float>(data[slot]);
-        const ImU32 fill  = ImGui::ColorConvertFloat4ToU32(palette::heatColor(value / top));
+        const ImU32 fill = ImGui::ColorConvertFloat4ToU32(palette::heatColor(element.value / top));
         draw->AddRectFilled(min, max, fill);
 
-        const StateWeights& weights = elements.weights(slot);
-        const ImVec4 outline = outlineColor(weights, style,
-                                            state.sweepSeconds > 0.0f
-                                                ? RunVisual::sweepGlow(state.sweepSeconds, slot, data.size())
-                                                : weights[std::to_underlying(ElementState::Sorted)]);
+        const ImVec4 outline = outlineColor(element.weights, style,
+                                            sweepSeconds > 0.0f
+                                                ? RunVisual::sweepGlow(sweepSeconds, element.slot, count)
+                                                : element.weights[std::to_underlying(ElementState::Sorted)]);
         if (outline.w <= 0.0f)
             continue;
 
@@ -241,26 +206,23 @@ void renderHeatmap(std::span<const SortValue> data, const ArrayPlotState& state,
 }
 
 // Elements stay in their slot and only their height changes: moving them sideways would knot the line.
-void renderLines(std::span<const SortValue> data, const ArrayPlotState& state, const ArrayPlotStyle& style)
+void renderLines(std::span<const ChartElement> elements, const ArrayPlotStyle& style)
 {
-    const Elements elements(data, state, style);
-
-    BarBatches& batches = acquireBatches();
-    BarBatch&   line    = batches[0];
-    BarBatch&   points  = batches[1];
+    const StateColors colors  = stateColors(style);
+    BarBatches&       batches = acquireBatches();
+    BarBatch&         line    = batches[0];
+    BarBatch&         points  = batches[1];
     static thread_local std::vector<float> s_sizes;
     s_sizes.clear();
 
-    for (std::size_t slot = 0uz; slot < data.size(); ++slot)
+    for (const ChartElement& element : elements)
     {
-        const StateWeights& weights = elements.weights(slot);
-        const ImVec2 at(static_cast<float>(slot), elements.motion ? elements.motion->level(slot)
-                                                                  : static_cast<float>(data[slot]));
-        const ImU32 color = elements.color(weights);
+        const ImVec2 at(element.x, element.value);
+        const ImU32  color = mixColors(colors, element.weights);
         line.add(at, color);
 
         // A point grows on the highlighted elements and shrinks as their color fades.
-        const float highlight = highlightWeight(weights);
+        const float highlight = highlightWeight(element.weights);
         if (highlight > kHighlightWeight)
         {
             points.add(at, color);
@@ -311,9 +273,15 @@ ImVec4 operationColor(SortOperationType type)
 void arrayPlot(const char* id, std::span<const SortValue> data, const ArrayPlotState& state,
                const ArrayPlotStyle& style, const ImVec2& size)
 {
+    // Reused across frames, like the batches.
+    static thread_local std::vector<ChartElement> s_elements;
+    collectElements(data, state.motion, state.fade, effectiveDownsample(style.downsample, data.size()),
+                    style.view == ChartView::Bars, s_elements);
+    const SortValue highest = data.empty() ? 1 : std::max<SortValue>(1, *std::ranges::max_element(data));
+
     if (style.view == ChartView::Heatmap) // Plain rectangles: no axes to set up.
     {
-        renderHeatmap(data, state, style, size);
+        renderHeatmap(s_elements, data.size(), static_cast<float>(highest), state.sweepSeconds, style, size);
         return;
     }
 
@@ -334,13 +302,13 @@ void arrayPlot(const char* id, std::span<const SortValue> data, const ArrayPlotS
 
         if (!data.empty())
         {
-            const double top = static_cast<double>(std::max<SortValue>(1, *std::ranges::max_element(data))) * 1.1;
-            ImPlot::SetupAxesLimits(-0.5, static_cast<double>(data.size()) - 0.5, 0.0, top, ImPlotCond_Always);
+            const double top = static_cast<double>(highest) * 1.1; // Of every value, so sampling keeps the scale.
+            ImPlot::SetupAxesLimits(-0.5, static_cast<double>(s_elements.size()) - 0.5, 0.0, top, ImPlotCond_Always);
             ImPlot::SetupAxisTicks(ImAxis_Y1, 0.0, top, style.guideLines);
             switch (style.view)
             {
-                case ChartView::Bars:  renderBars(data, state, style); break;
-                case ChartView::Lines: renderLines(data, state, style); break;
+                case ChartView::Bars:  renderBars(s_elements, style); break;
+                case ChartView::Lines: renderLines(s_elements, style); break;
                 case ChartView::Heatmap: break;
             }
         }

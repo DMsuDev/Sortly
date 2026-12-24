@@ -210,3 +210,17 @@ TEST_F(RunCardStatsButtonTest, TheHeatmapOutlinesTheElementsInPlay)
     visual.fade.update(0, ElementState::Compare, 1.0f, 0.1f, false);
     EXPECT_GT(drawnVertices(), idle);
 }
+
+TEST_F(RunCardStatsButtonTest, DownsamplingDrawsFewerElements)
+{
+    auto recording = std::make_shared<SortRecording>();
+    recording->initial.assign(64, 1);
+    recording->operations = { SortOperation{ .type = SortOperationType::Compare, .indexA = 0, .indexB = 1 } };
+    ASSERT_TRUE(m_Run.playback.load(recording));
+
+    m_Chart.view   = ChartView::Heatmap;
+    const int full = drawnVertices();
+
+    m_Chart.downsample = 4;
+    EXPECT_LT(drawnVertices(), full);
+}

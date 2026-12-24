@@ -12,6 +12,7 @@ namespace Sortly::ui {
 [[nodiscard]] float chartControlsWidth(bool labelled);
 
 /// @brief A selector of the view and a button that opens its options, drawn at the cursor.
-void drawChartControls(ChartSettings& chart, bool labelled);
+/// @param elementCount Size of the arrays, which decides the downsample factors on offer.
+void drawChartControls(ChartSettings& chart, int elementCount, bool labelled);
 
 } // namespace Sortly::ui

@@ -34,6 +34,7 @@ struct ArrayPlotStyle
     double barWidth     = 0.78;  // Relative bar width in (0, 1].
     bool   filledLines  = false; // Cover the area under the line.
     bool   cellGap      = true;  // Space between the cells of the heatmap.
+    int    downsample   = 1;     // Draw one of every this many elements, if enough of them remain.
     int    guideLines   = 5;     // Horizontal background reference lines.
 };
 
