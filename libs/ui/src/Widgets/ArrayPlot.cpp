@@ -368,7 +368,11 @@ void arrayPlot(const char* id, std::span<const SortValue> data, const ArrayPlotS
         if (!data.empty())
         {
             const double top = static_cast<double>(highest) * 1.1; // Of every value, so sampling keeps the scale.
-            ImPlot::SetupAxesLimits(-0.5, static_cast<double>(span.shown) - 0.5, 0.0, top, ImPlotCond_Always);
+            // Bars take half a slot on each side of their element; a line ends on the first and the last.
+            const bool   lines = style.view == ChartView::Lines;
+            const double last  = static_cast<double>(span.shown) - 1.0;
+            ImPlot::SetupAxesLimits(lines ? 0.0 : -0.5, lines ? std::max(last, 1.0) : last + 0.5, 0.0, top,
+                                    ImPlotCond_Always);
             ImPlot::SetupAxisTicks(ImAxis_Y1, 0.0, top, style.guideLines);
             switch (style.view)
             {
