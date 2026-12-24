@@ -145,7 +145,7 @@ bool GuiApplication::init()
         m_Workspace.add(std::make_unique<VisualizationPanel>(),
                         { .region = Region::Fill, .tab = ICON_CHART "  Visualizer" });
         m_Workspace.add(std::make_unique<ControlsPanel>(),
-                        { .region = Region::Left, .width = 260.0f, .tab = ICON_SLIDERS "  Settings" });
+                        { .region = Region::Left, .width = 260.0f, .minWidth = 210.0f, .tab = ICON_SLIDERS "  Settings" });
         m_Workspace.add(std::make_unique<SummaryPanel>(),
                         { .region = Region::Right, .width = 300.0f, .tab = ICON_TROPHY "  Summary" });
 

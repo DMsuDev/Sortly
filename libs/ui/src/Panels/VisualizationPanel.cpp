@@ -159,7 +159,7 @@ float layoutScore(const RowLayout& rows, const ImVec2& area, float gapX, float g
 
 RowLayout chooseRows(std::size_t count, const ImVec2& area, const ImVec2& gap, bool compact)
 {
-    if (compact)
+    if (compact || !ui::layout::cardsFitInPairs(area.x, ui::scaled(1.0f)))
     {
         const std::size_t perRow = ui::layout::compactCardsPerRow(area.x, count, ui::scaled(1.0f));
         RowLayout rows(count / perRow, perRow);
