@@ -15,6 +15,7 @@ void BarMotion::reset(std::span<const int> initial)
     m_Slot.resize(count);
     m_X.resize(count);
     m_Height.resize(count);
+    m_Level.resize(count);
 
     for (std::size_t i = 0; i < count; ++i)
     {
@@ -22,6 +23,7 @@ void BarMotion::reset(std::span<const int> initial)
         m_Slot[i]   = i;
         m_X[i]      = static_cast<float>(i);
         m_Height[i] = static_cast<float>(initial[i]);
+        m_Level[i]  = static_cast<float>(initial[i]);
     }
     m_Cursor = 0;
 }
@@ -73,6 +75,7 @@ bool BarMotion::update(const SortPlayback& playback, float deltaTime, float ease
         const std::size_t slot = m_Slot[bar];
         m_X[bar]      += (static_cast<float>(slot) - m_X[bar]) * k;
         m_Height[bar] += (static_cast<float>(data[slot]) - m_Height[bar]) * k;
+        m_Level[slot] += (static_cast<float>(data[slot]) - m_Level[slot]) * k;
     }
     return jumped;
 }

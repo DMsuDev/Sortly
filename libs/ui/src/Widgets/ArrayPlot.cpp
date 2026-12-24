@@ -23,6 +23,11 @@ namespace {
 // A bar with more highlight color than this is drawn over its neighbors.
 constexpr float kHighlightWeight = 0.01f;
 
+// Lines view. Design pixels, except the opacity of the fill relative to its line.
+constexpr float kLineWeight  = 2.0f;
+constexpr float kPointRadius = 4.0f;
+constexpr float kFillAlpha   = 0.30f;
+
 struct BarBatch
 {
     std::vector<float> x;
@@ -86,27 +91,50 @@ using StateColors = std::array<ImVec4, std::tuple_size_v<StateWeights>>;
     return ImGui::ColorConvertFloat4ToU32(mixed);
 }
 
-[[nodiscard]] bool isHighlighted(const StateWeights& weights)
+// How much of the color of an element comes from an operation running on it.
+[[nodiscard]] float highlightWeight(const StateWeights& weights)
 {
     return weights[std::to_underlying(ElementState::Pivot)] + weights[std::to_underlying(ElementState::Compare)] +
-           weights[std::to_underlying(ElementState::Write)] > kHighlightWeight;
+           weights[std::to_underlying(ElementState::Write)];
 }
+
+// The motion and fade that match the data, and the color of each state.
+class Elements
+{
+public:
+    Elements(std::span<const SortValue> data, const ArrayPlotState& state, const ArrayPlotStyle& style)
+        : motion((state.motion && state.motion->size() == data.size()) ? state.motion : nullptr),
+          m_Fade((motion && state.fade && state.fade->size() == data.size()) ? state.fade : nullptr)
+    {
+        for (std::size_t i = 0uz; i < m_Colors.size(); ++i)
+            m_Colors[i] = stateColor(static_cast<ElementState>(i), style);
+    }
+
+    [[nodiscard]] const StateWeights& weights(std::size_t slot) const
+    {
+        static constexpr StateWeights s_idle{ 1.0f };
+        return m_Fade ? m_Fade->weights(motion->owner(slot)) : s_idle;
+    }
+
+    [[nodiscard]] ImU32 color(const StateWeights& weights) const { return mixColors(m_Colors, weights); }
+
+    const BarMotion* const motion;
+
+private:
+    const StateFade* m_Fade;
+    StateColors      m_Colors{};
+};
 
 void renderBars(std::span<const SortValue> data, const ArrayPlotState& state, const ArrayPlotStyle& style)
 {
-    const BarMotion* motion = (state.motion && state.motion->size() == data.size()) ? state.motion : nullptr;
-    const StateFade* fade   = (motion && state.fade && state.fade->size() == data.size()) ? state.fade : nullptr;
-
-    StateColors colors;
-    for (std::size_t i = 0uz; i < colors.size(); ++i)
-        colors[i] = stateColor(static_cast<ElementState>(i), style);
-    const StateWeights idle{ 1.0f };
+    const Elements elements(data, state, style);
 
     BarBatches& batches = acquireBatches();
     for (std::size_t slot = 0uz; slot < data.size(); ++slot)
     {
-        const StateWeights& weights = fade ? fade->weights(motion->owner(slot)) : idle;
-        batches[isHighlighted(weights) ? 1 : 0].add(barPosition(motion, data, slot), mixColors(colors, weights));
+        const StateWeights& weights = elements.weights(slot);
+        batches[highlightWeight(weights) > kHighlightWeight ? 1 : 0].add(barPosition(elements.motion, data, slot),
+                                                                         elements.color(weights));
     }
 
     for (std::size_t i = 0uz; i < batches.size(); ++i)
@@ -120,6 +148,58 @@ void renderBars(std::span<const SortValue> data, const ArrayPlotState& state, co
         ImPlot::PlotBars(kBatchLabels[i], batch.x.data(), batch.y.data(),
                          static_cast<int>(batch.x.size()), style.barWidth, spec);
     }
+}
+
+// Elements stay in their slot and only their height changes: moving them sideways would knot the line.
+void renderLines(std::span<const SortValue> data, const ArrayPlotState& state, const ArrayPlotStyle& style)
+{
+    const Elements elements(data, state, style);
+
+    BarBatches& batches = acquireBatches();
+    BarBatch&   line    = batches[0];
+    BarBatch&   points  = batches[1];
+    static thread_local std::vector<float> s_sizes;
+    s_sizes.clear();
+
+    for (std::size_t slot = 0uz; slot < data.size(); ++slot)
+    {
+        const StateWeights& weights = elements.weights(slot);
+        const ImVec2 at(static_cast<float>(slot), elements.motion ? elements.motion->level(slot)
+                                                                  : static_cast<float>(data[slot]));
+        const ImU32 color = elements.color(weights);
+        line.add(at, color);
+
+        // A point grows on the highlighted elements and shrinks as their color fades.
+        const float highlight = highlightWeight(weights);
+        if (highlight > kHighlightWeight)
+        {
+            points.add(at, color);
+            s_sizes.push_back(scaled(kPointRadius) * std::min(highlight, 1.0f));
+        }
+    }
+
+    // Each segment takes the color of the element it starts at.
+    ImPlotSpec spec;
+    spec.LineColors = line.colors.data();
+    spec.LineWeight = scaled(kLineWeight);
+    if (style.filledLines)
+    {
+        spec.FillColors = line.colors.data();
+        spec.FillAlpha  = kFillAlpha;
+        spec.Flags      = ImPlotLineFlags_Shaded;
+    }
+    ImPlot::PlotLine("Line", line.x.data(), line.y.data(), static_cast<int>(line.x.size()), spec);
+
+    if (points.empty())
+        return;
+
+    ImPlotSpec dots;
+    dots.Marker           = ImPlotMarker_Circle;
+    dots.MarkerSizes      = s_sizes.data();
+    dots.MarkerFillColors = points.colors.data();
+    dots.MarkerLineColors = points.colors.data();
+    dots.Flags            = ImPlotScatterFlags_NoClip;
+    ImPlot::PlotScatter("Points", points.x.data(), points.y.data(), static_cast<int>(points.x.size()), dots);
 }
 
 } // namespace
@@ -161,7 +241,11 @@ void arrayPlot(const char* id, std::span<const SortValue> data, const ArrayPlotS
             const double top = static_cast<double>(std::max<SortValue>(1, *std::ranges::max_element(data))) * 1.1;
             ImPlot::SetupAxesLimits(-0.5, static_cast<double>(data.size()) - 0.5, 0.0, top, ImPlotCond_Always);
             ImPlot::SetupAxisTicks(ImAxis_Y1, 0.0, top, style.guideLines);
-            renderBars(data, state, style);
+            switch (style.view)
+            {
+                case ChartView::Bars:  renderBars(data, state, style); break;
+                case ChartView::Lines: renderLines(data, state, style); break;
+            }
         }
 
         ImPlot::EndPlot();

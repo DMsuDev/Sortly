@@ -83,3 +83,18 @@ TEST_F(CommandsTest, WindowCommandsAreLeftToTheApplication)
     EXPECT_FALSE(send(AppCommand::NextTheme));
     EXPECT_TRUE(send(AppCommand::Pause));
 }
+
+TEST_F(CommandsTest, ShowingAnotherViewKeepsThePlaybackGoing)
+{
+    send(AppCommand::ResetAll);
+    build();
+    send(AppCommand::StepForward);
+
+    EXPECT_TRUE(send(AppCommand::ShowLines));
+    EXPECT_EQ(m_Settings.chart.view, ChartView::Lines);
+    build();
+    EXPECT_EQ(step(), 1u);
+
+    EXPECT_TRUE(send(AppCommand::ShowBars));
+    EXPECT_EQ(m_Settings.chart.view, ChartView::Bars);
+}

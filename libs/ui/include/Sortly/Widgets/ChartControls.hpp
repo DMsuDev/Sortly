@@ -8,9 +8,10 @@
 namespace Sortly::ui {
 
 /// @brief Width the chart controls take on their line.
-[[nodiscard]] float chartControlsWidth();
+/// @param labelled Whether the views are named beside their icons.
+[[nodiscard]] float chartControlsWidth(bool labelled);
 
-/// @brief A button that opens the options of the chart, drawn at the cursor.
-void drawChartControls(ChartSettings& chart);
+/// @brief A selector of the view and a button that opens its options, drawn at the cursor.
+void drawChartControls(ChartSettings& chart, bool labelled);
 
 } // namespace Sortly::ui

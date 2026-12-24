@@ -3,6 +3,7 @@
 
 #pragma once
 
+#include "Sortly/ChartSettings.hpp"
 #include "Sortly/SortTypes.hpp"
 
 #include <imgui.h>
@@ -28,14 +29,16 @@ struct ArrayPlotState
 struct ArrayPlotStyle
 {
     ImVec4 accentColor;         // Fill color for bars already in their final position.
-    double barWidth   = 0.78;   // Relative bar width in (0, 1].
-    int    guideLines = 5;      // Horizontal background reference lines.
+    ChartView view      = ChartView::Bars;
+    double barWidth     = 0.78;  // Relative bar width in (0, 1].
+    bool   filledLines  = false; // Cover the area under the line.
+    int    guideLines   = 5;     // Horizontal background reference lines.
 };
 
 /// @brief Semantic color associated with a sorting operation.
 [[nodiscard]] ImVec4 operationColor(SortOperationType type);
 
-/// @brief Renders a bar chart of the array with operation highlights and smooth motion.
+/// @brief Renders the array as bars or as a line, with operation highlights and smooth motion.
 void arrayPlot(const char* id, std::span<const SortValue> data, const ArrayPlotState& state,
                const ArrayPlotStyle& style, const ImVec2& size);
 

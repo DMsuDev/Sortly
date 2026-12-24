@@ -441,6 +441,7 @@ void drawActions(UiState& state, bool labelled)
                             .canFullscreen = Platform::canToggleFullscreen(),
                             .preview       = ctx.state.preview,
                             .smoothMotion  = ctx.settings.smoothMotion,
+                            .chart         = ctx.settings.chart.view,
                             .consoleOpen   = ctx.state.console.open,
                             .shortcutsOpen = ctx.state.shortcutsOpen,
                             .aboutOpen     = ctx.state.aboutOpen,

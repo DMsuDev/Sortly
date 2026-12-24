@@ -23,6 +23,8 @@ enum class AppCommand
     ResetAll,           ///< Rebuild the runs from the current settings.
     NewArray,
     ToggleSmoothMotion,
+    ShowBars,
+    ShowLines,
     TogglePreview,      ///< Preview mode shows only the header and the charts.
     ToggleConsole,
     ToggleShortcuts,

@@ -5,11 +5,20 @@
 
 namespace Sortly {
 
+/// @brief Ways of drawing the same array.
+enum class ChartView
+{
+    Bars,
+    Lines,
+};
+
 /// @brief How the charts look. It does not change what the algorithms do, so changing it never
 /// rebuilds the runs.
 struct ChartSettings
 {
-    bool barGap = true; ///< Space between neighboring bars.
+    ChartView view        = ChartView::Bars;
+    bool      barGap      = true;  ///< Space between neighboring bars.
+    bool      filledLines = false; ///< Cover the area under the line.
 };
 
 } // namespace Sortly

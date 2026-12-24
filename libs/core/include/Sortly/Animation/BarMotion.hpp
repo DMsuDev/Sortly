@@ -26,6 +26,8 @@ public:
     [[nodiscard]] std::size_t owner(std::size_t slot) const { return m_Owner[slot]; }
     [[nodiscard]] float       x(std::size_t bar) const { return m_X[bar]; }
     [[nodiscard]] float       height(std::size_t bar) const { return m_Height[bar]; }
+    /// @brief Smoothed value at a position, for views whose elements do not move sideways.
+    [[nodiscard]] float       level(std::size_t slot) const { return m_Level[slot]; }
 
 private:
     /// @return true if the playback jumped (first use, Stop, restart): no animation.
@@ -37,6 +39,7 @@ private:
     std::vector<std::size_t> m_Slot;   // bar -> slot
     std::vector<float>       m_X;      // per bar
     std::vector<float>       m_Height; // per bar
+    std::vector<float>       m_Level;  // per slot
     std::size_t              m_Cursor = 0;
 };
 

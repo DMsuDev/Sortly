@@ -326,7 +326,10 @@ void drawBody(const Run& run, const RunVisual* visual, const ChartSettings& char
     };
 
     arrayPlot("##Plot", run.currentData(), plotState,
-              { .accentColor = color, .barWidth = chart.barGap ? kGappedBarWidth : 1.0 }, plot);
+              { .accentColor = color,
+                .view        = chart.view,
+                .barWidth    = chart.barGap ? kGappedBarWidth : 1.0,
+                .filledLines = chart.filledLines, }, plot);
 
     if (beside)
     {

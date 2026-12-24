@@ -25,6 +25,15 @@ std::vector<Menu> buildMenus(const MenuContext& context)
                            .icon    = ICON_ACTIVITY,
                            .command = { .id = AppCommand::ToggleSmoothMotion, .arg = {} },
                            .checked = context.smoothMotion, });
+    view.items.push_back({ .label     = "Bars view",
+                           .icon      = ICON_CHART,
+                           .command   = { .id = AppCommand::ShowBars, .arg = {} },
+                           .checked   = context.chart == ChartView::Bars,
+                           .separated = true, });
+    view.items.push_back({ .label   = "Lines view",
+                           .icon    = ICON_CHART_LINE,
+                           .command = { .id = AppCommand::ShowLines, .arg = {} },
+                           .checked = context.chart == ChartView::Lines, });
 
     Menu themes{ .label = "Themes", .items = {} };
     for (const std::string& name : context.themes)

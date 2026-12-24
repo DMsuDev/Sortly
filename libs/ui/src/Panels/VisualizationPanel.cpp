@@ -12,6 +12,7 @@
 #include "Sortly/Widgets/ChartControls.hpp"
 #include "Sortly/Widgets/PlaybackBar.hpp"
 #include "Sortly/Widgets/RunCard.hpp"
+#include "Sortly/Kit/Buttons.hpp"
 #include "Sortly/Kit/Text.hpp"
 #include "Sortly/Kit/Scoped.hpp"
 
@@ -43,9 +44,13 @@ void drawHeader(const RunController& run, ChartSettings& chart)
     ImGui::TextUnformatted(title.c_str());
     ImGui::PopFont();
 
-    ImGui::SameLine(ImGui::GetContentRegionMax().x - ui::chartControlsWidth());
-    ImGui::SetCursorPosY(ImGui::GetCursorPosY() - (ui::chartControlsWidth() - titleHeight) * 0.5f);
-    ui::drawChartControls(chart);
+    // The views are named when there is room for that beside the title.
+    ImGui::SameLine();
+    const float right    = ImGui::GetContentRegionMax().x;
+    const bool  labelled = ImGui::GetCursorPosX() + ui::chartControlsWidth(true) <= right;
+    ImGui::SetCursorPosX(right - ui::chartControlsWidth(labelled));
+    ImGui::SetCursorPosY(ImGui::GetCursorPosY() - (ui::compactButtonHeight() - titleHeight) * 0.5f);
+    ui::drawChartControls(chart, labelled);
 
     std::size_t dataAmount = 0;
     for (const Run& entry : runs)
@@ -145,7 +150,7 @@ constexpr float kMinCardHeight  = 220.0f; // Smallest otherwise: below this the 
 constexpr float kStripMaxWidth  = 560.0f;
 constexpr float kStripMinWidth  = 360.0f; // Narrower than this, the legend does not share the row.
 constexpr float kLegendSpace    = 16.0f;  // Between the playback buttons and the legend.
-constexpr float kStripWithOptionsMinWidth = 300.0f; // Narrower, the chart options get their own row.
+constexpr float kStripWithOptionsMinWidth = 300.0f; // Narrower, the chart controls get their own row.
 
 float layoutScore(const RowLayout& rows, const ImVec2& area, float gapX, float gapY)
 {
@@ -217,26 +222,34 @@ void drawGrid(const RunController& run, const RunVisuals& visuals, const ChartSe
     }
 }
 
-// The playback buttons, with the legend beside them when both fit, and the chart options at the end of
+// The playback buttons, with the legend beside them when both fit, and the chart controls at the end of
 // the row. Returns whether the legend fit.
 bool drawToolbar(UiContext& ctx)
 {
     const float avail  = ImGui::GetContentRegionAvail().x;
-    const float gear   = ui::chartControlsWidth();
     const float gap    = ImGui::GetStyle().ItemSpacing.x;
-    const bool  inRow  = avail - gear - gap >= ui::scaled(kStripWithOptionsMinWidth);
-    const float room   = inRow ? avail - gear - gap : avail;
+    const float legend = legendWidth();
+
+    // The views are named if the legend still fits, or if the controls end up on a row of their own.
+    bool labelled = avail - ui::chartControlsWidth(true) - gap - legend - ui::scaled(kLegendSpace) >=
+                    ui::scaled(kStripMinWidth);
+    const bool inRow = labelled ||
+                       avail - ui::chartControlsWidth(false) - gap >= ui::scaled(kStripWithOptionsMinWidth);
+    if (!inRow)
+        labelled = ui::chartControlsWidth(true) <= avail;
+
+    const float controls = ui::chartControlsWidth(labelled);
+    const float room     = inRow ? avail - controls - gap : avail;
 
     if (!inRow)
     {
         const ImVec2 row = ImGui::GetCursorScreenPos();
-        ImGui::SetCursorScreenPos(ImVec2(row.x + avail - gear, row.y));
-        ui::drawChartControls(ctx.settings.chart);
+        ImGui::SetCursorScreenPos(ImVec2(row.x + avail - controls, row.y));
+        ui::drawChartControls(ctx.settings.chart, labelled);
         ImGui::SetCursorScreenPos(ImVec2(row.x, ImGui::GetCursorScreenPos().y));
     }
 
     const ImVec2 start  = ImGui::GetCursorScreenPos();
-    const float  legend = legendWidth();
     const float  beside = room - legend - ui::scaled(kLegendSpace);
     const bool   shared = beside >= ui::scaled(kStripMinWidth);
     const float  width  = std::min(shared ? beside : room, ui::scaled(kStripMaxWidth));
@@ -256,8 +269,8 @@ bool drawToolbar(UiContext& ctx)
     }
     if (inRow)
     {
-        ImGui::SetCursorScreenPos(ImVec2(start.x + avail - gear, top));
-        ui::drawChartControls(ctx.settings.chart);
+        ImGui::SetCursorScreenPos(ImVec2(start.x + avail - controls, top));
+        ui::drawChartControls(ctx.settings.chart, labelled);
     }
     ImGui::SetCursorScreenPos(ImVec2(start.x, shared ? bottom : after));
     ImGui::Spacing();

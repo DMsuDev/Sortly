@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 #include "Sortly/Widgets/ChartControls.hpp"
+#include "Sortly/Kit/Buttons.hpp"
 
 #include <imgui.h>
 #include <imgui_internal.h>
@@ -35,9 +36,11 @@ protected:
         ImGui::SetNextWindowPos(ImVec2(0.0f, 0.0f));
         ImGui::SetNextWindowSize(ImVec2(600.0f, 500.0f));
         ImGui::Begin("Test");
-        ImGui::SetCursorPos(ImVec2(400.0f, 30.0f)); // At the right, as in the app: the options hang leftwards.
-        m_Button = ImGui::GetCursorScreenPos();
-        ui::drawChartControls(m_Chart);
+        ImGui::SetCursorPos(ImVec2(300.0f, 30.0f)); // At the right, as in the app: the options hang leftwards.
+        m_Start = ImGui::GetCursorScreenPos();
+        m_Width = ui::chartControlsWidth(false);
+        m_Side  = ui::compactButtonHeight();
+        ui::drawChartControls(m_Chart, false);
         ImGui::End();
         ImGui::Render();
     }
@@ -58,7 +61,14 @@ protected:
     void openOptions()
     {
         frame();
-        click(ImVec2(m_Button.x + 5.0f, m_Button.y + 5.0f));
+        click(ImVec2(m_Start.x + m_Width - 5.0f, m_Start.y + 5.0f));
+    }
+
+    /// A segment of the view selector, which takes everything left of the options button.
+    void clickSegment(float fraction)
+    {
+        frame();
+        click(ImVec2(m_Start.x + (m_Width - m_Side) * fraction, m_Start.y + 5.0f));
     }
 
     /// The top left corner of the open popup's content, where its first option is.
@@ -71,15 +81,15 @@ protected:
     static bool popupOpen() { return !ImGui::GetCurrentContext()->OpenPopupStack.empty(); }
 
     ChartSettings m_Chart;
-    ImVec2        m_Button;
+    ImVec2        m_Start;
+    float         m_Width = 0.0f;
+    float         m_Side  = 0.0f;
 };
 
 } // namespace
 
 TEST_F(ChartControlsTest, TheButtonOpensTheOptions)
 {
-    EXPECT_GT(ui::chartControlsWidth(), 0.0f);
-
     openOptions();
 
     EXPECT_TRUE(popupOpen());
@@ -96,4 +106,47 @@ TEST_F(ChartControlsTest, NoGapTogglesTheSpaceBetweenBarsAndStaysOpen)
 
     click(firstOption());
     EXPECT_TRUE(m_Chart.barGap);
+}
+
+TEST_F(ChartControlsTest, TheSelectorChangesTheView)
+{
+    clickSegment(0.75f);
+    EXPECT_EQ(m_Chart.view, ChartView::Lines);
+
+    clickSegment(0.25f);
+    EXPECT_EQ(m_Chart.view, ChartView::Bars);
+}
+
+TEST_F(ChartControlsTest, LinesOfferTheirOwnOption)
+{
+    m_Chart.view = ChartView::Lines;
+    openOptions();
+    ASSERT_TRUE(popupOpen());
+
+    click(firstOption());
+    EXPECT_TRUE(m_Chart.filledLines);
+    EXPECT_TRUE(m_Chart.barGap);
+}
+
+TEST_F(ChartControlsTest, NamingTheViewsTakesMoreRoomThanTheirIcons)
+{
+    frame();
+    ImGui::NewFrame();
+    EXPECT_GT(ui::chartControlsWidth(true), ui::chartControlsWidth(false));
+    ImGui::EndFrame();
+}
+
+TEST_F(ChartControlsTest, TheControlsStayLevelOnALineRaisedBesideText)
+{
+    frame();
+    ImGui::NewFrame();
+    ImGui::Begin("Test");
+    ImGui::TextUnformatted("Title");
+    ImGui::SameLine();
+    ImGui::SetCursorPosY(ImGui::GetCursorPosY() - 6.0f);
+    const float top = ImGui::GetCursorScreenPos().y;
+    ui::drawChartControls(m_Chart, false);
+    EXPECT_FLOAT_EQ(ImGui::GetItemRectMin().y, top); // The options button, the last of them.
+    ImGui::End();
+    ImGui::EndFrame();
 }

@@ -54,7 +54,7 @@ protected:
         ImGui::SetNextWindowPos(ImVec2(0.0f, 0.0f));
         ImGui::SetNextWindowSize(ImVec2(600.0f, 500.0f));
         ImGui::Begin("Test");
-        ui::drawRunCard(0, m_Run, nullptr, ChartSettings{}, m_CardSize);
+        ui::drawRunCard(0, m_Run, nullptr, m_Chart, m_CardSize);
         ImGui::End();
         ImGui::Render();
     }
@@ -87,6 +87,15 @@ protected:
                 return true;
         }
         return false;
+    }
+
+    ChartSettings m_Chart;
+
+    int drawnVertices()
+    {
+        frame();
+        frame();
+        return ImGui::GetDrawData()->TotalVtxCount;
     }
 
     static bool popupOpen() { return !ImGui::GetCurrentContext()->OpenPopupStack.empty(); }
@@ -172,4 +181,13 @@ TEST_F(RunCardStatsButtonTest, ClickingKeepsTheStatisticsOpenUntilAClickElsewher
 
     click();
     EXPECT_FALSE(popupOpen());
+}
+
+TEST_F(RunCardStatsButtonTest, FilledLinesCoverTheAreaUnderTheLine)
+{
+    m_Chart.view      = ChartView::Lines;
+    const int outline = drawnVertices();
+
+    m_Chart.filledLines = true;
+    EXPECT_GT(drawnVertices(), outline);
 }
