@@ -21,12 +21,13 @@ The code is split into two static libraries. `libs/core` (`Sortly::Core`) holds 
 | `SessionManager` | core | Builds a `sortrace` session: algorithm, dataset and seed |
 | `RunController` | core | Owns the runs. Computes recordings within a per-frame time budget and drives playback |
 | `Model/`, `RunSettings` | core | Run data, metrics, comparison, number formatting, user settings |
-| `Animation/` | core | Bar motion and visual state |
-| `Menu/`, `Commands.hpp` | core | Menu model and the commands that menus, buttons and shortcuts post |
-| `Layout/LayoutSolver`, `Layout/Metrics.hpp` | core | Panel positions, computed from plain numbers |
+| `Animation/` | core | Bar motion, visual state and tweens |
+| `Menu/Sections`, `Commands.hpp` | core | The sections of the side bar and menu, and the commands that buttons and shortcuts post |
+| `Layout/` | core | Panel positions, floating window placement and the playback bar mode, computed from plain numbers. Sizes are in `Metrics.hpp` |
 | `GuiApplication` | ui | Main loop, execution of `AppCommand`s |
 | `Platform` (`Platform.hpp`) | ui | Window, input and frame interface. Implemented by `DesktopBackend.cpp` and `WebBackend.cpp` |
-| `Panels/`, `Widgets/`, `Kit/` | ui | Workspace panels and windows, composite widgets, basic UI primitives |
+| `Panels/` | ui | `Shell` (the workspace and its floating windows), the panels, and the section contents in `Panels/Sections/` |
+| `Widgets/`, `Kit/` | ui | Composite widgets, and basic primitives such as the floating window, buttons and effects |
 | `Layout/WorkspaceLayout` | ui | Places the panels with ImGui |
 | `Theme/` | ui | Palette, fonts, themes, textures |
 | `ImGuiBackend` | ui | ImGui and ImPlot contexts and their GLFW/OpenGL3 backends, shared by both apps |
@@ -157,10 +158,10 @@ On `main`, the same workflow then publishes that web build to GitHub Pages, only
 - **New sorting algorithm:** it is added in the `sortrace` repository, not here: implementation, `AlgorithmType` value, registry entry and `factory.hpp` case. Then update the submodule. The algorithm list in the UI comes from `sortrace::algorithms()`.
 - **New palette color:** add the enumerator in `Palette.hpp` and the matching entry in `Palette.cpp`, in the same order. Keep `Count` last.
 - **New built-in theme:** add a JSON file to `assets/themes/`. CMake embeds it; the limit is 16,000 bytes per file.
-- **New menu option:** add it in `buildMenus()` (`Menu/MenuModel.cpp`). Give it `disabledReason` to show it greyed out with a tooltip.
+- **New section:** add it to `Section` and `kSections` (`Menu/Sections`), draw its content in `libs/ui/src/Panels/Sections/` and add its case to `drawSection()`. A `tool` section sits behind "More".
 - **New action or shortcut:** add the `AppCommand`, handle it in `GuiApplication` or `applyRunCommand()` (the switch in `Commands.cpp` must list every command) and add its binding in `Shortcuts.cpp`.
-- **New workspace panel:** an `IPanel` in `libs/ui/src/Panels/` and one `m_Workspace.add()` in `GuiApplication::init()`.
-- **New separate window:** draw inside `ui::ToolWindow`, and add the command and menu option that open it.
+- **New workspace panel:** an `IPanel` in `libs/ui/src/Panels/` and one `m_Workspace.add()` in the `Shell` constructor.
+- **New separate window:** draw inside `ui::ToolWindow`, and add the command or button that opens it.
 - **Sizes and the narrow layout:** `Layout/Metrics.hpp`.
 
 ## Workflow & Skills
