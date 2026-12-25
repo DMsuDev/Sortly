@@ -188,6 +188,35 @@ protected:
         return lines;
     }
 
+    /// Separate pieces of text drawn in @p color: a table has several of them on one line.
+    int textsIn(palette::Color color)
+    {
+        frames(2);
+        const ImU32 wanted = ImGui::ColorConvertFloat4ToU32(palette::getColor(color));
+        std::vector<ImVec2> points;
+        for (const ImDrawVert& vertex : m_Window->DrawList->VtxBuffer)
+            if (vertex.col == wanted)
+                points.push_back(vertex.pos);
+
+        std::vector<ImRect> texts;
+        for (std::size_t glyph = 0; glyph + 4 <= points.size(); glyph += 4) // A quad each.
+        {
+            ImRect box(points[glyph], points[glyph]);
+            for (std::size_t corner = 1; corner < 4; ++corner)
+                box.Add(points[glyph + corner]);
+            box.Expand(ImVec2(4.0f, 0.0f)); // Half the widest space between two glyphs of a figure.
+            // The pieces this glyph joins become one.
+            for (std::size_t i = texts.size(); i-- > 0;)
+                if (texts[i].Overlaps(box))
+                {
+                    box.Add(texts[i]);
+                    texts.erase(texts.begin() + static_cast<std::ptrdiff_t>(i));
+                }
+            texts.push_back(box);
+        }
+        return static_cast<int>(texts.size());
+    }
+
     [[nodiscard]] bool posted(AppCommand command) const
     {
         return std::ranges::contains(m_State.queue, command, &Command::id);
@@ -266,8 +295,20 @@ TEST_F(SectionsUiTest, ResultsMarkEveryBestValue)
         for (std::size_t i = 0; i < stats.size(); ++i)
             best += isBest(stats, i, metric) ? 1 : 0;
 
-    EXPECT_EQ(linesIn(palette::Color::Success), best);
+    EXPECT_EQ(textsIn(palette::Color::Success), best);
     EXPECT_EQ(linesIn(palette::Color::Warning), 1); // The trophy.
+}
+
+// Named once each, in a table: a list per metric ran off the window.
+TEST_F(SectionsUiTest, ResultsOfFourAlgorithmsFitWithoutScrolling)
+{
+    for (std::size_t i = 1; i < RunSettings::kMaxSlots; ++i)
+        ASSERT_TRUE(m_Settings.toggle(typeOf(i)));
+    build();
+    m_Section = ui::Section::Results;
+    frames(2);
+
+    EXPECT_LT(m_Window->DC.CursorMaxPos.y - m_Window->DC.CursorStartPos.y, 380.0f);
 }
 
 TEST_F(SectionsUiTest, ResultsOfOneAlgorithmNameNoWinner)

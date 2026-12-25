@@ -37,13 +37,21 @@ namespace {
 
 namespace palette = ui::palette;
 
-// Design pixels.
-constexpr float kNameWidth  = 84.0f;
-constexpr float kValueWidth = 84.0f;
-constexpr float kBarGap     = 8.0f;
-constexpr float kBarHeight  = 6.0f;
+// Design pixels, except opacities.
+constexpr float kColumnGap    = 6.0f;
+constexpr float kCellInset    = 6.0f; // Room for the mark around a best value.
+constexpr float kRowGap       = 5.0f;
+constexpr float kBarHeight    = 4.0f;
+constexpr float kNameBar      = 3.0f;
+constexpr float kCardPadding  = 12.0f;
+constexpr float kLineGap      = 3.0f;
+constexpr float kCardRounding = 10.0f;
+constexpr float kMarkRounding = 5.0f;
+constexpr float kCardTint     = 0.14f;
+constexpr float kCardOutline  = 0.45f;
+constexpr float kMarkTint     = 0.16f;
 
-// "Bubble Sort" -> "Bubble": the column of names is too narrow for the suffix.
+// "Bubble Sort" -> "Bubble": the columns are too narrow for the suffix.
 [[nodiscard]] std::string shortName(const Run& run)
 {
     std::string_view     name   = sortrace::toString(run.type);
@@ -53,59 +61,177 @@ constexpr float kBarHeight  = 6.0f;
     return std::string(name);
 }
 
+/// One column for each algorithm, shared by the names and every metric.
+struct Columns
+{
+    float left;
+    float width;
+    float step;
+
+    [[nodiscard]] float at(std::size_t index) const { return left + step * static_cast<float>(index); }
+};
+
+[[nodiscard]] Columns columnsFor(std::size_t count)
+{
+    const float gap   = ui::scaled(kColumnGap);
+    const float width = (ImGui::GetContentRegionAvail().x - gap * static_cast<float>(count - 1)) /
+                        static_cast<float>(count);
+    return { .left = ImGui::GetCursorScreenPos().x, .width = width, .step = width + gap };
+}
+
+/// Text at @p position that never runs into the next column.
+void cellText(const ImVec2& position, float width, const ImVec4& color, const std::string& text)
+{
+    ImGui::PushClipRect(position, ImVec2(position.x + width, position.y + ImGui::GetTextLineHeight()), true);
+    ImGui::SetCursorScreenPos(position);
+    ImGui::TextColored(color, "%s", text.c_str());
+    ImGui::PopClipRect();
+}
+
+// The winner in a card of its color.
 void drawWinner(std::span<const Run> runs, std::span<const RunStats> stats)
 {
     const auto winner = findWinner(stats);
     if (!winner)
         return;
 
+    const ImVec4 color = winner->tie ? palette::getColor(palette::Color::Muted)
+                                     : palette::getSlotColor(runs[winner->index].color);
+    float title  = 0.0f;
+    float detail = 0.0f;
     {
         const ui::ScopedFont font(ui::fonts::Heading);
-        ImGui::TextColored(palette::getColor(palette::Color::Warning), "%s", ICON_TROPHY);
-        ImGui::SameLine(0.0f, ui::scaled(kBarGap));
-        if (winner->tie)
-        {
-            ImGui::TextUnformatted("Tie for first place");
-        }
-        else
-        {
-            const std::string name(sortrace::toString(runs[winner->index].type));
-            ImGui::TextColored(palette::getSlotColor(runs[winner->index].color), "%s", name.c_str());
-        }
+        title = ImGui::GetTextLineHeight();
     }
-    const ui::ScopedFont font(ui::fonts::Label);
-    ImGui::TextColored(palette::getColor(palette::Color::Muted), "Best in %zu of %zu metrics", winner->wins.size(),
-                       kMetrics.size());
+    {
+        const ui::ScopedFont font(ui::fonts::Label);
+        detail = ImGui::GetTextLineHeight();
+    }
+
+    const float  padding = ui::scaled(kCardPadding);
+    const float  leading = ui::scaled(kLineGap);
+    const ImVec2 min     = ImGui::GetCursorScreenPos();
+    const ImVec2 size(ImGui::GetContentRegionAvail().x, padding * 2.0f + title + leading + detail);
+    const ImVec2 max(min.x + size.x, min.y + size.y);
+    ImDrawList&  list = *ImGui::GetWindowDrawList();
+    list.AddRectFilled(min, max, ui::toU32(palette::withAlpha(color, kCardTint)), ui::scaled(kCardRounding));
+    list.AddRect(min, max, ui::toU32(palette::withAlpha(color, kCardOutline)), ui::scaled(kCardRounding));
+
+    // The trophy in the middle of the card; the name and what it won beside it.
+    float textLeft = 0.0f;
+    {
+        const ui::ScopedFont font(ui::fonts::Title);
+        ImGui::SetCursorScreenPos(ImVec2(min.x + padding, min.y + (size.y - ImGui::GetTextLineHeight()) * 0.5f));
+        ImGui::TextColored(palette::getColor(palette::Color::Warning), "%s", ICON_TROPHY);
+        textLeft = ImGui::GetItemRectMax().x + padding;
+    }
+    {
+        const ui::ScopedFont font(ui::fonts::Heading);
+        ImGui::SetCursorScreenPos(ImVec2(textLeft, min.y + padding));
+        const std::string name = winner->tie ? "Tie for first place"
+                                             : std::string(sortrace::toString(runs[winner->index].type));
+        ImGui::TextUnformatted(name.c_str());
+    }
+    {
+        const ui::ScopedFont font(ui::fonts::Label);
+        ImGui::SetCursorScreenPos(ImVec2(textLeft, min.y + padding + title + leading));
+        ImGui::TextColored(palette::getColor(palette::Color::Muted), "Best in %zu of %zu metrics",
+                           winner->wins.size(), kMetrics.size());
+    }
+
+    ImGui::SetCursorScreenPos(min);
+    ImGui::Dummy(size);
     ImGui::Spacing();
 }
 
-// Name, a bar as long as the value next to the largest one, and the value.
-void drawRow(const Run& run, const RunStats& stat, Metric metric, double largest, bool best)
+// Each algorithm is named once, over its column, with its color under the name.
+void drawNames(std::span<const Run> runs)
 {
-    const ImVec2 at    = ImGui::GetCursorScreenPos();
-    const float  width = ImGui::GetContentRegionAvail().x;
-    ImGui::TextColored(palette::getColor(palette::Color::Muted), "%s", shortName(run).c_str());
+    const ui::ScopedFont font(ui::fonts::Label);
+    const Columns columns = columnsFor(runs.size());
+    const float   inset   = ui::scaled(kCellInset);
+    const float   y       = ImGui::GetCursorScreenPos().y;
+    const float   height  = ImGui::GetTextLineHeight() + ui::scaled(kNameBar + kRowGap);
 
-    if (!stat)
+    for (std::size_t i = 0; i < runs.size(); ++i)
     {
-        ui::rightAlignedOnLine("-", palette::getColor(palette::Color::TextDim));
-        return;
+        const float x = columns.at(i);
+        cellText(ImVec2(x + inset, y), columns.width - inset, palette::getColor(palette::Color::TextBright),
+                 shortName(runs[i]));
+        const float under = y + height - ui::scaled(kNameBar);
+        ImGui::GetWindowDrawList()->AddRectFilled(ImVec2(x + inset, under), ImVec2(x + columns.width, y + height),
+                                                  ui::toU32(palette::getSlotColor(runs[i].color)),
+                                                  ui::scaled(kNameBar) * 0.5f);
+        ImGui::SetCursorScreenPos(ImVec2(x, y));
+        ImGui::Dummy(ImVec2(columns.width, height));
+        if (ImGui::IsItemHovered())
+            ui::setTooltip("%.*s", static_cast<int>(sortrace::toString(runs[i].type).size()),
+                           sortrace::toString(runs[i].type).data());
+    }
+    ImGui::SetCursorScreenPos(ImVec2(columns.left, y));
+    ImGui::Dummy(ImVec2(0.0f, height));
+}
+
+// A value for each algorithm, and under it a bar as long as the value next to the largest one.
+void drawMetric(std::span<const Run> runs, std::span<const RunStats> stats, Metric metric)
+{
+    ImGui::Separator();
+    {
+        const ui::ScopedFont font(ui::fonts::Label);
+        ImGui::TextColored(palette::getColor(palette::Color::Muted), "%s", metricLabel(metric));
     }
 
-    const float area = std::max(width - ui::scaled(kNameWidth + kValueWidth + kBarGap), 1.0f);
-    const float bar  = largest > 0.0 ? area * static_cast<float>(metricValue(*stat, metric) / largest) : 0.0f;
-    const float middle = at.y + ImGui::GetTextLineHeight() * 0.5f;
-    const float half   = ui::scaled(kBarHeight) * 0.5f;
-    const float left   = at.x + ui::scaled(kNameWidth);
-    ImGui::GetWindowDrawList()->AddRectFilled(ImVec2(left, middle - half),
-                                              ImVec2(left + std::max(bar, ui::scaled(2.0f)), middle + half),
-                                              ui::toU32(palette::getSlotColor(run.color)), half);
+    double largest = 0.0;
+    for (const RunStats& stat : stats)
+        if (stat)
+            largest = std::max(largest, metricValue(*stat, metric));
 
-    const std::string text = fittedMetric(*stat, metric, ui::scaled(kValueWidth));
-    ui::rightAlignedOnLine(text, palette::getColor(best ? palette::Color::Success : palette::Color::TextBright));
-    const std::string full = ui::formatMetric(*stat, metric, false);
-    if (text != full && ImGui::IsItemHovered())
-        ui::setTooltip("%s", full.c_str());
+    const Columns columns = columnsFor(runs.size());
+    const float   inset   = ui::scaled(kCellInset);
+    const float   space   = columns.width - inset;
+    const float   y       = ImGui::GetCursorScreenPos().y;
+    const float   line    = ImGui::GetTextLineHeight();
+    // Alone, a value is not longer or better than anything.
+    const bool    compare = runs.size() > 1;
+    const float   height  = line + (compare ? ui::scaled(kBarHeight + kRowGap) : 0.0f);
+
+    for (std::size_t i = 0; i < runs.size(); ++i)
+    {
+        const float  x = columns.at(i) + inset;
+        const RunStats& stat = stats[i];
+        if (!stat)
+        {
+            cellText(ImVec2(x, y), space, palette::getColor(palette::Color::TextDim), "-");
+            continue;
+        }
+
+        ImDrawList&       list = *ImGui::GetWindowDrawList();
+        const bool        best = compare && isBest(stats, i, metric);
+        const std::string text = fittedMetric(*stat, metric, space);
+        if (best) // A shape as well as a color.
+        {
+            const float width = std::min(ImGui::CalcTextSize(text.c_str()).x, space);
+            list.AddRectFilled(ImVec2(x - inset, y - 1.0f), ImVec2(x + width + inset, y + line + 1.0f),
+                               ui::toU32(palette::withAlpha(palette::getColor(palette::Color::Success), kMarkTint)),
+                               ui::scaled(kMarkRounding));
+        }
+        cellText(ImVec2(x, y), space,
+                 palette::getColor(best ? palette::Color::Success : palette::Color::TextBright), text);
+        const std::string full = ui::formatMetric(*stat, metric, false);
+        if (text != full && ImGui::IsItemHovered())
+            ui::setTooltip("%s", full.c_str());
+
+        if (compare && largest > 0.0)
+        {
+            const float length = std::max(space * static_cast<float>(metricValue(*stat, metric) / largest),
+                                          ui::scaled(kBarHeight));
+            const float top = y + line + ui::scaled(kRowGap);
+            list.AddRectFilled(ImVec2(x, top), ImVec2(x + length, top + ui::scaled(kBarHeight)),
+                               ui::toU32(palette::getSlotColor(runs[i].color)), ui::scaled(kBarHeight) * 0.5f);
+        }
+    }
+    ImGui::SetCursorScreenPos(ImVec2(columns.left, y));
+    ImGui::Dummy(ImVec2(0.0f, height));
 }
 
 } // namespace
@@ -130,22 +256,9 @@ void results(UiContext& ctx)
         stats.push_back(run.ready() ? RunStats(run.session->getStatistics()) : std::nullopt);
 
     drawWinner(runs, stats);
-
-    const ui::ScopedFont font(ui::fonts::Label);
+    drawNames(runs);
     for (const Metric metric : kMetrics)
-    {
-        ImGui::TextColored(palette::getColor(palette::Color::TextDim), "%s", metricLabel(metric));
-
-        double largest = 0.0;
-        for (const RunStats& stat : stats)
-            if (stat)
-                largest = std::max(largest, metricValue(*stat, metric));
-
-        // Alone, a value is not better than anything.
-        for (std::size_t i = 0; i < runs.size(); ++i)
-            drawRow(runs[i], stats[i], metric, largest, runs.size() > 1 && isBest(stats, i, metric));
-        ImGui::Spacing();
-    }
+        drawMetric(runs, stats, metric);
 }
 
 } // namespace sections
