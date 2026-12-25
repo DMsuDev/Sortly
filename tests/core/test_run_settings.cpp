@@ -74,7 +74,9 @@ TEST(RunSettingsTest, AFifthAlgorithmIsRejected)
 
     for (const auto& info : sortrace::algorithms())
         if (!settings.isSelected(info.type))
+        {
             EXPECT_FALSE(settings.toggle(info.type));
+        }
     EXPECT_EQ(settings.algorithms.size(), RunSettings::kMaxSlots);
 }
 

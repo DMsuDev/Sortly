@@ -65,6 +65,8 @@ TEST(MetricTest, ADurationNamesItsUnitInTheLabel)
     {
         const char* unit = metricInfo(metric).unit;
         if (unit != nullptr)
+        {
             EXPECT_NE(std::string_view(metricLabel(metric)).find(unit), std::string_view::npos) << metricLabel(metric);
+        }
     }
 }
