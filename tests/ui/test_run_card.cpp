@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 #include "Sortly/Widgets/RunCard.hpp"
+#include "Sortly/Kit/Effects.hpp"
 #include "Sortly/SessionManager.hpp"
 
 #include <vigil/logging/log_system.h>
@@ -12,15 +13,17 @@
 
 #include <gtest/gtest.h>
 
+#include <algorithm>
+
+#include <cstring>
+
 using namespace Sortly;
-using Sortly::ui::statsFitBeside;
 
 namespace {
 
-// Narrow enough for the statistics to be behind the footer button.
 constexpr ImVec2 kCardSize(300.0f, 300.0f);
 
-class RunCardStatsButtonTest : public ::testing::Test
+class RunCardTest : public ::testing::Test
 {
 protected:
     // Sessions log, and Vigil asserts in Debug when it is not initialized.
@@ -54,7 +57,7 @@ protected:
         ImGui::SetNextWindowPos(ImVec2(0.0f, 0.0f));
         ImGui::SetNextWindowSize(ImVec2(600.0f, 500.0f));
         ImGui::Begin("Test");
-        ui::drawRunCard(0, m_Run, m_Visual, m_Chart, m_CardSize);
+        ui::drawRunCard(m_Run, m_Visual, m_Chart, m_CardSize);
         ImGui::End();
         ImGui::Render();
     }
@@ -66,29 +69,6 @@ protected:
         frame();
     }
 
-    void click()
-    {
-        ImGui::GetIO().AddMouseButtonEvent(ImGuiMouseButton_Left, true);
-        frame();
-        ImGui::GetIO().AddMouseButtonEvent(ImGuiMouseButton_Left, false);
-        frame();
-        frame();
-    }
-
-    /// The only item of a narrow card that reacts to the pointer in its bottom right corner.
-    bool moveToStatsButton()
-    {
-        // Upwards from just under the card to its middle, 4 px at a time.
-        for (int step = 0; step < 40; ++step)
-        {
-            moveTo(ImVec2(kCardSize.x - 30.0f, kCardSize.y + 20.0f - 4.0f * static_cast<float>(step)));
-            const ImGuiContext& context = *ImGui::GetCurrentContext();
-            if (context.HoveredIdPreviousFrame != 0)
-                return true;
-        }
-        return false;
-    }
-
     ChartSettings m_Chart;
     const RunVisual* m_Visual = nullptr;
 
@@ -98,8 +78,6 @@ protected:
         frame();
         return ImGui::GetDrawData()->TotalVtxCount;
     }
-
-    static bool popupOpen() { return !ImGui::GetCurrentContext()->OpenPopupStack.empty(); }
 
     static bool tooltipShown()
     {
@@ -125,66 +103,49 @@ protected:
 
 } // namespace
 
-TEST(RunCardTest, ARoomyCardShowsItsStatisticsBesideThePlot)
-{
-    EXPECT_TRUE(statsFitBeside(ImVec2(500.0f, 260.0f)));
-}
-
-TEST(RunCardTest, ANarrowCardPutsItsStatisticsBehindAButton)
-{
-    // The plot would be left with about 200 px next to the column.
-    EXPECT_FALSE(statsFitBeside(ImVec2(330.0f, 260.0f)));
-}
-
-TEST(RunCardTest, AShortCardPutsItsStatisticsBehindAButton)
-{
-    // The column would be cut before its last row.
-    EXPECT_FALSE(statsFitBeside(ImVec2(500.0f, 160.0f)));
-}
-
-TEST_F(RunCardStatsButtonTest, AStateThatDoesNotFitBesideTheTitleBecomesADotWithATooltip)
+TEST_F(RunCardTest, AStateThatDoesNotFitBesideTheTitleBecomesADotWithATooltip)
 {
     m_CardSize.x = 170.0f;
     pointAtState();
     EXPECT_TRUE(tooltipShown());
 }
 
-TEST_F(RunCardStatsButtonTest, AStateThatFitsIsWrittenOutAndNeedsNoTooltip)
+TEST_F(RunCardTest, AStateThatFitsIsWrittenOutAndNeedsNoTooltip)
 {
     pointAtState();
     EXPECT_FALSE(tooltipShown());
 }
 
-TEST_F(RunCardStatsButtonTest, HoveringShowsTheStatisticsUntilThePointerLeaves)
+TEST_F(RunCardTest, TheStateShowsHowFarItIs)
 {
-    frame();
-    ASSERT_TRUE(moveToStatsButton());
+    EXPECT_EQ(ui::cardState(Sortly::Run{}, nullptr), "Computing"); // No session yet.
 
-    // The tooltip waits a short delay before it appears.
-    for (int i = 0; i < 60; ++i)
-        frame();
-    EXPECT_TRUE(tooltipShown());
+    auto recording        = std::make_shared<SortRecording>();
+    recording->initial    = { 4, 1, 3, 2 };
+    recording->operations.assign(4, SortOperation{ .type = SortOperationType::Compare, .indexA = 0, .indexB = 1 });
+    ASSERT_TRUE(m_Run.playback.load(recording));
+    EXPECT_EQ(ui::cardState(m_Run, nullptr), "Ready");
 
-    moveTo(ImVec2(500.0f, 400.0f));
-    frame();
-    EXPECT_FALSE(tooltipShown());
+    m_Run.playback.stepForward();
+    EXPECT_EQ(ui::cardState(m_Run, nullptr), "Paused 25%");
+
+    m_Run.playback.play();
+    EXPECT_EQ(ui::cardState(m_Run, nullptr), "Running 25%");
+
+    m_Run.error = RunError::NoData;
+    EXPECT_EQ(ui::cardState(m_Run, nullptr), "Error");
 }
 
-TEST_F(RunCardStatsButtonTest, ClickingKeepsTheStatisticsOpenUntilAClickElsewhere)
+TEST_F(RunCardTest, ACardShowsNoStatistics)
 {
-    frame();
-    ASSERT_TRUE(moveToStatsButton());
-    click();
-    EXPECT_TRUE(popupOpen());
+    m_CardSize = ImVec2(560.0f, 400.0f); // Room to spare, where a column of figures used to go.
+    drawnVertices();
 
-    moveTo(ImVec2(500.0f, 400.0f));
-    EXPECT_TRUE(popupOpen());
-
-    click();
-    EXPECT_FALSE(popupOpen());
+    for (const ImGuiWindow* window : ImGui::GetCurrentContext()->Windows)
+        EXPECT_EQ(std::strstr(window->Name, "##Stats"), nullptr) << window->Name;
 }
 
-TEST_F(RunCardStatsButtonTest, FilledLinesCoverTheAreaUnderTheLine)
+TEST_F(RunCardTest, FilledLinesCoverTheAreaUnderTheLine)
 {
     m_Chart.view      = ChartView::Lines;
     const int outline = drawnVertices();
@@ -193,7 +154,7 @@ TEST_F(RunCardStatsButtonTest, FilledLinesCoverTheAreaUnderTheLine)
     EXPECT_GT(drawnVertices(), outline);
 }
 
-TEST_F(RunCardStatsButtonTest, TheHeatmapOutlinesTheElementsInPlay)
+TEST_F(RunCardTest, TheHeatmapOutlinesTheElementsInPlay)
 {
     auto recording     = std::make_shared<SortRecording>();
     recording->initial = { 4, 1, 3, 2 };
@@ -211,7 +172,7 @@ TEST_F(RunCardStatsButtonTest, TheHeatmapOutlinesTheElementsInPlay)
     EXPECT_GT(drawnVertices(), idle);
 }
 
-TEST_F(RunCardStatsButtonTest, DownsamplingDrawsFewerElements)
+TEST_F(RunCardTest, DownsamplingDrawsFewerElements)
 {
     auto recording = std::make_shared<SortRecording>();
     recording->initial.assign(64, 1);
@@ -225,21 +186,11 @@ TEST_F(RunCardStatsButtonTest, DownsamplingDrawsFewerElements)
     EXPECT_LT(drawnVertices(), full);
 }
 
-TEST_F(RunCardStatsButtonTest, ACountThatDoesNotFitIsShortenedAndATimeNeverIs)
-{
-    ImGui::NewFrame(); // Text is measured with the current font.
-    const SortStatistics stats{ .reads = 1'547'716, .computeTimeMs = 240.14 };
-
-    EXPECT_EQ(ui::fittedMetric(stats, Metric::Reads, 1000.0f), "1,547,716");
-    EXPECT_EQ(ui::fittedMetric(stats, Metric::Reads, 1.0f), "1.55M");
-    EXPECT_EQ(ui::fittedMetric(stats, Metric::ComputeTime, 1.0f), "240.14");
-    ImGui::EndFrame();
-}
-
-TEST_F(RunCardStatsButtonTest, ACardThatIsAppearingDrawsWhatHasEnteredSoFar)
+TEST_F(RunCardTest, ACardThatIsAppearingDrawsWhatHasEnteredSoFar)
 {
     RunVisual appearing;
     appearing.reveal.start({}, std::vector<float>(16, 1.0f));
+    ui::setGlow(0.0f); // Vertices stand for elements here, and a halo would add its own.
 
     for (const ChartView view : { ChartView::Bars, ChartView::Heatmap })
     {
@@ -250,4 +201,59 @@ TEST_F(RunCardStatsButtonTest, ACardThatIsAppearingDrawsWhatHasEnteredSoFar)
         m_Visual = &appearing;
         EXPECT_LT(drawnVertices(), full) << static_cast<int>(view);
     }
+    ui::setGlow(1.0f);
+}
+
+TEST_F(RunCardTest, TheHaloIsNotCutAtTheBottomOfTheCards)
+{
+    // Cards that fill their area: what spills out of them must not be clipped by it.
+    float windowClip = 0.0f;
+    float haloClip   = 0.0f;
+    for (int i = 0; i < 2; ++i)
+    {
+        ImGui::NewFrame();
+        ImGui::SetNextWindowPos(ImVec2(0.0f, 0.0f));
+        ImGui::SetNextWindowSize(ImVec2(600.0f, 500.0f));
+        ImGui::Begin("Test");
+        ImGui::BeginChild("Cards", m_CardSize);
+        ImDrawList& list = *ImGui::GetWindowDrawList();
+        windowClip       = list.GetClipRectMax().y;
+        ui::drawRunCard(m_Run, m_Visual, m_Chart, m_CardSize);
+        haloClip = 0.0f;
+        for (const ImDrawCmd& command : list.CmdBuffer)
+            if (command.ElemCount > 0)
+                haloClip = std::max(haloClip, command.ClipRect.w);
+        ImGui::EndChild();
+        ImGui::End();
+        ImGui::Render();
+    }
+
+    EXPECT_GT(haloClip, windowClip);
+}
+
+TEST_F(RunCardTest, ACardScrolledHalfAwayPaintsNothingUnderTheCards)
+{
+    // What sits under the cards (the legend) is drawn first, so a spill would cover it.
+    float windowClip = 0.0f;
+    float paintClip  = 0.0f;
+    for (int i = 0; i < 2; ++i)
+    {
+        ImGui::NewFrame();
+        ImGui::SetNextWindowPos(ImVec2(0.0f, 0.0f));
+        ImGui::SetNextWindowSize(ImVec2(600.0f, 500.0f));
+        ImGui::Begin("Test");
+        ImGui::BeginChild("Cards", ImVec2(m_CardSize.x, m_CardSize.y * 0.5f));
+        ImDrawList& list = *ImGui::GetWindowDrawList();
+        windowClip       = list.GetClipRectMax().y;
+        ui::drawRunCard(m_Run, m_Visual, m_Chart, m_CardSize);
+        paintClip = 0.0f;
+        for (const ImDrawCmd& command : list.CmdBuffer)
+            if (command.ElemCount > 0)
+                paintClip = std::max(paintClip, command.ClipRect.w);
+        ImGui::EndChild();
+        ImGui::End();
+        ImGui::Render();
+    }
+
+    EXPECT_LE(paintClip, windowClip);
 }

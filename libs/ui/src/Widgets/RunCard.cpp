@@ -3,14 +3,13 @@
 
 #include "Sortly/Widgets/RunCard.hpp"
 #include "Sortly/Widgets/ArrayPlot.hpp"
+#include "Sortly/Kit/Effects.hpp"
+#include "Sortly/Layout/Metrics.hpp"
 #include "Sortly/Kit/UiKit.hpp"
 
 #include "Sortly/Theme/Palette.hpp"
 #include "Sortly/Theme/UiTheme.hpp"
 
-#include "Sortly/Icons.hpp"
-#include "Sortly/Model/Format.hpp"
-#include "Sortly/Model/Metric.hpp"
 #include "Sortly/Scaling.hpp"
 #include "Sortly/SortTypes.hpp"
 
@@ -29,45 +28,42 @@ namespace {
 constexpr float kCardPaddingX      = 14.0f;
 constexpr float kCardPaddingY      = 12.0f;
 constexpr float kHeaderHeight      = 32.0f;
-constexpr float kStatsWidth        = 112.0f;
-constexpr float kPlotGap           = 10.0f;
-constexpr float kFooterHeight      = 32.0f;
 constexpr float kMinPlotWidth      = 80.0f;
 constexpr float kMinPlotHeight     = 60.0f;
-constexpr float kViablePlotWidth   = 260.0f; // Smaller next to the column, the plot looks squeezed.
-constexpr float kViablePlotHeight  = 140.0f; // Shorter, the column loses its last rows.
 constexpr float kMinPlotAspect     = 1.35f;
-constexpr float kStatsButtonHeight = 20.0f;
-constexpr float kStatsPopupWidth   = 200.0f;
-constexpr float kStatsButtonWidth  = 62.0f;
 constexpr float kMinTextGap        = 8.0f;
 constexpr double kGappedBarWidth   = 0.78; // Relative to the slot of each bar.
 constexpr float kTitleMark         = 10.0f; // Square before the title, and the state when it is a dot.
 constexpr float kTitleGap          = 8.0f;  // Between the square and the title.
+constexpr float kHaloSpread        = 22.0f;
 
 struct StateTag
 {
-    const char* label = nullptr;                        // Label for the state
-    ImVec4      color = ImVec4(0.0f, 0.0f, 0.0f, 1.0f); // Color associated with the state
+    std::string label;
+    ImVec4      color = ImVec4(0.0f, 0.0f, 0.0f, 1.0f);
 };
 
 [[nodiscard]] StateTag stateOf(const Run& run, const RunVisual* visual)
 {
     if (run.error != RunError::None)
-        return { .label = "ERROR", .color = palette::getColor(palette::Color::Danger) };
+        return { .label = "Error", .color = palette::getColor(palette::Color::Danger) };
     if (run.computing || !run.session)
-        return { .label = "BUILDING", .color = palette::getColor(palette::Color::Warning) };
+        return { .label = "Computing", .color = palette::getColor(palette::Color::Warning) };
 
     const SortPlayback& playback = run.playback;
-    if (playback.isPlaying())  return { .label = "RUNNING", .color = palette::getColor(palette::Color::Info) };
-    if (playback.isPaused())   return { .label = "PAUSED",  .color = palette::getColor(palette::Color::Warning) };
-    if (playback.isFinished())
-    {
-        return (visual && visual->sweepDone())
-            ? StateTag{ .label = "SORTED",  .color = palette::getColor(palette::Color::Success) }
-            : StateTag{ .label = "RUNNING", .color = palette::getColor(palette::Color::Info) };
-    }
-    return { .label = "READY", .color = palette::getColor(palette::Color::Muted) };
+    // Rounded down, so it never reads 100% before the last step.
+    const int percent = static_cast<int>(playback.getProgress() * 100.0f);
+    const auto at = [percent](const char* name, palette::Color color) {
+        return StateTag{ .label = std::format("{} {}%", name, percent), .color = palette::getColor(color) };
+    };
+
+    if (playback.isPaused())
+        return at("Paused", palette::Color::Warning);
+    if (playback.isFinished() && visual && visual->sweepDone())
+        return { .label = "Sorted", .color = palette::getColor(palette::Color::Success) };
+    if (playback.isPlaying() || playback.isFinished())
+        return at("Running", palette::Color::Info);
+    return { .label = "Ready", .color = palette::getColor(palette::Color::Muted) };
 }
 
 [[nodiscard]] std::string_view runErrorText(RunError error) noexcept
@@ -85,35 +81,35 @@ struct StateTag
     return "Could not create this run.";
 }
 
-[[nodiscard]] ImVec4 cardBackground(const ImVec4& accent)
+// The card's surface: its shadow, its halo and a shade of its own color from the top. Drawn in the
+// parent's list, so the card does not clip what spills out of it.
+void drawCardSurface(const ImVec2& size, const ImVec4& color)
 {
-    constexpr float kTint = 0.03f; // Accent-base blend tint factor
-    const ImVec4&   base  = palette::getColor(palette::Color::Surface);
-    return {
-        base.x + (accent.x - base.x) * kTint,
-        base.y + (accent.y - base.y) * kTint,
-        base.z + (accent.z - base.z) * kTint,
-        1.0f
-    };
-}
+    ImDrawList&  list     = *ImGui::GetWindowDrawList();
+    const ImVec2 min      = ImGui::GetCursorScreenPos();
+    const ImVec2 max(min.x + size.x, min.y + size.y);
+    const float  rounding = ImGui::GetStyle().ChildRounding;
+    const float  spread   = scaled(kHaloSpread);
 
-[[nodiscard]] std::string metricText(const Run& run, Metric metric)
-{
-    return run.ready() ? formatMetric(run.session->getStatistics(), metric) : std::string("-");
-}
+    // The cards fill their area, so the halo may spill out of it: by the margin above, under the top
+    // bar, and as far as it reaches elsewhere. Not past an edge that cuts the card: it is scrolled
+    // away there, and the legend under the cards would be painted over.
+    const ImVec2 clipMin = list.GetClipRectMin();
+    const ImVec2 clipMax = list.GetClipRectMax();
+    const float  above   = min.y >= clipMin.y ? scaled(layout::kContentMargin) : 0.0f;
+    const float  below   = max.y <= clipMax.y ? spread : 0.0f;
+    list.PushClipRect(ImVec2(clipMin.x - spread, clipMin.y - above), ImVec2(clipMax.x + spread, clipMax.y + below),
+                      false);
 
-[[nodiscard]] float spaceLeftOnLine()
-{
-    return ImGui::GetContentRegionMax().x - (ImGui::GetItemRectMax().x - ImGui::GetWindowPos().x);
-}
+    dropShadow(list, min, max, rounding, scaled(16.0f), scaled(6.0f));
+    glow(list, min, max, rounding, spread, color, 0.18f, scaled(4.0f));
 
-void drawStatRow(const char* label, std::string_view value)
-{
-    {
-        const ScopedFont font(fonts::Label);
-        ImGui::TextColored(palette::getColor(palette::Color::Muted), "%s", label);
-    }
-    rightAlignedOnLine(value, palette::getColor(palette::Color::TextBright));
+    const float   tint = 0.06f + 0.06f * currentGlow();
+    const ImVec4& base = palette::getColor(palette::Color::Surface);
+    const ImVec4  top(base.x + (color.x - base.x) * tint, base.y + (color.y - base.y) * tint,
+                      base.z + (color.z - base.z) * tint, 1.0f);
+    gradientRect(list, min, max, top, palette::getColor(palette::Color::SurfaceHi), rounding, true);
+    list.PopClipRect();
 }
 
 /// The state without its name, for a card too narrow for the pill.
@@ -125,15 +121,15 @@ void drawStateDot(const StateTag& state, float height)
     ImGui::GetWindowDrawList()->AddCircleFilled(ImVec2(pos.x + size * 0.5f, pos.y + height * 0.5f), size * 0.5f,
                                                 toU32(state.color));
     if (ImGui::IsItemHovered())
-        setTooltip("%s", state.label);
+        setTooltip("%s", state.label.c_str());
 }
 
-void drawHeader(std::size_t slot, const Run& run, const RunVisual* visual, const ImVec4& color)
+void drawHeader(const Run& run, const RunVisual* visual, const ImVec4& color)
 {
     const StateTag state = stateOf(run, visual);
     const float    pillW = pillWidth(state.label);
 
-    std::string title = std::format("{}. {}", slot + 1, sortrace::toString(run.type));
+    const std::string title(sortrace::toString(run.type));
     float titleHeight = 0.0f;
     bool  pillFits    = true;
 
@@ -142,8 +138,6 @@ void drawHeader(std::size_t slot, const Run& run, const RunVisual* visual, const
         titleHeight = ImGui::GetTextLineHeight();
         pillFits    = scaled(kTitleMark + kTitleGap + kMinTextGap) + ImGui::CalcTextSize(title.c_str()).x + pillW
                       <= ImGui::GetContentRegionAvail().x;
-        if (!pillFits) // The square already has the color of the slot; its number is the first thing to go.
-            title = sortrace::toString(run.type);
 
         const float  dot         = scaled(kTitleMark);
         const ImVec2 pos         = ImGui::GetCursorScreenPos();
@@ -164,170 +158,10 @@ void drawHeader(std::size_t slot, const Run& run, const RunVisual* visual, const
         drawStateDot(state, titleHeight);
 }
 
-// ---------------------------------------------------------------------------
-// Responsive body
-// ---------------------------------------------------------------------------
-
-void drawStatsColumn(const Run& run, float height)
-{
-    ImGui::BeginChild("##Stats", ImVec2(scaled(kStatsWidth), height), ImGuiChildFlags_None,
-                      ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse);
-
-    {
-        const ScopedFont font(fonts::Label);
-        ImGui::TextColored(palette::getColor(palette::Color::TextDim), "STATISTICS");
-    }
-    ImGui::Dummy(ImVec2(0.0f, scaled(2.0f)));
-
-    ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, scaled(6.0f, 5.0f));
-    for (const Metric metric : kMetrics)
-    {
-        if (ImGui::GetCursorPosY() + ImGui::GetTextLineHeight() > height)
-            break;
-
-        // The column is narrow: the labels carry the unit and long counts are shortened.
-        const char* label = metricShortLabel(metric);
-        std::string value = "-";
-        if (run.ready())
-        {
-            float taken = ImGui::GetStyle().ItemSpacing.x;
-            {
-                const ScopedFont font(fonts::Label);
-                taken += ImGui::CalcTextSize(label).x;
-            }
-            value = fittedMetric(run.session->getStatistics(), metric, ImGui::GetContentRegionAvail().x - taken);
-        }
-        drawStatRow(label, value);
-    }
-    ImGui::PopStyleVar();
-
-    ImGui::EndChild();
-}
-
-void drawStatsContent(const Run& run)
-{
-    {
-        const ScopedFont font(fonts::Label);
-        ImGui::TextColored(palette::getColor(palette::Color::TextDim), "STATISTICS");
-    }
-    ImGui::Dummy(ImVec2(0.0f, scaled(2.0f)));
-
-    ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, scaled(6.0f, 5.0f));
-    for (const Metric metric : kMetrics)
-        drawStatRow(metricShortLabel(metric), metricText(run, metric));
-    if (run.session)
-        drawStatRow("Complexity", run.session->getAlgorithmComplexity());
-    ImGui::PopStyleVar();
-}
-
-void drawStatsButton(const Run& run, const ImVec4& color)
-{
-    constexpr const char* kPopupId = "##StatsPopup";
-    const ImVec2 size = scaled(kStatsButtonWidth, kStatsButtonHeight);
-
-    ImGui::SameLine(ImGui::GetContentRegionMax().x - size.x);
-
-    bool clicked = false;
-    {
-        const ScopedColor bg    (ImGuiCol_Button,        palette::withAlpha(color, 0.12f));
-        const ScopedColor hover (ImGuiCol_ButtonHovered, palette::withAlpha(color, 0.18f));
-        const ScopedColor active(ImGuiCol_ButtonActive,  palette::withAlpha(color, 0.30f));
-        const ScopedColor text  (ImGuiCol_Text,          color);
-        const ScopedFont  font  (fonts::Label);
-
-        ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, ImVec2(0.0f, 0.0f));
-        clicked = ImGui::Button(ICON_INFO " Stats##StatsButton", size);
-        ImGui::PopStyleVar();
-    }
-
-    const bool   hovered = ImGui::IsItemHovered(ImGuiHoveredFlags_DelayShort);
-    const ImVec2 anchor(ImGui::GetItemRectMax().x, ImGui::GetItemRectMin().y - scaled(6.0f));
-
-    if (clicked)
-        ImGui::OpenPopup(kPopupId);
-
-    const bool pinned = ImGui::IsPopupOpen(kPopupId);
-    if (!pinned && !hovered)
-        return;
-
-    ImGui::SetNextWindowPos(anchor, ImGuiCond_Always, ImVec2(1.0f, 1.0f));
-    ImGui::SetNextWindowSize(ImVec2(scaled(kStatsPopupWidth), 0.0f));
-
-    if (pinned)
-    {
-        if (beginPopup(kPopupId))
-        {
-            drawStatsContent(run);
-            ImGui::EndPopup();
-        }
-    }
-    else if (beginTooltip())
-    {
-        drawStatsContent(run);
-        ImGui::EndTooltip();
-    }
-}
-
-void drawFooter(const Run& run, const ImVec4& color, bool compact)
-{
-    const bool  ready    = run.ready();
-    const float progress = ready ? run.playback.getProgress() : 0.0f;
-
-    char caption[96];
-    if (ready)
-    {
-        const SortPlayback& playback = run.playback;
-        const auto [out, _] = std::format_to_n(
-            caption, sizeof(caption) - 1,
-            "{:.0f}%  \xC2\xB7  {} / {}{}",
-            static_cast<double>(progress) * 100.0,
-            formatCount(playback.getCurrentOperationIndex()),
-            formatCount(playback.getTotalOperations()),
-            compact ? "" : " steps");
-        *out = '\0';
-    }
-    else
-    {
-        const std::string_view msg = compact ? "Building..." : "Building the operation timeline...";
-        const auto [out, _] = std::format_to_n(caption, sizeof(caption) - 1, "{}", msg);
-        *out = '\0';
-    }
-
-    const ScopedFont font(fonts::Label);
-
-    // Beside the button, the step counts go before anything overlaps.
-    if (compact && ready && ImGui::CalcTextSize(caption).x + scaled(kMinTextGap + kStatsButtonWidth) > ImGui::GetContentRegionAvail().x)
-    {
-        const auto [out, _] = std::format_to_n(caption, sizeof(caption) - 1, "{:.0f}%", static_cast<double>(progress) * 100.0);
-        *out = '\0';
-    }
-    ImGui::TextColored(palette::getColor(palette::Color::Muted), "%s", caption);
-
-    if (compact)
-    {
-        drawStatsButton(run, color);
-        return;
-    }
-
-    if (!run.session)
-        return;
-
-    const std::string_view complexity = run.session->getAlgorithmComplexity();
-    if (complexity.empty())
-        return;
-
-    const char* begin  = complexity.data();
-    const float needed = ImGui::CalcTextSize(begin, begin + complexity.size()).x + scaled(kMinTextGap);
-    if (spaceLeftOnLine() >= needed)
-        rightAlignedOnLine(complexity, palette::getColor(palette::Color::TextDim));
-}
-
 void drawBody(const Run& run, const RunVisual* visual, const ChartSettings& chart, const ImVec4& color)
 {
-    const ImVec2 avail  = ImGui::GetContentRegionAvail();
-    const bool   beside = statsFitBeside(avail);
-    const ImVec2 plot(std::max(scaled(kMinPlotWidth),  beside ? avail.x - scaled(kStatsWidth + kPlotGap) : avail.x),
-                      std::max(scaled(kMinPlotHeight), avail.y - scaled(kFooterHeight)));
+    const ImVec2 avail = ImGui::GetContentRegionAvail();
+    const ImVec2 plot(std::max(scaled(kMinPlotWidth), avail.x), std::max(scaled(kMinPlotHeight), avail.y));
 
     const ArrayPlotState plotState{
         .motion = visual ? &visual->motion : nullptr,
@@ -339,18 +173,10 @@ void drawBody(const Run& run, const RunVisual* visual, const ChartSettings& char
     arrayPlot("##Plot", run.currentData(), plotState,
               { .accentColor = color,
                 .view        = chart.view,
-                .barWidth    = chart.barGap ? kGappedBarWidth : 1.0,
+                .barWidth    = chart.gap ? kGappedBarWidth : 1.0,
                 .filledLines = chart.filledLines,
-                .cellGap     = chart.heatmapGap,
+                .cellGap     = chart.gap,
                 .downsample  = chart.downsample, }, plot);
-
-    if (beside)
-    {
-        ImGui::SameLine(0.0f, scaled(kPlotGap));
-        drawStatsColumn(run, plot.y);
-    }
-
-    drawFooter(run, color, !beside);
 }
 
 void drawError(std::string_view message)
@@ -365,28 +191,19 @@ void drawError(std::string_view message)
 
 } // namespace
 
-std::string fittedMetric(const SortStatistics& stats, Metric metric, float width)
+std::string cardState(const Run& run, const RunVisual* visual)
 {
-    std::string text = formatMetric(stats, metric, false);
-    if (metricInfo(metric).unit != nullptr || ImGui::CalcTextSize(text.c_str()).x <= width)
-        return text;
-    return formatShortCount(static_cast<std::uint64_t>(metricValue(stats, metric)));
+    return stateOf(run, visual).label;
 }
 
-bool statsFitBeside(const ImVec2& body)
+void drawRunCard(const Run& run, const RunVisual* visual, const ChartSettings& chart, const ImVec2& size)
 {
-    return body.x - scaled(kStatsWidth + kPlotGap) >= scaled(kViablePlotWidth)
-        && body.y - scaled(kFooterHeight) >= scaled(kViablePlotHeight);
-}
+    const ImVec4 color = palette::getSlotColor(run.color);
 
-void drawRunCard(std::size_t slot, const Run& run, const RunVisual* visual, const ChartSettings& chart,
-                 const ImVec2& size)
-{
-    const ImVec4 color = palette::getSlotColor(slot);
-
-    ImGui::PushID(static_cast<int>(slot));
+    ImGui::PushID(static_cast<int>(run.type)); // An algorithm is in the comparison once.
     {
-        const ScopedColor bg    (ImGuiCol_ChildBg, cardBackground(color));
+        drawCardSurface(size, color);
+        const ScopedColor bg    (ImGuiCol_ChildBg, ImVec4(0.0f, 0.0f, 0.0f, 0.0f));
         const ScopedColor border(ImGuiCol_Border,  palette::withAlpha(color, 0.55f));
 
         ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, scaled(kCardPaddingX, kCardPaddingY));
@@ -394,9 +211,7 @@ void drawRunCard(std::size_t slot, const Run& run, const RunVisual* visual, cons
                           ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse);
         ImGui::PopStyleVar();
 
-        cornerGlow(ImGui::GetWindowPos(), std::min(size.x, size.y) * 0.9f, ImGui::GetStyle().ChildRounding, color, 0.16f);
-
-        drawHeader(slot, run, visual, color);
+        drawHeader(run, visual, color);
         ImGui::Spacing();
 
         if (run.error != RunError::None)
@@ -409,17 +224,15 @@ void drawRunCard(std::size_t slot, const Run& run, const RunVisual* visual, cons
     ImGui::PopID();
 }
 
-float maxUsefulCardHeight(float cardWidth)
+ImVec2 cardChrome()
 {
-    const float plotW  = cardWidth - 2.0f * scaled(kCardPaddingX);
-    const float chrome = 2.0f * scaled(kCardPaddingY) + scaled(kHeaderHeight) + scaled(kFooterHeight);
-    return plotW / kMinPlotAspect + chrome;
+    return scaled(2.0f * kCardPaddingX, 2.0f * kCardPaddingY + kHeaderHeight);
 }
 
-ImVec2 cardSideChrome()
+float maxUsefulCardHeight(float cardWidth)
 {
-    return scaled(2.0f * kCardPaddingX + kStatsWidth + kPlotGap,
-                  2.0f * kCardPaddingY + kHeaderHeight + kFooterHeight);
+    const ImVec2 chrome = cardChrome();
+    return (cardWidth - chrome.x) / kMinPlotAspect + chrome.y;
 }
 
 } // namespace Sortly::ui

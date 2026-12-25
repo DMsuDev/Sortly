@@ -21,6 +21,8 @@ enum class Color : std::uint8_t
     OnAccent, ButtonPrimary, ButtonPrimaryHover, ButtonPrimaryActive,
     CloseHover, CloseActive, Slot0, Slot1, Slot2, Slot3,
     HeatLow, HeatMid, HeatHigh,
+    AccentEnd, ///< Where a gradient that starts at Accent ends.
+    Shadow,
 
     Count, // Keep this as the last enumerator to track the number of colors.
 };

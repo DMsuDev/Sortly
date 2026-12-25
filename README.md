@@ -27,7 +27,7 @@ The interface is made with **GLFW**, **OpenGL**, **Dear ImGui** and **ImPlot**. 
 > Sortly is under active development. It is reasonably stable, but future releases may bring significant changes.
 
 <div align="center">
-  <img width="900px" alt="Three Sortly windows: four algorithms as bars, two as heatmaps, and the narrow layout with line charts" src="docs/assets/sortly-overview.png">
+  <img width="900px" alt="Four algorithms paused at the same step, cut into the Bars, Lines and Heatmap views, next to the phone layout" src="docs/assets/sortly-overview.png">
   <p><sub><i>Comparing sorting algorithms side by side</i></sub></p>
   <a href="https://dmsudev.github.io/Sortly/">
     <img src="docs/assets/demo-button.svg" alt="Launch Interactive Demo">
@@ -36,26 +36,27 @@ The interface is made with **GLFW**, **OpenGL**, **Dear ImGui** and **ImPlot**. 
 
 ## Features
 
+The buttons on the left open Algorithms, Results and Appearance in a floating window over the charts. More holds the console, the keyboard shortcuts and About.
+
 ### Compare algorithms
 
-- Choose from bubble, cocktail, selection, insertion, quick, merge, heap and shell sort.
-- Read the comparisons, swaps, reads, writes, compute time and complexity of each one.
-- When you compare, a chart shows one metric at a time and a summary names the most efficient algorithm.
+- Choose from one to four of bubble, cocktail, selection, insertion, quick, merge, heap and shell sort. The list shows the complexity of each, and a chosen one keeps its color.
+- Results shows the comparisons, swaps, reads, writes and compute time of each one. When you compare, it marks the best value of each and names the most efficient algorithm.
 
 ### Control the playback
 
-- Play, pause, stop, or step forward and backward, at any speed from 1 to 100.
+- Play, pause, go back to the start, or step forward and backward, at any speed from 1 to 100.
 - Click or drag the timeline to jump to any step. It marks where each algorithm finishes.
-- Sort arrays of 16 to 1024 values.
+- Sort arrays of 16 to 1024 values. When the playback bar runs short of room, speed and size move behind a button.
 
 ### Change the view
 
 - See the array as bars, a line or a heatmap, where the color of each cell shows its value.
 - Draw bars and cells without gaps, or fill the area under the line.
+- Choose a subtle, medium or intense glow, whatever the theme.
 - Watch a new array come in element by element, and the chart widen or narrow as its size changes.
 - Draw fewer elements to keep large arrays easy to read.
-- Turn on preview mode to hide the panels and give the charts the whole window.
-- Use it on a phone or in a narrow window.
+- Use it on a phone or in a narrow window, where one menu button replaces the side bar.
 
 ## Themes
 
@@ -72,14 +73,14 @@ Sortly comes with five themes: Dark, Light, Nord Dark, Nord Light and Sage Light
 | `Space`      | Play or pause every algorithm |
 | `Left`       | Step back                     |
 | `Right`      | Step forward                  |
-| `R`          | Rebuild the runs              |
+| `R`          | Back to the start             |
 | `N`          | New array                     |
 | `B`          | Bars view                     |
 | `L`          | Lines view                    |
 | `H`          | Heatmap view                  |
 | `F11`        | Toggle fullscreen (desktop)   |
-| `Z`          | Toggle preview mode           |
-| `Esc`        | Leave preview mode            |
+| `Z`          | Open or close last section    |
+| `Esc`        | Close the floating window     |
 | `` Ctrl+` `` | Open or close the console     |
 
 ## How it works

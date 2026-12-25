@@ -4,9 +4,11 @@
 #include "Sortly/Widgets/Timeline.hpp"
 #include "Sortly/SessionManager.hpp"
 #include "Sortly/Kit/Buttons.hpp"
+#include "Sortly/Icons.hpp"
 #include "Sortly/Theme/UiTheme.hpp"
 
 #include <imgui.h>
+#include <imgui_internal.h>
 #include <vigil/logging/log_system.h>
 
 #include <gtest/gtest.h>
@@ -62,13 +64,16 @@ protected:
         ImGui::SetNextWindowPos(ImVec2(0.0f, 0.0f));
         ImGui::SetNextWindowSize(ImGui::GetIO().DisplaySize);
         ImGui::Begin("Test", nullptr, ImGuiWindowFlags_NoDecoration);
-        m_Start = ImGui::GetCursorScreenPos();
-        m_Timeline.draw(m_Run, m_Settings, m_State, kWidth);
+        m_Window = ImGui::GetCurrentWindow();
+        m_Start  = ImGui::GetCursorScreenPos();
+        m_Timeline.draw(m_Run, m_Settings, m_State, m_Width, m_Touch);
         // Measured with the fonts of a frame, which there is none of outside one.
-        m_Bar    = ui::Timeline::bar(kWidth, m_Run.stepCount());
-        m_Narrow = ui::Timeline::height(260.0f);
-        m_Wide   = ui::Timeline::height(kWidth);
+        m_Bar    = ui::Timeline::bar(m_Width, m_Run.stepCount(), m_Touch);
+        m_Narrow = ui::Timeline::height(260.0f, false);
+        m_Wide   = ui::Timeline::height(kWidth, false);
         m_Row    = ui::compactButtonHeight();
+        m_Mode   = ui::Timeline::mode(m_Width, m_Touch);
+        m_Height = ui::Timeline::height(m_Width, m_Touch);
         ImGui::End();
         ImGui::Render();
 
@@ -123,6 +128,39 @@ protected:
         return 0;
     }
 
+    ImGuiID idOf(const char* label)
+    {
+        frame();
+        return ImHashStr(label, 0, ImHashStr("Timeline", 0, m_Window->ID));
+    }
+
+    void press(const char* label)
+    {
+        ImGui::ActivateItemByID(idOf(label));
+        frame();
+        frame();
+        frame();
+    }
+
+    /// @return Rows of pixels where the pointer is over the item, in any column.
+    int rowsOver(const char* label)
+    {
+        const ImGuiID item = idOf(label);
+        int           rows = 0;
+        for (int y = 0; y < 140; ++y)
+            for (int x = 8; x < static_cast<int>(m_Width) + 8; x += 6)
+            {
+                ImGui::GetIO().AddMousePosEvent(static_cast<float>(x), static_cast<float>(y));
+                frame();
+                if (ImGui::GetCurrentContext()->HoveredId == item)
+                {
+                    ++rows;
+                    break;
+                }
+            }
+        return rows;
+    }
+
     SessionManager m_Sessions;
     RunSettings    m_Settings;
     RunController  m_Run{ [this](SortAlgorithmType type, const RunSettings& settings) {
@@ -136,6 +174,11 @@ protected:
     float                m_Narrow = 0.0f;
     float                m_Wide   = 0.0f;
     float                m_Row    = 0.0f;
+    float                m_Width  = kWidth;
+    bool                 m_Touch  = false;
+    float                m_Height = 0.0f;
+    ui::layout::DockMode m_Mode   = ui::layout::DockMode::Full;
+    ImGuiWindow*         m_Window = nullptr;
 };
 
 } // namespace
@@ -197,4 +240,56 @@ TEST_F(TimelineTest, ANarrowOneTakesMoreRows)
     frame();
 
     EXPECT_GT(m_Narrow, m_Wide);
+}
+
+TEST_F(TimelineTest, AWideOneShowsSpeedAndSize)
+{
+    m_Width = 1100.0f;
+    build();
+    frame();
+
+    EXPECT_EQ(m_Mode, ui::layout::DockMode::Full);
+    EXPECT_GT(rowsOver("##Speed"), 0);
+    EXPECT_GT(rowsOver("##Elements"), 0);
+    EXPECT_EQ(rowsOver(ICON_SLIDERS "##Playback"), 0);
+}
+
+TEST_F(TimelineTest, APhoneUsesTwoRowsAndFoldsSpeedAndSize)
+{
+    m_Width = 384.0f;
+    m_Touch = true;
+    build();
+    frame();
+
+    EXPECT_EQ(m_Mode, ui::layout::DockMode::TwoRows);
+    EXPECT_FLOAT_EQ(m_Height, 44.0f * 2.0f + 6.0f);
+    EXPECT_FLOAT_EQ(m_Bar.x, 0.0f); // The bar has a row of its own.
+    EXPECT_EQ(rowsOver("##Speed"), 0);
+    EXPECT_GE(rowsOver(ICON_SLIDERS "##Playback"), 44);
+    EXPECT_GE(rowsOver(ICON_SHUFFLE "##NewArray"), 44); // Still on screen at the right end.
+}
+
+TEST_F(TimelineTest, TheFoldButtonOpensPlaybackSettings)
+{
+    m_Width = 600.0f;
+    build();
+    frame();
+    ASSERT_EQ(m_Mode, ui::layout::DockMode::Folded);
+
+    press(ICON_SLIDERS "##Playback");
+    EXPECT_EQ(m_State.section, ui::Section::Playback);
+
+    press(ICON_SLIDERS "##Playback");
+    EXPECT_EQ(m_State.section, ui::Section::None);
+}
+
+TEST_F(TimelineTest, TheStartButtonGoesBackWithoutRebuilding)
+{
+    build();
+    m_Run.playAll();
+
+    press(ICON_RESET "##Reset");
+
+    EXPECT_TRUE(posted(AppCommand::Stop));
+    EXPECT_FALSE(posted(AppCommand::ResetAll));
 }

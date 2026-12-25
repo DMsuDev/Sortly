@@ -27,12 +27,9 @@ enum class AppCommand
     ShowBars,
     ShowLines,
     ShowHeatmap,
-    TogglePreview,      ///< Preview mode shows only the header and the charts.
+    TogglePanel,        ///< Open or close the last section of the floating window.
+    ClosePanel,
     ToggleConsole,
-    ToggleShortcuts,
-    ToggleAbout,
-    ExitPreview,
-    NextTheme,
     ApplyTheme,         ///< Command::arg is the theme name.
     ImportTheme,        ///< Ask for a theme file and add it.
     ToggleFullscreen,

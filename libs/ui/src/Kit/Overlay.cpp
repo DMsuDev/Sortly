@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 #include "Sortly/Kit/Overlay.hpp"
+#include "Sortly/Kit/Effects.hpp"
 #include "Sortly/Layout/Metrics.hpp"
 #include "Sortly/Scaling.hpp"
 #include "Sortly/Theme/Palette.hpp"
@@ -29,6 +30,17 @@ void popOverlayStyle()
     ImGui::PopStyleVar(4);
 }
 
+// Around the current window, which is an overlay.
+void drawOverlayShadow()
+{
+    ImDrawList&  list = *ImGui::GetWindowDrawList();
+    const ImVec2 min  = ImGui::GetWindowPos();
+    const ImVec2 max(min.x + ImGui::GetWindowWidth(), min.y + ImGui::GetWindowHeight());
+    list.PushClipRectFullScreen();
+    dropShadow(list, min, max, scaled(10.0f), scaled(18.0f), scaled(6.0f));
+    list.PopClipRect();
+}
+
 } // namespace
 
 bool beginTooltip()
@@ -36,6 +48,8 @@ bool beginTooltip()
     pushOverlayStyle();
     const bool open = ImGui::BeginTooltip();
     popOverlayStyle();
+    if (open)
+        drawOverlayShadow();
     return open;
 }
 
@@ -44,6 +58,8 @@ bool beginPopup(const char* id)
     pushOverlayStyle();
     const bool open = ImGui::BeginPopup(id);
     popOverlayStyle();
+    if (open)
+        drawOverlayShadow();
     return open;
 }
 
@@ -79,7 +95,7 @@ void drawNotice(std::string_view text, float& secondsLeft)
     secondsLeft -= ImGui::GetIO().DeltaTime;
 
     const ImGuiViewport* viewport = ImGui::GetMainViewport();
-    const float top = scaled(layout::kMenuRowHeight + layout::kIdentityRowHeight + layout::kContentMargin);
+    const float top = scaled(layout::kTopBarHeight + layout::kContentMargin);
     ImGui::SetNextWindowPos(ImVec2(viewport->Pos.x + viewport->Size.x * 0.5f, viewport->Pos.y + top),
                             ImGuiCond_Always, ImVec2(0.5f, 0.0f));
     ImGui::SetNextWindowViewport(viewport->ID);
@@ -90,6 +106,7 @@ void drawNotice(std::string_view text, float& secondsLeft)
                      ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoFocusOnAppearing | ImGuiWindowFlags_NoNav);
     popOverlayStyle();
     ImGui::BringWindowToDisplayFront(ImGui::GetCurrentWindow());
+    drawOverlayShadow();
     ImGui::TextUnformatted(text.data(), text.data() + text.size());
     ImGui::End();
 }

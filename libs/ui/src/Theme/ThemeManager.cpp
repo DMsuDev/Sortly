@@ -173,6 +173,16 @@ void applyColors(const std::string& theme, const Json& colorsJson)
             }
             handler->second.setFunction(id->second, *color);
         }
+
+        // A theme that picks its own accent must not keep the end of another one's gradient.
+        if (content.contains("accent") && !content.contains("accent-end"))
+        {
+            const auto& colors = handler->second.colorMap;
+            const auto  accent = colors.find("accent");
+            const auto  end    = colors.find("accent-end");
+            if (accent != colors.end() && end != colors.end())
+                handler->second.setFunction(end->second, handler->second.getFunction(accent->second));
+        }
     }
 }
 
@@ -438,17 +448,6 @@ void ThemeManager::reapplyCurrentTheme()
 void ThemeManager::requestChange(const std::string& name)
 {
     s_pending = name;
-}
-
-void ThemeManager::requestNext()
-{
-    const std::vector<std::string> names = getThemeNames();
-    if (names.size() < 2)
-        return;
-
-    const auto current = std::ranges::find(names, s_current);
-    const std::size_t next = current == names.end() ? 0 : static_cast<std::size_t>(current - names.begin()) + 1;
-    s_pending = names[next % names.size()];
 }
 
 void ThemeManager::update(float deltaTime)

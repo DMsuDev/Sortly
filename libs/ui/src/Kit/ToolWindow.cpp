@@ -36,13 +36,13 @@ constexpr float kBodyPadding = 12.0f;
 // Logo and title, with the window buttons flush with the corner as in the main header.
 void drawHeader(const char* title, bool& open, UiState& state)
 {
-    const float  height = scaled(layout::kMenuRowHeight);
+    const float  height = scaled(layout::kToolHeaderHeight);
     const ImVec2 origin = ImGui::GetWindowPos();
     const float  width  = ImGui::GetWindowWidth();
     ImDrawList*  draw   = ImGui::GetWindowDrawList();
 
     draw->AddRectFilled(origin, ImVec2(origin.x + width, origin.y + height),
-                        toU32(palette::withAlpha(palette::getColor(palette::Color::Clear), layout::kMenuRowShade)));
+                        toU32(palette::withAlpha(palette::getColor(palette::Color::Clear), layout::kHeaderShade)));
 
     float textX = origin.x + scaled(kLogoX);
     if (textures::Logo.valid())

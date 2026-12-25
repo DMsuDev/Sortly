@@ -4,7 +4,7 @@
 #include "Sortly/ConsoleLog.hpp"
 #include "Sortly/UiState.hpp"
 
-#include "../../libs/ui/src/Panels/ConsoleWindow.hpp"
+#include "../../libs/ui/src/Panels/Sections/Sections.hpp"
 
 #include <imgui.h>
 #include <imgui_internal.h>
@@ -32,7 +32,7 @@ protected:
         io.Fonts->GetTexDataAsRGBA32(&pixels, &width, &height);
 
         ConsoleLog::instance().clear();
-        m_State.console.open = true;
+        m_State.console.detached = true;
     }
 
     void TearDown() override
@@ -52,7 +52,7 @@ protected:
         for (int i = 0; i < count; ++i)
         {
             ImGui::NewFrame();
-            drawConsoleWindow(m_State);
+            drawDetachedConsole(m_State);
             ImGui::Render();
         }
     }
@@ -72,7 +72,7 @@ protected:
 
 TEST_F(ConsoleWindowTest, DrawsNothingWhileClosed)
 {
-    m_State.console.open = false;
+    m_State.console.detached = false;
     frames(2);
 
     EXPECT_EQ(ImGui::FindWindowByName("Console"), nullptr);

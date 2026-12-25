@@ -11,69 +11,38 @@ RunSettings::RunSettings()
 {
     reshuffle();
 
-    // Widest available view that does not exceed the default one.
-    for (const ViewMode mode : { ViewMode::Compare4, ViewMode::Compare3, ViewMode::Compare2, ViewMode::Single })
+    for (const auto& info : sortrace::algorithms())
     {
-        if (slotCount(mode) > slotCount(kDefaultView) || !isViewAvailable(mode))
-            continue;
-
-        setView(mode);
-        return;
+        if (algorithms.size() >= kDefaultAlgorithms)
+            break;
+        toggle(info.type);
     }
-}
-
-bool RunSettings::isViewAvailable(ViewMode mode)
-{
-    return slotCount(mode) <= sortrace::algorithms().size();
 }
 
 bool RunSettings::isSelected(SortAlgorithmType type) const
 {
-    return std::ranges::find(algorithms, type) != algorithms.end();
+    return std::ranges::find(algorithms, type, &SelectedAlgorithm::type) != algorithms.end();
 }
 
 bool RunSettings::toggle(SortAlgorithmType type)
 {
-    const auto found = std::ranges::find(algorithms, type);
+    const auto found = std::ranges::find(algorithms, type, &SelectedAlgorithm::type);
     if (found != algorithms.end())
     {
-        // Single view always keeps one algorithm; clicking the current one changes nothing.
-        if (capacity() == 1)
+        if (algorithms.size() == 1)
             return false;
         algorithms.erase(found);
         return true;
     }
 
-    if (algorithms.size() < capacity())
-    {
-        algorithms.push_back(type);
-        return true;
-    }
+    if (full())
+        return false;
 
-    if (capacity() == 1)
-    {
-        algorithms.front() = type;
-        return true;
-    }
-    return false;
-}
-
-void RunSettings::setView(ViewMode mode)
-{
-    if (!isViewAvailable(mode))
-        return;
-
-    view = mode;
-    if (algorithms.size() > capacity())
-        algorithms.resize(capacity());
-
-    for (const auto& info : sortrace::algorithms())
-    {
-        if (algorithms.size() >= capacity())
-            break;
-        if (!isSelected(info.type))
-            algorithms.push_back(info.type);
-    }
+    std::uint8_t color = 0;
+    while (std::ranges::find(algorithms, color, &SelectedAlgorithm::color) != algorithms.end())
+        ++color;
+    algorithms.push_back({ .type = type, .color = color });
+    return true;
 }
 
 } // namespace Sortly

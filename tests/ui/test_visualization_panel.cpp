@@ -16,6 +16,7 @@
 
 #include <algorithm>
 #include <cstring>
+#include <vector>
 
 using namespace Sortly;
 
@@ -80,8 +81,8 @@ protected:
         return false;
     }
 
-    /// @return True if the legend is drawn, and all of it above the cards.
-    bool legendIsAboveTheCards()
+    /// @return True if the legend is drawn, and all of it below the cards.
+    bool legendIsBelowTheCards()
     {
         showsTheColorScale(1000.0f); // Draws the frames.
 
@@ -107,11 +108,34 @@ protected:
         {
             if (vertex.col != comparing)
                 continue;
-            if (vertex.pos.y > cards->Pos.y)
+            if (vertex.pos.y < cards->Pos.y + cards->Size.y)
                 return false;
             drawn = true;
         }
         return drawn;
+    }
+
+    /// Draws a compact panel and returns how tall each of its cards is.
+    std::vector<float> compactCardHeights(float panelHeight = 600.0f)
+    {
+        for (int i = 0; i < 3; ++i)
+        {
+            UiContext ctx{ .settings = m_Settings, .run = m_Run, .visuals = m_Visuals, .state = m_State,
+                           .width = 390.0f, .height = panelHeight, .compact = true, };
+            ImGui::NewFrame();
+            ImGui::SetNextWindowPos(ImVec2(0.0f, 0.0f));
+            ImGui::SetNextWindowSize(ImGui::GetIO().DisplaySize);
+            ImGui::Begin("Test", nullptr, ImGuiWindowFlags_NoDecoration);
+            m_Panel.draw(ctx);
+            ImGui::End();
+            ImGui::Render();
+        }
+
+        std::vector<float> heights;
+        for (const ImGuiWindow* window : ImGui::GetCurrentContext()->Windows)
+            if (window->WasActive && std::strstr(window->Name, "/Card_") != nullptr)
+                heights.push_back(window->Size.y);
+        return heights;
     }
 
     SessionManager m_Sessions;
@@ -141,10 +165,36 @@ TEST_F(VisualizationPanelTest, TheColorScaleIsDroppedWhereItDoesNotFit)
     EXPECT_FALSE(showsTheColorScale(400.0f));
 }
 
-TEST_F(VisualizationPanelTest, TheLegendSitsAboveTheCards)
+TEST_F(VisualizationPanelTest, TheLegendSitsBelowTheCards)
 {
-    EXPECT_TRUE(legendIsAboveTheCards());
+    EXPECT_TRUE(legendIsBelowTheCards());
+}
 
-    m_State.preview = true; // No title there to share the space with.
-    EXPECT_TRUE(legendIsAboveTheCards());
+TEST_F(VisualizationPanelTest, OnAPhoneOneCardFillsTheRoomAndMoreKeepTheirHeight)
+{
+    const std::vector<float> one = compactCardHeights();
+    ASSERT_EQ(one.size(), 1u);
+    EXPECT_GT(one.front(), 500.0f);
+
+    m_Settings.toggle(SortAlgorithmType::MergeSort);
+    m_Settings.toggle(SortAlgorithmType::HeapSort);
+    m_Run.requestStart(m_Settings);
+    m_Run.update(0.0f);
+
+    const std::vector<float> three = compactCardHeights();
+    ASSERT_EQ(three.size(), 3u);
+    for (const float height : three)
+        EXPECT_FLOAT_EQ(height, 240.0f);
+}
+
+TEST_F(VisualizationPanelTest, ALandscapePhoneShowsAWholeCard)
+{
+    m_Settings.toggle(SortAlgorithmType::MergeSort);
+    m_Run.requestStart(m_Settings);
+    m_Run.update(0.0f);
+
+    const std::vector<float> heights = compactCardHeights(230.0f);
+    ASSERT_EQ(heights.size(), 2u);
+    for (const float height : heights)
+        EXPECT_LT(height, 230.0f); // The legend takes some of it.
 }

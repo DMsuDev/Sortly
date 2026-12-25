@@ -2,8 +2,10 @@
 // SPDX-License-Identifier: MIT
 
 #include "Sortly/Model/RunComparison.hpp"
+#include "Sortly/Model/Metric.hpp"
 
 #include <gtest/gtest.h>
+#include <string_view>
 #include <vector>
 
 using namespace Sortly;
@@ -54,4 +56,17 @@ TEST(RunComparisonTest, ReturnsNulloptWhenIncompleteOrSingleRun)
 
     const std::vector<RunStats> incomplete = { stats, std::nullopt };
     EXPECT_FALSE(findWinner(incomplete).has_value());
+}
+
+// Results is the only place that shows a duration, and its values carry no unit.
+TEST(MetricTest, ADurationNamesItsUnitInTheLabel)
+{
+    for (const Metric metric : kMetrics)
+    {
+        const char* unit = metricInfo(metric).unit;
+        if (unit != nullptr)
+        {
+            EXPECT_NE(std::string_view(metricLabel(metric)).find(unit), std::string_view::npos) << metricLabel(metric);
+        }
+    }
 }

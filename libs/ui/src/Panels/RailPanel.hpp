@@ -7,14 +7,12 @@
 
 namespace Sortly {
 
-/// @brief metric table, comparison chart and the winner.
-class SummaryPanel final : public IPanel
+/// @brief Strip of section icons down the left edge. It is part of the frame, so it looks the same
+/// with nothing open.
+class RailPanel final : public IPanel
 {
 public:
     void draw(UiContext& ctx) override;
-
-private:
-    int m_ChartMetric = 0;
 };
 
 } // namespace Sortly

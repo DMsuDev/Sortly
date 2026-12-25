@@ -52,15 +52,6 @@ void rightAlignedText(std::string_view text, const ImVec4& color)
     drawUnformattedColored(text, color);
 }
 
-void rightAlignedOnLine(std::string_view text, const ImVec4& color)
-{
-    if (text.empty())
-        return;
-
-    ImGui::SameLine(ImGui::GetContentRegionMax().x - calcTextSize(text).x);
-    drawUnformattedColored(text, color);
-}
-
 void sectionLabel(std::string_view icon, std::string_view label)
 {
     const ScopedFont font(fonts::Label);

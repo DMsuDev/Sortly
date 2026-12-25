@@ -3,6 +3,7 @@
 
 #include "Sortly/Theme/FontManager.hpp"
 #include "Sortly/Scaling.hpp"
+#include "Sortly/Theme/IconGlyphs.hpp"
 #include "Sortly/System.hpp"
 
 #include <vigil/logging/log_system.h>
@@ -14,16 +15,13 @@ namespace Sortly::ui {
 
 namespace {
 
-// Vertical nudge of the merged icons, as a fraction of the text size. Tuned for the text
-// font: raise it if the icons sit too high next to the text, lower it if they sit too low.
-constexpr float kIconBaselineShift = 0.10f;
-
 struct State
 {
     std::map<std::string, FontManager::Font> fonts;
     std::map<std::string, ImFont*> baked;
 
     std::string iconFile;
+    std::vector<std::uint16_t> iconCodepoints;
     std::vector<ImWchar> iconRanges; // Pairs, zero-terminated. Must outlive the atlas build.
 };
 
@@ -62,7 +60,6 @@ ImFont* bake(const std::string& textPath, const std::string& iconPath, const std
         cfg.MergeMode = true;
         cfg.PixelSnapH = true;
         cfg.GlyphMinAdvanceX = iconSize;
-        cfg.GlyphOffset.y = (size - iconSize) * 0.5f + size * kIconBaselineShift;
         io.Fonts->AddFontFromFileTTF(iconPath.c_str(), iconSize, &cfg, ranges.data());
     }
 
@@ -75,6 +72,7 @@ void FontManager::setIcons(const std::string& file, std::span<const std::uint16_
 {
     State& s = state();
     s.iconFile = file;
+    s.iconCodepoints.assign(codepoints.begin(), codepoints.end());
     s.iconRanges.clear();
     for (const std::uint16_t codepoint : codepoints)
     {
@@ -117,6 +115,11 @@ bool FontManager::load()
         if (font.target)
             *font.target = baked;
     }
+
+    // The glyphs only exist once the atlas is built.
+    io.Fonts->Build();
+    for (const auto& [name, font] : s.baked)
+        centerIconGlyphs(*font, s.iconCodepoints);
 
     if (ImFont* body = get("body"))
         io.FontDefault = body;

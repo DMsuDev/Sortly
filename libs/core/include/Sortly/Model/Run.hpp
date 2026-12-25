@@ -40,7 +40,8 @@ enum class RunError
 /// @brief One algorithm of a run: its session plus the state of building its timeline.
 struct Run
 {
-    SortAlgorithmType type = SortAlgorithmType::BubbleSort;
+    SortAlgorithmType type  = SortAlgorithmType::BubbleSort;
+    std::uint8_t      color = 0; ///< Identity color of its card, timeline mark and results.
     std::unique_ptr<SortSession> session;
     SortPlayback                 playback; // Loaded from the session's recording once it is complete.
 

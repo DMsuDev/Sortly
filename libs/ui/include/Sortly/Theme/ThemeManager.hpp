@@ -104,7 +104,6 @@ public:
 
     /// @brief Asks for a theme; the next update() applies it.
     static void requestChange(const std::string& name);
-    static void requestNext();
 
     /// @brief Starts a fade to a requested theme and advances it. Call once per frame, before
     /// beginFrame(). changeTheme() and reapplyCurrentTheme() cancel a running fade.

@@ -14,25 +14,28 @@
 
 namespace Sortly {
 
-/// @brief How many algorithms are shown side by side.
-enum class ViewMode
+/// @brief A chosen algorithm and the identity color it keeps while it stays chosen.
+struct SelectedAlgorithm
 {
-    Single,
-    Compare2,
-    Compare3,
-    Compare4,
+    SortAlgorithmType type;
+    std::uint8_t      color = 0; ///< 0..kMaxSlots-1.
+
+    bool operator==(const SelectedAlgorithm&) const = default;
 };
 
-[[nodiscard]] constexpr std::size_t slotCount(ViewMode mode)
+/// @brief How strong the colored halos and background lights are, whatever the theme.
+enum class GlowLevel : std::uint8_t { Subtle, Medium, Intense };
+
+/// @return What a glow's opacity is multiplied by.
+[[nodiscard]] constexpr float glowFactor(GlowLevel level)
 {
-    switch (mode)
+    switch (level)
     {
-        case ViewMode::Single:   return 1;
-        case ViewMode::Compare2: return 2;
-        case ViewMode::Compare3: return 3;
-        case ViewMode::Compare4: return 4;
+        case GlowLevel::Subtle:  return 0.45f;
+        case GlowLevel::Intense: return 1.9f;
+        case GlowLevel::Medium:  break;
     }
-    return 1;
+    return 1.0f;
 }
 
 struct RunSettings
@@ -45,21 +48,20 @@ struct RunSettings
     static constexpr int kMinSpeed = 1;
     static constexpr int kMaxSpeed = 100;
 
-    // Startup defaults. The view falls back to a narrower one if too few algorithms exist.
-    static constexpr ViewMode kDefaultView     = ViewMode::Single;
-    static constexpr int      kDefaultElements = 64;
+    // Startup defaults.
+    static constexpr std::size_t kDefaultAlgorithms = 1;
+    static constexpr int         kDefaultElements   = 64;
 
     static_assert(kDefaultElements >= kMinElements && kDefaultElements <= kMaxElements,
                   "kDefaultElements must stay within [kMinElements, kMaxElements]");
 
-    ViewMode view = kDefaultView;
-
-    // Selection order = slot order (slot 0 is the first card). Holds at most capacity() entries.
-    std::vector<SortAlgorithmType> algorithms;
+    // Selection order = card order. Holds 1..kMaxSlots entries.
+    std::vector<SelectedAlgorithm> algorithms;
 
     int   elementCount = kDefaultElements;
     int   speed        = 45;   // kMinSpeed..kMaxSpeed, exponential: see stepDelayMs().
     bool  smoothMotion = true; // Bars slide and colors fade instead of jumping.
+    GlowLevel glow = GlowLevel::Medium;
 
     ChartSettings chart;
 
@@ -67,14 +69,13 @@ struct RunSettings
     // later runs) is compared on identical input. reshuffle() picks a new one.
     std::uint32_t seed = 0;
 
-    /// @brief Starts in kDefaultView, or the widest view below it that the registered
-    /// algorithms allow.
+    /// @brief Starts with the first kDefaultAlgorithms registered ones.
     RunSettings();
 
     void reshuffle() { seed = std::random_device{}(); }
 
-    [[nodiscard]] std::size_t capacity() const { return slotCount(view); }
-    [[nodiscard]] bool        complete() const { return algorithms.size() == capacity(); }
+    [[nodiscard]] bool complete() const { return !algorithms.empty(); }
+    [[nodiscard]] bool full() const { return algorithms.size() >= kMaxSlots; }
     /// @brief About 8 operations per second at speed 1 and 10,000 at 100, for up to kDefaultElements.
     /// Larger arrays go faster in proportion: they take many more operations to sort.
     [[nodiscard]] float stepDelayMs() const
@@ -83,18 +84,12 @@ struct RunSettings
         return 125.0f / std::pow(1.075f, static_cast<float>(speed - 1)) / scale;
     }
 
-    /// @brief A view needs as many distinct algorithms as it has slots.
-    [[nodiscard]] static bool isViewAvailable(ViewMode mode);
-
     [[nodiscard]] bool isSelected(SortAlgorithmType type) const;
 
-    /// @brief Checks/unchecks an algorithm. In single view the choice is replaced instead.
+    /// @brief Adds the algorithm, with the first color not in use, or removes it. The last one
+    /// stays and a fifth is not added.
     /// @return True if the selection changed.
     bool toggle(SortAlgorithmType type);
-
-    /// @brief Changes the view, dropping the extra selections or filling the free slots
-    /// with the first algorithms not yet chosen. Unavailable views are ignored.
-    void setView(ViewMode mode);
 
     /// @brief True if @p other would produce the same runs (speed, motion and chart are not part of it).
     [[nodiscard]] bool sameRunAs(const RunSettings& other) const

@@ -13,8 +13,7 @@
 
 namespace Sortly::ui::layout {
 
-/// @brief Owns the panels and draws each one where its PanelSpec puts it. A compact window
-/// also gets a bar with one tab per non-Top panel, in the order they were added.
+/// @brief Owns the panels and draws each one where its PanelSpec puts it.
 class WorkspaceLayout
 {
 public:
@@ -24,11 +23,13 @@ public:
     /// @brief Draws every panel. Call inside the ImGui window that covers the main viewport.
     void draw(UiContext& ctx);
 
-private:
-    void drawTabBar(UiState& state, const Rect& bar, const ImVec2& origin) const;
+    /// @return Where the last draw() put the panel of @p region, in ImGui screen coordinates.
+    [[nodiscard]] Rect rect(Region region) const;
 
+private:
     std::vector<PanelSpec>               m_Specs; // Same order as m_Panels.
     std::vector<std::unique_ptr<IPanel>> m_Panels;
+    std::vector<Rect>                    m_Rects; // Of the last draw.
 };
 
 } // namespace Sortly::ui::layout
