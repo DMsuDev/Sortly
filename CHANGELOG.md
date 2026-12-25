@@ -4,6 +4,72 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Conventional Commits](https://www.conventionalcommits.org/) and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [0.9.0] - 2026-12-25
+
+### 💥 Breaking Changes
+
+- **ui**: Replace the side panels with a rail and floating windows ([73ec94d](https://github.com/DMsuDev/Sortly/commit/73ec94dfb6887a73853b315fcbf2d7004aaafa3f))
+
+  The menu bar and both side panels give way to a rail of sections whose content opens in one animated floating window over the charts. On narrow or short windows the rail becomes a menu that rises from the bottom, and speed and size fold behind a button when the playback bar runs out of room.
+
+  The comparison now follows the chosen algorithms, from one to four, and each one keeps its color. Cards show only the name, the state with its percentage and the plot.
+
+  Preview mode and the theme switch on the logo are gone. R goes back to the start instead of rebuilding, Z opens or closes the last section and Esc closes it.
+
+### 🚀 Features
+
+- **core**: Add the section list, tweens and floating window geometry ([937e169](https://github.com/DMsuDev/Sortly/commit/937e1693824581ce7f5d3c44cb5f5ff1d3b61810))
+
+  Pure functions for the new layout: the sections of the rail and the menu, an animated value that can change target halfway, where a floating window goes and which mode the playback bar uses.
+
+- **theme**: Harmonize the palettes and add glow levels ([cb50aa5](https://github.com/DMsuDev/Sortly/commit/cb50aa5f6eebebccaa63a742ac4d8206e142bf5a))
+
+  The five built-in themes share one color structure, with text at 4.5:1 on its surface and bars and algorithm colors at 3:1 over the plot.
+
+  Appearance gains a glow level (subtle, medium or intense) that is separate from the theme and is not remembered between sessions.
+
+- **ui**: Add soft shadows, glows and a labelled rail card ([217c27d](https://github.com/DMsuDev/Sortly/commit/217c27d86f849458c8126dd2d4fabebb9c1cc862))
+
+  Buttons, windows, run cards and the playback bar get soft shadows, colored halos and hover motion, the charts are shaded and two faint lights sit behind the workspace.
+
+  The rail is now a card apart from the window edges, with an icon over each name. Console, shortcuts and about wait behind More, and the playback bar spans the window below the rail.
+
+  The speed and size window is two low rows, and icon buttons stay centered however narrow they are.
+
+- **ui**: Show the results as one table ([758a46e](https://github.com/DMsuDev/Sortly/commit/758a46e3efe5ace576dd43c0081979c64c7a8684))
+
+- **ui**: Turn the rail into a centered dock ([20a0124](https://github.com/DMsuDev/Sortly/commit/20a012421e559316b700c67bb54cce81805c4193))
+
+### 🐛 Bug Fixes
+
+- **web**: Send the touch position before the click ([c337394](https://github.com/DMsuDev/Sortly/commit/c337394a6ff89140ac40ac9cde0885f7d6d3a8b6))
+
+  Emscripten's GLFW reports a touch as a mouse button event without a position, so ImGui applied each tap where the previous one had landed.
+
+- **web**: Fit the canvas to the visible viewport ([18078ad](https://github.com/DMsuDev/Sortly/commit/18078adcc1b40756655e1fbb566917348c520a99))
+
+  The canvas was shown at 100vh but drawn at the size of the page, so mobile browser bars stretched the image and hid the tab bar.
+
+- **ui**: Center the icon glyphs ([47883e1](https://github.com/DMsuDev/Sortly/commit/47883e1409236e287532326247f351b513670190))
+
+  lucide.ttf puts every glyph on the bottom-left corner of the em, and some declare a box taller than their drawing, so one offset for the whole font could not center them.
+
+  Each icon is now moved after the atlas is built, so that what is painted sits in the middle of its slot.
+
+- **ui**: Keep the legend visible and name the duration unit ([599f888](https://github.com/DMsuDev/Sortly/commit/599f88805e44b22ac78e3664d96831e7f932f535))
+
+  A card scrolled half away painted its surface past the scroll area and covered the legend under it.
+
+  Results is now the only place that shows the compute time, so its label carries the unit.
+
+- **ui**: Size the top bar controls alike and name the fullscreen button ([20ca93a](https://github.com/DMsuDev/Sortly/commit/20ca93aea82be12f278e701b8b41d698c3324abe))
+
+### ⚡ Performance
+
+- **ui**: Shade the charts in integers and precompute the halos ([28fec24](https://github.com/DMsuDev/Sortly/commit/28fec2483adc86b3b65adae46d71e9aea8f591c7))
+
+  Building a frame of four charts of 1024 elements drops from about 0.60 ms to 0.33 ms of CPU, against 0.30 ms on main.
+
 ## [0.8.0] - 2026-12-24
 
 ### 🚀 Features
