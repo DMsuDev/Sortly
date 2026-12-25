@@ -17,6 +17,7 @@ html, body {
   padding: 0;
   width: 100%;
   height: 100%;
+  height: 100dvh; /* What the browser bars leave visible; the line above is for older browsers. */
   overflow: hidden;
   background-color: var(--bg);
   font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
@@ -24,8 +25,8 @@ html, body {
 
 #canvas {
   display: block;
-  width: 100vw;
-  height: 100vh;
+  width: 100%;  /* The same box WebWindow::syncCanvasSize() measures, or the image stretches. */
+  height: 100%;
   border: 0;
   outline: none;
 }
