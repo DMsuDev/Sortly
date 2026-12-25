@@ -92,11 +92,14 @@ void drawCardSurface(const ImVec2& size, const ImVec4& color)
     const float  spread   = scaled(kHaloSpread);
 
     // The cards fill their area, so the halo may spill out of it: by the margin above, under the top
-    // bar, and as far as it reaches elsewhere.
+    // bar, and as far as it reaches elsewhere. Not past an edge that cuts the card: it is scrolled
+    // away there, and the legend under the cards would be painted over.
     const ImVec2 clipMin = list.GetClipRectMin();
     const ImVec2 clipMax = list.GetClipRectMax();
-    list.PushClipRect(ImVec2(clipMin.x - spread, clipMin.y - scaled(layout::kContentMargin)),
-                      ImVec2(clipMax.x + spread, clipMax.y + spread), false);
+    const float  above   = min.y >= clipMin.y ? scaled(layout::kContentMargin) : 0.0f;
+    const float  below   = max.y <= clipMax.y ? spread : 0.0f;
+    list.PushClipRect(ImVec2(clipMin.x - spread, clipMin.y - above), ImVec2(clipMax.x + spread, clipMax.y + below),
+                      false);
 
     dropShadow(list, min, max, rounding, scaled(16.0f), scaled(6.0f));
     glow(list, min, max, rounding, spread, color, 0.18f, scaled(4.0f));

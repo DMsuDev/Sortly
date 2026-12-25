@@ -230,3 +230,30 @@ TEST_F(RunCardTest, TheHaloIsNotCutAtTheBottomOfTheCards)
 
     EXPECT_GT(haloClip, windowClip);
 }
+
+TEST_F(RunCardTest, ACardScrolledHalfAwayPaintsNothingUnderTheCards)
+{
+    // What sits under the cards (the legend) is drawn first, so a spill would cover it.
+    float windowClip = 0.0f;
+    float paintClip  = 0.0f;
+    for (int i = 0; i < 2; ++i)
+    {
+        ImGui::NewFrame();
+        ImGui::SetNextWindowPos(ImVec2(0.0f, 0.0f));
+        ImGui::SetNextWindowSize(ImVec2(600.0f, 500.0f));
+        ImGui::Begin("Test");
+        ImGui::BeginChild("Cards", ImVec2(m_CardSize.x, m_CardSize.y * 0.5f));
+        ImDrawList& list = *ImGui::GetWindowDrawList();
+        windowClip       = list.GetClipRectMax().y;
+        ui::drawRunCard(m_Run, m_Visual, m_Chart, m_CardSize);
+        paintClip = 0.0f;
+        for (const ImDrawCmd& command : list.CmdBuffer)
+            if (command.ElemCount > 0)
+                paintClip = std::max(paintClip, command.ClipRect.w);
+        ImGui::EndChild();
+        ImGui::End();
+        ImGui::Render();
+    }
+
+    EXPECT_LE(paintClip, windowClip);
+}

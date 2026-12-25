@@ -28,7 +28,6 @@ namespace Sortly
     struct MetricInfo
     {
         const char* label;      // "Comparisons"
-        const char* shortLabel; // For narrow places: "Time"
         const char* winLabel;   // Wording when an algorithm wins it: "Fewest comparisons"
         const char* unit;       // "ms" for durations; nullptr for plain counts
         double (*value)(const SortStatistics&);
@@ -37,7 +36,6 @@ namespace Sortly
     [[nodiscard]] const MetricInfo& metricInfo(Metric metric);
 
     [[nodiscard]] inline const char* metricLabel(Metric metric)      { return metricInfo(metric).label; }
-    [[nodiscard]] inline const char* metricShortLabel(Metric metric) { return metricInfo(metric).shortLabel; }
     [[nodiscard]] inline const char* metricWinLabel(Metric metric)   { return metricInfo(metric).winLabel; }
 
     [[nodiscard]] double metricValue(const SortStatistics& stats, Metric metric);
