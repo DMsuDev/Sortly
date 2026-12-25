@@ -16,15 +16,17 @@ constexpr auto kKeyBindings = std::to_array<KeyBinding>({
       .action = "Step back", .repeat = true, },
     { .chord = ImGuiKey_RightArrow, .command = AppCommand::StepForward, .label = "Right",
       .action = "Step forward", .repeat = true, },
-    { .chord = ImGuiKey_R, .command = AppCommand::ResetAll, .label = "R", .action = "Rebuild the runs" },
+    { .chord = ImGuiKey_R, .command = AppCommand::Stop, .label = "R", .action = "Back to the start" },
     { .chord = ImGuiKey_N, .command = AppCommand::NewArray, .label = "N", .action = "New array" },
     { .chord = ImGuiKey_B, .command = AppCommand::ShowBars, .label = "B", .action = "Bars view" },
     { .chord = ImGuiKey_L, .command = AppCommand::ShowLines, .label = "L", .action = "Lines view" },
     { .chord = ImGuiKey_H, .command = AppCommand::ShowHeatmap, .label = "H", .action = "Heatmap view" },
     { .chord = ImGuiKey_F11, .command = AppCommand::ToggleFullscreen, .label = "F11",
       .action = "Toggle fullscreen", },
-    { .chord = ImGuiKey_Z, .command = AppCommand::TogglePreview, .label = "Z", .action = "Toggle preview mode" },
-    { .chord = ImGuiKey_Escape, .command = AppCommand::ExitPreview, .label = "Esc", .action = "Leave preview mode" },
+    { .chord = ImGuiKey_Z, .command = AppCommand::TogglePanel, .label = "Z",
+      .action = "Open or close the last section", },
+    { .chord = ImGuiKey_Escape, .command = AppCommand::ClosePanel, .label = "Esc",
+      .action = "Close the floating window", },
     { .chord = ImGuiMod_Ctrl | ImGuiKey_GraveAccent, .command = AppCommand::ToggleConsole, .label = "Ctrl+`",
       .action = "Open or close the console", },
 });
@@ -53,7 +55,7 @@ void postShortcuts(UiState& state)
         // F11 types nothing, so it works from a text field too.
         if (typing && binding.command != AppCommand::ToggleFullscreen)
             continue;
-        // An open menu or popup closes first; the next press leaves the preview.
+        // An open popup closes first; the next press closes the floating window.
         if (binding.chord == ImGuiKey_Escape && ImGui::IsPopupOpen(nullptr, ImGuiPopupFlags_AnyPopup))
             continue;
 

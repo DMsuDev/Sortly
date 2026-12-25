@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Dayron Mustelier (@DMsuDev)
 // SPDX-License-Identifier: MIT
 
-#include "ConsoleWindow.hpp"
+#include "Sections.hpp"
 
 #include "Sortly/ConsoleLog.hpp"
 #include "Sortly/Icons.hpp"
@@ -22,8 +22,10 @@ namespace {
 
 namespace palette = ui::palette;
 
-constexpr ImVec2 kWindowSize(680.0f, 380.0f);
-constexpr float  kLevelWidth = 120.0f;
+constexpr float kLevelWidth = 120.0f;
+
+// Design pixels, the first time the console opens in a window of its own.
+constexpr ImVec2 kDetachedSize(680.0f, 380.0f);
 
 constexpr std::array kLevels{ vigil::LogLevel::Trace, vigil::LogLevel::Debug, vigil::LogLevel::Info,
                               vigil::LogLevel::Warn,  vigil::LogLevel::Error, vigil::LogLevel::Critical, };
@@ -45,11 +47,8 @@ constexpr std::array kLevels{ vigil::LogLevel::Trace, vigil::LogLevel::Debug, vi
 }
 
 // @return True if the view must jump to the newest line.
-[[nodiscard]] bool drawToolbar(ConsoleView& view)
+[[nodiscard]] bool drawToolbar(ConsoleView& view, float height) // Every control of the row is this tall.
 {
-    const float height = ui::compactButtonHeight(); // Every control of the row is this tall.
-    const float top    = ImGui::GetCursorPosY();
-
     if (ui::iconButton(ICON_TRASH "  Clear", ImVec2(0.0f, height),
                        ui::ButtonKind::Secondary, ui::fonts::Body))
         ConsoleLog::instance().clear();
@@ -69,16 +68,15 @@ constexpr std::array kLevels{ vigil::LogLevel::Trace, vigil::LogLevel::Debug, vi
     }
 
     ImGui::SameLine();
-    ImGui::SetCursorPosY(top + (height - ui::toggleSwitchSize("Auto-scroll").y) * 0.5f);
-    const bool toggled = ui::toggleSwitch("##Follow", "Auto-scroll", view.follow);
+    const bool toggled = ui::toggleSwitch("##Follow", "Auto-scroll", view.follow, ImVec2(0.0f, height));
     if (toggled)
         view.follow = !view.follow;
     return toggled && view.follow;
 }
 
-void drawLines(const ConsoleView& view, bool jump)
+void drawLines(const ConsoleView& view, float height, bool jump)
 {
-    ImGui::BeginChild("##ConsoleLines", ImVec2(0.0f, 0.0f), ImGuiChildFlags_AlwaysUseWindowPadding,
+    ImGui::BeginChild("##ConsoleLines", ImVec2(0.0f, height), ImGuiChildFlags_AlwaysUseWindowPadding,
                       ImGuiWindowFlags_HorizontalScrollbar);
     ConsoleLog::instance().visit([&](const auto& lines) {
         // By index: a line logged meanwhile must not invalidate the loop.
@@ -100,17 +98,20 @@ void drawLines(const ConsoleView& view, bool jump)
 
 } // namespace
 
-void drawConsoleWindow(UiState& state)
+void drawConsole(ConsoleView& view, float linesHeight, bool touch)
 {
-    if (!state.console.open)
+    const bool jump = drawToolbar(view, ui::controlHeight(touch));
+    drawLines(view, linesHeight, jump);
+}
+
+void drawDetachedConsole(UiState& state)
+{
+    if (!state.console.detached)
         return;
 
-    const ui::ToolWindow window("Console", state.console.open, kWindowSize, state);
-    if (!window)
-        return;
-
-    const bool jump = drawToolbar(state.console);
-    drawLines(state.console, jump);
+    const ui::ToolWindow window("Console", state.console.detached, kDetachedSize, state);
+    if (window)
+        drawConsole(state.console, 0.0f, false);
 }
 
 } // namespace Sortly

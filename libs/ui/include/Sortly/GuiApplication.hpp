@@ -4,23 +4,25 @@
 #pragma once
 
 #include "Sortly/Animation/RunVisuals.hpp"
-#include "Sortly/Layout/WorkspaceLayout.hpp"
 #include "Sortly/RunController.hpp"
 #include "Sortly/RunSettings.hpp"
 #include "Sortly/SessionManager.hpp"
 #include "Sortly/UiState.hpp"
 
 #include <chrono>
+#include <memory>
 #include <string>
 #include <string_view>
 
 namespace Sortly {
 
+class Shell;
+
 class GuiApplication final
 {
 public:
     GuiApplication();
-    ~GuiApplication() { teardown(); }
+    ~GuiApplication(); // In the .cpp, where Shell is complete.
 
     GuiApplication(const GuiApplication&)            = delete;
     GuiApplication& operator=(const GuiApplication&) = delete;
@@ -40,7 +42,6 @@ public:
 private:
     void renderFrame();
     void drawUi();
-    void drawWorkspace();
     void executeCommands();
     void importThemeFile(std::string_view content);
 
@@ -49,9 +50,9 @@ private:
     RunController  m_Run;
     RunVisuals     m_Visuals;
     UiState        m_State;
-    std::string    m_SystemName; // For the about window.
+    std::string    m_SystemName; // For the About section.
 
-    ui::layout::WorkspaceLayout m_Workspace;
+    std::unique_ptr<Shell> m_Shell;
 
     std::chrono::steady_clock::time_point m_LastFrameTime = std::chrono::steady_clock::now();
     bool                                  m_Initialized   = false;

@@ -63,7 +63,7 @@ protected:
 
 TEST_F(ShortcutsTest, APlainKeyPostsItsCommand)
 {
-    EXPECT_EQ(press({ ImGuiKey_R }), std::vector<AppCommand>{ AppCommand::ResetAll });
+    EXPECT_EQ(press({ ImGuiKey_R }), std::vector<AppCommand>{ AppCommand::Stop });
 }
 
 TEST_F(ShortcutsTest, BLAndHPickTheChartView)
@@ -90,9 +90,41 @@ TEST_F(ShortcutsTest, EachKeyIsBoundOnce)
         EXPECT_TRUE(chords.insert(binding.chord).second) << binding.label;
 }
 
-TEST_F(ShortcutsTest, EscapeLeavesPreviewMode)
+TEST_F(ShortcutsTest, EscapeClosesTheOpenSection)
 {
-    EXPECT_EQ(press({ ImGuiKey_Escape }), std::vector<AppCommand>{ AppCommand::ExitPreview });
+    m_State.section = ui::Section::Results;
+
+    const std::vector<AppCommand> posted = press({ ImGuiKey_Escape });
+    ASSERT_EQ(posted, std::vector<AppCommand>{ AppCommand::ClosePanel });
+    EXPECT_TRUE(m_State.applyPanelCommand(posted.front()));
+    EXPECT_EQ(m_State.section, ui::Section::None);
+}
+
+TEST_F(ShortcutsTest, ZReopensTheLastSection)
+{
+    m_State.toggleSection(ui::Section::Appearance);
+    m_State.closeSection();
+
+    const std::vector<AppCommand> posted = press({ ImGuiKey_Z });
+    ASSERT_EQ(posted, std::vector<AppCommand>{ AppCommand::TogglePanel });
+
+    EXPECT_TRUE(m_State.applyPanelCommand(posted.front()));
+    EXPECT_EQ(m_State.section, ui::Section::Appearance);
+    EXPECT_TRUE(m_State.applyPanelCommand(posted.front()));
+    EXPECT_EQ(m_State.section, ui::Section::None);
+}
+
+TEST_F(ShortcutsTest, TheConsoleKeyClosesADetachedConsole)
+{
+    m_State.console.detached = true;
+
+    EXPECT_TRUE(m_State.applyPanelCommand(AppCommand::ToggleConsole));
+    EXPECT_FALSE(m_State.console.detached);
+    EXPECT_EQ(m_State.section, ui::Section::None);
+
+    EXPECT_TRUE(m_State.applyPanelCommand(AppCommand::ToggleConsole));
+    EXPECT_EQ(m_State.section, ui::Section::Console);
+    EXPECT_FALSE(m_State.applyPanelCommand(AppCommand::Stop));
 }
 
 TEST_F(ShortcutsTest, EscapeIsLeftToAnOpenPopup)

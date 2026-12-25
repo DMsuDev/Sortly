@@ -14,10 +14,6 @@ namespace Sortly::ui {
 
 namespace {
 
-// pillButton metrics.
-constexpr float kGlyphGap  = 8.0f;
-constexpr float kGlyphPadX = 14.0f;
-
 // chip metrics, measured from its left edge.
 constexpr float kChipDotX      = 18.0f;
 constexpr float kChipDotRadius = 9.0f;
@@ -33,6 +29,8 @@ constexpr float kSwitchKnobPad = 3.0f;
 
 // Padding added to one text line to get a compact button height.
 constexpr float kCompactPadY = 12.0f;
+// The smallest target a finger hits reliably.
+constexpr float kTouchHeight = 44.0f;
 
 ImVec2 calcTextSize(std::string_view text) noexcept
 {
@@ -43,18 +41,15 @@ ImVec2 calcTextSize(std::string_view text) noexcept
 
 } // namespace
 
-ImVec2 calculateButtonSize(std::string_view label, ImFont* font)
-{
-    const ScopedFont scoped(font ? font : fonts::Heading);
-    const ImVec2 padding = ImGui::GetStyle().FramePadding;
-    const ImVec2 text    = calcTextSize(label);
-    return { text.x + padding.x * 2.0f, text.y + padding.y * 2.0f };
-}
-
 float compactButtonHeight()
 {
     const ScopedFont font(fonts::Body);
     return ImGui::GetTextLineHeight() + scaled(kCompactPadY);
+}
+
+float controlHeight(bool touch)
+{
+    return touch ? std::max(scaled(kTouchHeight), compactButtonHeight()) : compactButtonHeight();
 }
 
 bool iconButton(const char* label, const ImVec2& size, ButtonKind kind, ImFont* font)
@@ -120,54 +115,6 @@ bool chip(const char* label, std::string_view detail, bool selected, const ImVec
     return pressed;
 }
 
-float pillButtonWidth(std::string_view label, std::string_view icon)
-{
-    const ScopedFont font(fonts::Body);
-    return scaled(kGlyphPadX) * 2.0f + calcTextSize(icon).x + scaled(kGlyphGap) + calcTextSize(label).x;
-}
-
-bool pillButton(const char* id, std::string_view label, std::string_view icon, const ImVec4& tint, const ImVec2& size)
-{
-    const ImVec2 pos = ImGui::GetCursorScreenPos();
-    const ImVec2 end(pos.x + size.x, pos.y + size.y);
-
-    const bool pressed = ImGui::InvisibleButton(id, size);
-    const bool hovered = ImGui::IsItemHovered();
-    const bool held    = ImGui::IsItemActive();
-
-    if (hovered)
-        ImGui::SetMouseCursor(ImGuiMouseCursor_Hand);
-
-    float fillAlpha = 0.18f; // idle
-    if (held) fillAlpha = 0.40f;
-    else if (hovered) fillAlpha = 0.30f;
-
-    const float borderAlpha = hovered ? 0.85f : 0.50f;
-    const float rounding    = size.y * 0.5f;
-
-    ImDrawList* dl = ImGui::GetWindowDrawList();
-    dl->AddRectFilled(pos, end, toU32(palette::withAlpha(tint, fillAlpha)), rounding);
-    dl->AddRect(pos, end, toU32(palette::withAlpha(tint, borderAlpha)), rounding);
-
-    const ScopedFont font(fonts::Body);
-
-    const ImVec2 iconSize     = calcTextSize(icon);
-    const ImVec2 textSize     = calcTextSize(label);
-    const float  gap          = scaled(kGlyphGap);
-    const float  contentWidth = iconSize.x + gap + textSize.x;
-
-    const float startX  = pos.x + (size.x - contentWidth) * 0.5f;
-    const float centerY = pos.y + size.y * 0.5f;
-    const ImU32 tintU32 = toU32(tint);
-
-    if (!icon.empty())
-        dl->AddText(ImVec2(startX, centerY - iconSize.y * 0.5f), tintU32, icon.data(), icon.data() + icon.size());
-    if (!label.empty())
-        dl->AddText(ImVec2(startX + iconSize.x + gap, centerY - textSize.y * 0.5f), tintU32, label.data(), label.data() + label.size());
-
-    return pressed;
-}
-
 ImVec2 toggleSwitchSize(std::string_view label)
 {
     const ScopedFont font(fonts::Body);
@@ -176,10 +123,11 @@ ImVec2 toggleSwitchSize(std::string_view label)
              std::max(scaled(kSwitchHeight), ImGui::GetTextLineHeight()) };
 }
 
-bool toggleSwitch(const char* id, std::string_view label, bool on)
+bool toggleSwitch(const char* id, std::string_view label, bool on, const ImVec2& minSize)
 {
     const ImVec2 pos   = ImGui::GetCursorScreenPos();
-    const ImVec2 size  = toggleSwitchSize(label);
+    const ImVec2 least = toggleSwitchSize(label);
+    const ImVec2 size(std::max(least.x, minSize.x), std::max(least.y, minSize.y));
     const ImVec2 track = scaled(kSwitchWidth, kSwitchHeight);
 
     const ScopedFont font(fonts::Body);
@@ -206,17 +154,6 @@ bool toggleSwitch(const char* id, std::string_view label, bool on)
     dl->AddCircleFilled(ImVec2(knobX, midY), track.y * 0.5f - scaled(kSwitchKnobPad),
                         palette::getColorU32(on ? palette::Color::OnAccent : palette::Color::Muted));
     return pressed;
-}
-
-void verticalDivider(float height)
-{
-    const ImVec2 pos   = ImGui::GetCursorScreenPos();
-    const float  width = scaled(1.0f);
-    const float  inset = height * 0.2f;
-
-    ImGui::GetWindowDrawList()->AddRectFilled(ImVec2(pos.x, pos.y + inset), ImVec2(pos.x + width, pos.y + height - inset),
-                                              palette::getColorU32(palette::Color::Border));
-    ImGui::Dummy(ImVec2(width, height));
 }
 
 void drawCenteredIcon(const char* icon, ImVec2 min, ImVec2 max, ImU32 color, ImFont* font)

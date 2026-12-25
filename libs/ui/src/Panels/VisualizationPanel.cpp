@@ -9,7 +9,6 @@
 #include "Sortly/Icons.hpp"
 #include "Sortly/Theme/UiTheme.hpp"
 #include "Sortly/Widgets/ArrayPlot.hpp"
-#include "Sortly/Widgets/ChartControls.hpp"
 #include "Sortly/Widgets/RunCard.hpp"
 #include "Sortly/Kit/Buttons.hpp"
 #include "Sortly/Kit/Text.hpp"
@@ -20,8 +19,6 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
-#include <format>
-#include <string>
 #include <vector>
 
 namespace Sortly {
@@ -126,54 +123,6 @@ void drawLegend(bool scale)
     return settings.chart.view == ChartView::Heatmap && legendWidth(true) <= width;
 }
 
-void drawHeader(const RunController& run, RunSettings& settings)
-{
-    const auto runs = run.runs();
-    const bool compare = runs.size() > 1;
-
-    ImGui::PushFont(ui::fonts::Heading);
-    const float titleHeight = ImGui::GetTextLineHeight();
-    const std::string title = compare
-        ? std::format("{}  Comparing {} algorithms", ICON_COMPARE, runs.size())
-        : std::format("{}  Sorting visualization", ICON_CHART);
-    ImGui::TextUnformatted(title.c_str());
-    ImGui::PopFont();
-
-    // The views are named when there is room for that beside the title.
-    ImGui::SameLine();
-    const float right    = ImGui::GetContentRegionMax().x;
-    const bool  labelled = ImGui::GetCursorPosX() + ui::chartControlsWidth(true) <= right;
-    ImGui::SetCursorPosX(right - ui::chartControlsWidth(labelled));
-    ImGui::SetCursorPosY(ImGui::GetCursorPosY() - (ui::compactButtonHeight() - titleHeight) * 0.5f);
-    ui::drawChartControls(settings.chart, settings.elementCount, labelled);
-
-    std::size_t dataAmount = 0;
-    for (const Run& entry : runs)
-    {
-        if (entry.session)
-        {
-            dataAmount = entry.currentData().size();
-            break;
-        }
-    }
-
-    const float width = ImGui::GetContentRegionAvail().x;
-    const bool  scale = showsScale(settings, width);
-    drawLegend(scale);
-
-    // Comparing, that all sort the same data follows the legend where it fits.
-    if (compare && dataAmount > 0)
-    {
-        const ui::ScopedFont font(ui::fonts::Label);
-        const std::string note = std::format("Every algorithm sorts the same {} values.", dataAmount);
-        if (legendWidth(scale) + ui::scaled(kLegendItemGap) + ImGui::CalcTextSize(note.c_str()).x <= width)
-        {
-            ImGui::SameLine(0.0f, ui::scaled(kLegendItemGap));
-            ImGui::TextDisabled("%s", note.c_str());
-        }
-    }
-}
-
 // Cards per row. Each count has a few candidate arrangements; the one whose plots come out
 // closest to a landscape rectangle for the available area wins.
 using RowLayout = std::vector<std::size_t>;
@@ -194,15 +143,15 @@ const std::vector<RowLayout>& candidateLayouts(std::size_t count)
 }
 
 // Design pixels, except the aspect ratio.
-constexpr float kPlotAspect     = 1.7f;
-constexpr float kSoloCardHeight = 300.0f; // Smallest a card gets with a compact row to itself.
-constexpr float kMinCardHeight  = 220.0f; // Smallest otherwise: below this the plot is clipped.
+constexpr float kPlotAspect        = 1.7f;
+constexpr float kCompactCardHeight = 240.0f; // Of every card of a compact window that shows several.
+constexpr float kMinCardHeight     = 220.0f; // Smallest otherwise: below this the plot is clipped.
 
 float layoutScore(const RowLayout& rows, const ImVec2& area, float gapX, float gapY)
 {
     const float cardH = (area.y - gapY * static_cast<float>(rows.size() - 1)) / static_cast<float>(rows.size());
     float worst = 0.0f;
-    const ImVec2 chrome = ui::cardSideChrome();
+    const ImVec2 chrome = ui::cardChrome();
     for (const std::size_t columns : rows)
     {
         const float cardW = (area.x - gapX * static_cast<float>(columns - 1)) / static_cast<float>(columns);
@@ -250,94 +199,67 @@ void drawGrid(const RunController& run, const RunVisuals& visuals, const ChartSe
     // Cards that would be clipped keep a readable height, and the caller scrolls them.
     const auto  rowCount = static_cast<float>(rows.size());
     const float share    = std::floor((area.y - gap.y * (rowCount - 1.0f)) / rowCount);
-    const float cellH    = std::max(share, ui::scaled(compact && rows.front() == 1 ? kSoloCardHeight : kMinCardHeight));
+    const float cellH    = std::max(share, ui::scaled(kMinCardHeight));
 
     std::size_t slot = 0;
     for (const std::size_t columns : rows)
     {
         const float cardW = (area.x - gap.x * static_cast<float>(columns - 1)) / static_cast<float>(columns);
-        // Never taller than a landscape plot needs, even when the area has room to spare.
-        const float cardH = std::min(cellH, ui::maxUsefulCardHeight(cardW));
+        // Compact, one card takes all the room and several share one height, never taller than the
+        // room. Otherwise never taller than a landscape plot needs, even with room to spare.
+        const float cardH = compact ? (runs.size() == 1 ? area.y : std::min(ui::scaled(kCompactCardHeight), area.y))
+                                    : std::min(cellH, ui::maxUsefulCardHeight(cardW));
 
         for (std::size_t column = 0; column < columns && slot < runs.size(); ++column, ++slot)
         {
             if (column > 0)
                 ImGui::SameLine(0.0f, gap.x);
-            ui::drawRunCard(slot, runs[slot], visuals.visualFor(runs[slot]), chart, ImVec2(cardW, cardH));
+            ui::drawRunCard(runs[slot], visuals.visualFor(runs[slot]), chart, ImVec2(cardW, cardH));
         }
     }
-}
-
-// Short of room, the chart controls take a row of their own above the cards, without the title.
-// The legend shares it where both fit, and goes below them otherwise.
-void drawViewRow(RunSettings& settings)
-{
-    const float  avail    = ImGui::GetContentRegionAvail().x;
-    const bool   labelled = ui::chartControlsWidth(true) <= avail;
-    const float  controls = ui::chartControlsWidth(labelled);
-    const bool   scale    = showsScale(settings, avail);
-    const float  legend   = legendWidth(scale);
-    const bool   beside   = legend + ui::scaled(kLegendItemGap) + controls <= avail;
-    const ImVec2 row      = ImGui::GetCursorScreenPos();
-
-    ImGui::SetCursorScreenPos(ImVec2(row.x + (avail - controls) * (beside ? 1.0f : 0.5f), row.y));
-    ui::drawChartControls(settings.chart, settings.elementCount, labelled);
-    const float below = ImGui::GetCursorScreenPos().y;
-
-    if (beside)
-    {
-        const ui::ScopedFont font(ui::fonts::Label);
-        ImGui::SetCursorScreenPos(ImVec2(row.x, row.y + (ui::compactButtonHeight() - ImGui::GetTextLineHeight()) * 0.5f));
-        drawLegend(scale);
-        ImGui::SetCursorScreenPos(ImVec2(row.x, below));
-    }
-    else
-    {
-        ImGui::SetCursorScreenPos(ImVec2(row.x + std::max((avail - legend) * 0.5f, 0.0f), below));
-        drawLegend(scale);
-    }
-    ImGui::Spacing();
 }
 
 } // namespace
 
 void VisualizationPanel::draw(UiContext& ctx)
 {
-    // Short of room or in preview, the title goes and the charts get its space.
-    const bool focused = ctx.compact || ctx.state.preview;
+    // Only a frame for the cards: no panel of its own behind them.
+    const auto beginBare = [](const char* id, const ImVec2& size, ImGuiWindowFlags flags) {
+        const ui::ScopedColor bare(ImGuiCol_ChildBg, ImVec4(0.0f, 0.0f, 0.0f, 0.0f));
+        ImGui::BeginChild(id, size, ImGuiChildFlags_None, flags);
+    };
 
-    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding,
-                        focused ? ui::scaled(14.0f, 12.0f) : ui::scaled(22.0f, 18.0f));
-    ImGui::BeginChild("Visualization", ImVec2(ctx.width, ctx.height),
-                      ImGuiChildFlags_Borders | ImGuiChildFlags_AlwaysUseWindowPadding,
-                      ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse);
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(0.0f, 0.0f));
+    beginBare("Visualization", ImVec2(ctx.width, ctx.height),
+              ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse);
     ImGui::PopStyleVar();
 
-    if (focused)
+    const float width = ImGui::GetContentRegionAvail().x;
+    float       legendHeight = 0.0f;
     {
-        drawViewRow(ctx.settings);
-    }
-    else
-    {
-        drawHeader(ctx.run, ctx.settings);
-        ImGui::Spacing();
+        const ui::ScopedFont font(ui::fonts::Label);
+        legendHeight = ImGui::GetTextLineHeight();
     }
 
-    // The timeline stays at the bottom whatever the cards take.
-    const float width  = ImGui::GetContentRegionAvail().x;
-    const float bottom = ui::Timeline::height(width) + ImGui::GetStyle().ItemSpacing.y * 2.0f;
-    const float gridH  = std::max(ui::scaled(120.0f), ImGui::GetContentRegionAvail().y - bottom);
-
-    // Only the cards scroll.
-    ImGui::BeginChild("##Cards", ImVec2(0.0f, gridH));
+    // Only the cards scroll; the legend stays under them.
+    const float gridH = std::max(ui::scaled(120.0f),
+                                 ImGui::GetContentRegionAvail().y - legendHeight - ImGui::GetStyle().ItemSpacing.y);
+    beginBare("##Cards", ImVec2(0.0f, gridH), ImGuiWindowFlags_None);
     if (ctx.run.runs().empty())
-        ui::centeredText(ICON_INFO "  Choose the algorithms to compare in the side panel.", palette::getColor(palette::Color::TextDim));
+        ui::centeredText(ICON_INFO "  Choose the algorithms to compare in Algorithms.",
+                         palette::getColor(palette::Color::Muted));
     else
         drawGrid(ctx.run, ctx.visuals, ctx.settings.chart, ImVec2(ImGui::GetContentRegionAvail().x, gridH), ctx.compact);
     ImGui::EndChild();
 
-    ImGui::Spacing();
-    m_Timeline.draw(ctx.run, ctx.settings, ctx.state, width);
+    const bool scale = showsScale(ctx.settings, width);
+    ImGui::SetCursorPosX(std::max((width - legendWidth(scale)) * 0.5f, 0.0f));
+    drawLegend(scale);
+
+    // Pressing on the charts puts the floating window away. ImGui says no while something is above them.
+    if (ctx.state.section != ui::Section::None && ImGui::IsWindowHovered(ImGuiHoveredFlags_ChildWindows) &&
+        ImGui::IsMouseClicked(ImGuiMouseButton_Left))
+        ctx.state.closeSection();
 
     ImGui::EndChild();
 }

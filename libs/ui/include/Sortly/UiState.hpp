@@ -4,6 +4,7 @@
 #pragma once
 
 #include "Sortly/Commands.hpp"
+#include "Sortly/Menu/Sections.hpp"
 
 #include <vigil/logging/log_level.h>
 
@@ -14,10 +15,10 @@
 
 namespace Sortly {
 
-/// @brief What the console window shows.
+/// @brief What the console shows.
 struct ConsoleView
 {
-    bool            open     = false;
+    bool            detached = false; ///< In a window of its own.
     bool            follow   = true; ///< Keep the newest line in view while already at the bottom.
     vigil::LogLevel minLevel = vigil::LogLevel::Trace;
 };
@@ -26,15 +27,54 @@ struct ConsoleView
 struct UiState
 {
     std::vector<Command> queue; ///< Posted during a frame, executed at the start of the next one.
-    bool preview = false;       ///< Only the header and the charts are on screen.
-    std::size_t tab = 0;        ///< Panel on screen when the window is too narrow for all of them.
     ConsoleView console;
-    bool shortcutsOpen = false;
-    bool aboutOpen     = false;
+    ui::Section section     = ui::Section::None;       ///< What the floating window shows.
+    ui::Section lastSection = ui::Section::Algorithms; ///< The one a key reopens.
+    std::size_t railShown   = 0;                       ///< Sections the rail has room for; the menu lists the rest.
+    float       anchorY     = 0.0f;                    ///< Screen height of the rail icon of the open section.
     std::string notice;             ///< Shown under the header while noticeSeconds lasts.
     float       noticeSeconds = 0.0f;
 
     void post(AppCommand id, std::string arg = {}) { queue.push_back({ .id = id, .arg = std::move(arg) }); }
+
+    /// @brief Shows @p next, or closes it if it is the one on screen.
+    void toggleSection(ui::Section next)
+    {
+        // A console in a window of its own is closed rather than shown twice.
+        if (next == ui::Section::Console && console.detached)
+        {
+            console.detached = false;
+            return;
+        }
+        section = section == next ? ui::Section::None : next;
+        // The menu and the playback settings are ways in, not places to come back to.
+        if (ui::findSection(next) != nullptr)
+            lastSection = next;
+    }
+
+    void closeSection() { section = ui::Section::None; }
+
+    /// @return False if @p command is not about the floating window or the console.
+    bool applyPanelCommand(AppCommand command)
+    {
+        switch (command)
+        {
+            case AppCommand::TogglePanel:
+                if (section == ui::Section::None)
+                    toggleSection(lastSection);
+                else
+                    closeSection();
+                return true;
+            case AppCommand::ClosePanel:
+                closeSection();
+                return true;
+            case AppCommand::ToggleConsole:
+                toggleSection(ui::Section::Console);
+                return true;
+            default:
+                return false;
+        }
+    }
 
     void showNotice(std::string text)
     {

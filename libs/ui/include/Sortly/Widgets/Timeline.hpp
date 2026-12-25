@@ -3,6 +3,7 @@
 
 #pragma once
 
+#include "Sortly/Layout/DockLayout.hpp"
 #include "Sortly/RunController.hpp"
 #include "Sortly/RunSettings.hpp"
 #include "Sortly/UiState.hpp"
@@ -12,8 +13,8 @@
 namespace Sortly::ui {
 
 /// @brief Drives every run at once, like the controls of a video player: a bar to click or drag
-/// to any step, with a mark where each algorithm ends, between the buttons and the speed.
-/// Short of width, the bar takes a row of its own above them.
+/// to any step, with a mark where each algorithm ends, between the buttons and the settings.
+/// Short of width, speed and size fold behind a button, and then the bar takes a row of its own.
 class Timeline
 {
 public:
@@ -24,17 +25,20 @@ public:
         float width = 0.0f;
     };
 
+    /// @return What fits in @p width. On @p touch speed and size are always folded.
+    [[nodiscard]] static layout::DockMode mode(float width, bool touch);
+
     /// @return Height draw() takes in @p width.
-    [[nodiscard]] static float height(float width);
+    [[nodiscard]] static float height(float width, bool touch);
 
     /// @return The bar in @p width, leaving room after it for the counter of @p steps.
-    [[nodiscard]] static Bar bar(float width, std::size_t steps);
+    [[nodiscard]] static Bar bar(float width, std::size_t steps, bool touch);
 
     /// @brief Draws it at the cursor.
-    void draw(const RunController& run, RunSettings& settings, UiState& state, float width);
+    void draw(const RunController& run, RunSettings& settings, UiState& state, float width, bool touch);
 
 private:
-    void drawBar(const RunController& run, const RunSettings& settings, UiState& state, float width);
+    void drawBar(const RunController& run, const RunSettings& settings, UiState& state, float width, float height);
 
     std::size_t m_Sought = 0;     // The last step asked for while dragging.
     bool        m_Resume = false; // Whether it was playing when the drag started.

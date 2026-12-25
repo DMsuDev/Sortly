@@ -46,10 +46,11 @@ void RunController::start(const RunSettings& settings)
     m_Applied = settings;
     m_Runs.reserve(settings.algorithms.size());
 
-    for (const SortAlgorithmType type : settings.algorithms)
+    for (const auto [type, color] : settings.algorithms)
     {
         Run run;
-        run.type = type;
+        run.type  = type;
+        run.color = color;
 
         SessionResult result = m_Factory ? m_Factory(type, settings) : SessionResult{ .session = nullptr, .error = SessionError::NoAlgorithm };
         if (result.session)

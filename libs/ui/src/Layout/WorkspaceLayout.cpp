@@ -3,11 +3,7 @@
 
 #include "Sortly/Layout/WorkspaceLayout.hpp"
 
-#include "Sortly/Kit/Scoped.hpp"
-#include "Sortly/Scaling.hpp"
 #include "Sortly/System.hpp"
-#include "Sortly/Theme/Palette.hpp"
-#include "Sortly/Theme/UiTheme.hpp"
 
 #include <imgui.h>
 
@@ -25,77 +21,53 @@ void WorkspaceLayout::clear() noexcept
 {
     m_Panels.clear();
     m_Specs.clear();
+    m_Rects.clear();
 }
 
 void WorkspaceLayout::draw(UiContext& ctx)
 {
     // The viewport's position is not (0, 0) once windows can leave the main one.
     const ImGuiViewport* viewport = ImGui::GetMainViewport();
-    const LayoutResult layout = solveLayout(m_Specs, { .width   = viewport->Size.x,
-                                                       .height  = viewport->Size.y,
-                                                       .scale   = System::getGlobalScale(),
-                                                       .preview = ctx.state.preview,
-                                                       .tab     = ctx.state.tab, });
-    const std::vector<Rect>& rects = layout.panels;
-    ctx.compact = layout.compact;
+    const LayoutInput input{ .width  = viewport->Size.x,
+                             .height = viewport->Size.y,
+                             .scale  = System::getGlobalScale(), };
 
+    // Twice: how tall a bottom panel has to be depends on the width it is given.
+    std::vector<PanelSpec> specs  = m_Specs;
+    LayoutResult           layout = solveLayout(specs, input);
     for (std::size_t i = 0; i < m_Panels.size(); ++i)
     {
-        if (rects[i].w <= 0.0f)
+        if (specs[i].region != Region::Bottom)
+            continue;
+        const float height = m_Panels[i]->preferredHeight(layout.panels[i].w, layout.compact);
+        if (height > 0.0f)
+            specs[i].size = height / input.scale;
+    }
+    layout      = solveLayout(specs, input);
+    ctx.compact = layout.compact;
+
+    m_Rects = layout.panels;
+    for (std::size_t i = 0; i < m_Panels.size(); ++i)
+    {
+        Rect& rect = m_Rects[i];
+        rect.x += viewport->Pos.x;
+        rect.y += viewport->Pos.y;
+        if (rect.w <= 0.0f)
             continue;
 
-        ImGui::SetCursorScreenPos(ImVec2(viewport->Pos.x + rects[i].x, viewport->Pos.y + rects[i].y));
-        ctx.width  = rects[i].w;
-        ctx.height = rects[i].h;
+        ImGui::SetCursorScreenPos(ImVec2(rect.x, rect.y));
+        ctx.width  = rect.w;
+        ctx.height = rect.h;
         m_Panels[i]->draw(ctx);
     }
-
-    if (layout.tabBar.w > 0.0f) // ImGui would stretch an empty child over the window.
-        drawTabBar(ctx.state, layout.tabBar, viewport->Pos);
 }
 
-void WorkspaceLayout::drawTabBar(UiState& state, const Rect& bar, const ImVec2& origin) const
+Rect WorkspaceLayout::rect(Region region) const
 {
-    std::vector<const char*> names;
-    for (const PanelSpec& spec : m_Specs)
-        if (spec.region != Region::Top)
-            names.push_back(spec.tab ? spec.tab : "");
-    if (names.empty())
-        return;
-
-    const std::size_t active = state.tab < names.size() ? state.tab : 0;
-
-    ImGui::SetCursorScreenPos(ImVec2(origin.x + bar.x, origin.y + bar.y));
-    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, scaled(8.0f, 6.0f));
-    ImGui::BeginChild("##Tabs", ImVec2(bar.w, bar.h),
-                      ImGuiChildFlags_Borders | ImGuiChildFlags_AlwaysUseWindowPadding,
-                      ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse);
-    ImGui::PopStyleVar();
-
-    const float gap   = ImGui::GetStyle().ItemSpacing.x;
-    const auto  count = static_cast<float>(names.size());
-    const ImVec2 size((ImGui::GetContentRegionAvail().x - gap * (count - 1.0f)) / count,
-                      ImGui::GetContentRegionAvail().y);
-    { // The font must be popped before the child ends.
-        const ScopedFont font(fonts::Body);
-
-        for (std::size_t i = 0; i < names.size(); ++i)
-        {
-            if (i > 0)
-                ImGui::SameLine();
-
-            const ImVec4& accent = palette::getColor(palette::Color::Accent);
-            const ScopedColor fill(ImGuiCol_Button, palette::withAlpha(accent, i == active ? 0.22f : 0.0f));
-            const ScopedColor text(ImGuiCol_Text, i == active ? accent : palette::getColor(palette::Color::Muted));
-
-            ImGui::PushID(static_cast<int>(i));
-            if (ImGui::Button(names[i], size))
-                state.tab = i;
-            ImGui::PopID();
-        }
-    }
-
-    ImGui::EndChild();
+    for (std::size_t i = 0; i < m_Rects.size(); ++i)
+        if (m_Specs[i].region == region)
+            return m_Rects[i];
+    return {};
 }
 
 } // namespace Sortly::ui::layout

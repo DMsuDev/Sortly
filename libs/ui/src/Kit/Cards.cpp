@@ -89,55 +89,6 @@ void pill(std::string_view text, const ImVec4& color)
     ImGui::Dummy(size);
 }
 
-void statCard(std::string_view icon, std::string_view label, std::string_view value,
-              std::string_view unit, const ImVec4& color, const ImVec2& size)
-{
-    const ImVec2 pos = ImGui::GetCursorScreenPos();
-    const ImVec2 end(pos.x + size.x, pos.y + size.y);
-    ImDrawList* dl = ImGui::GetWindowDrawList();
-
-    const float rounding = scaled(10.0f);
-    dl->AddRectFilled(pos, end, palette::getColorU32(palette::Color::SurfaceHi), rounding);
-    dl->AddRect(pos, end, palette::getColorU32(palette::Color::CardBorder), rounding);
-    // Thin accent strip on the left edge ties the card to its metric color.
-    dl->AddRectFilled(ImVec2(pos.x + 1.0f, pos.y + scaled(10.0f)), ImVec2(pos.x + scaled(4.0f), end.y - scaled(10.0f)),
-                      toU32(color), scaled(2.0f));
-
-    const float padX = scaled(14.0f);
-    const float padY = scaled(9.0f);
-
-    {
-        // Caption row: tinted icon followed by the label.
-        const ScopedFont font(fonts::Label);
-        const ImVec2 iconSize = calcTextSize(icon);
-        if (!icon.empty())
-            dl->AddText(ImVec2(pos.x + padX, pos.y + padY), toU32(color), icon.data(), icon.data() + icon.size());
-        if (!label.empty())
-            dl->AddText(ImVec2(pos.x + padX + iconSize.x + scaled(6.0f), pos.y + padY),
-                        palette::getColorU32(palette::Color::Muted), label.data(), label.data() + label.size());
-    }
-
-    ImVec2 valuePos(pos.x + padX, end.y - padY);
-    ImVec2 valueSize(0.0f, 0.0f);
-    if (!value.empty())
-    {
-        const ScopedFont font(fonts::Value);
-        valueSize = calcTextSize(value);
-        valuePos  = ImVec2(pos.x + padX, end.y - padY - valueSize.y);
-        dl->AddText(valuePos, palette::getColorU32(palette::Color::TextBright), value.data(), value.data() + value.size());
-    }
-
-    if (!unit.empty())
-    {
-        const ScopedFont font(fonts::Body);
-        const ImVec2 unitSize = calcTextSize(unit);
-        dl->AddText(ImVec2(valuePos.x + valueSize.x + scaled(6.0f), end.y - padY - unitSize.y - scaled(2.0f)),
-                    palette::getColorU32(palette::Color::TextDim), unit.data(), unit.data() + unit.size());
-    }
-
-    ImGui::Dummy(size);
-}
-
 void cornerGlow(const ImVec2& min, float radius, float rounding, const ImVec4& color, float peakAlpha)
 {
     constexpr int stride = kGlowSegments + 1;

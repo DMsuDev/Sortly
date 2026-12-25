@@ -25,8 +25,7 @@ protected:
     // Two algorithms of very different lengths.
     void build()
     {
-        m_Settings.view       = ViewMode::Compare2;
-        m_Settings.algorithms = { SortAlgorithmType::BubbleSort, SortAlgorithmType::QuickSort };
+        m_Settings.algorithms = { { SortAlgorithmType::BubbleSort, 2 }, { SortAlgorithmType::QuickSort, 0 } };
         m_Run.requestStart(m_Settings);
         do
             m_Run.update(0.0f);
@@ -49,6 +48,14 @@ protected:
 };
 
 } // namespace
+
+TEST_F(RunControllerTest, EachRunCarriesItsColor)
+{
+    build();
+
+    EXPECT_EQ(m_Run.runs()[0].color, 2);
+    EXPECT_EQ(m_Run.runs()[1].color, 0);
+}
 
 TEST_F(RunControllerTest, TheTimelineIsAsLongAsTheLongestRun)
 {

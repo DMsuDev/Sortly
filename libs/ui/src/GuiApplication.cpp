@@ -4,8 +4,6 @@
 #include "Sortly/GuiApplication.hpp"
 #include "Sortly/Kit/Overlay.hpp"
 #include "Sortly/ConsoleLog.hpp"
-#include "Sortly/Icons.hpp"
-#include "Sortly/Layout/Metrics.hpp"
 #include "Sortly/Platform.hpp"
 #include "Sortly/Scaling.hpp"
 #include "Sortly/Shortcuts.hpp"
@@ -14,12 +12,8 @@
 #include "Sortly/Theme/ThemeManager.hpp"
 #include "Sortly/Theme/UiTextures.hpp"
 
-#include "Panels/ConsoleWindow.hpp"
-#include "Panels/ControlsPanel.hpp"
-#include "Panels/SummaryPanel.hpp"
-#include "Panels/ToolWindows.hpp"
+#include "Panels/Shell.hpp"
 #include "Panels/TopBarPanel.hpp"
-#include "Panels/VisualizationPanel.hpp"
 
 #include <imgui.h>
 
@@ -54,7 +48,6 @@ constexpr int         kWindowHeight  = 900;
 constexpr int         kMinWidth      = 390;
 constexpr int         kMinHeight     = 640;
 constexpr const char* kWindowTitle   = "Sortly - Sorting Lab";
-constexpr const char* kWorkspaceName = "Sortly Workspace";
 
 // Dragging or resizing the window blocks the loop on some platforms. Without a cap,
 // playback would apply thousands of steps at once when it resumes.
@@ -72,6 +65,8 @@ GuiApplication::GuiApplication()
           return m_Sessions.createSession(type, datasetConfig(settings.elementCount));
       })
 {}
+
+GuiApplication::~GuiApplication() { teardown(); }
 
 int GuiApplication::run()
 {
@@ -128,19 +123,7 @@ bool GuiApplication::init()
             ui::ThemeManager::loadDirectory(*folder);
         m_SystemName = std::format("{} {}", System::getOSName(), System::getArchitecture());
 
-        // Adding a screen section = one new IPanel + one entry here. Sizes are in design pixels.
-        using ui::layout::Region;
-        m_Workspace.add(std::make_unique<TopBarPanel>(),
-                        { .region        = Region::Top,
-                          .height        = ui::layout::kMenuRowHeight + ui::layout::kIdentityRowHeight,
-                          .compactHeight = ui::layout::kCompactHeaderHeight, });
-        // A narrow window shows them as tabs, in this order.
-        m_Workspace.add(std::make_unique<VisualizationPanel>(),
-                        { .region = Region::Fill, .tab = ICON_CHART "  Visualizer" });
-        m_Workspace.add(std::make_unique<ControlsPanel>(),
-                        { .region = Region::Left, .width = 260.0f, .minWidth = 210.0f, .tab = ICON_SLIDERS "  Settings" });
-        m_Workspace.add(std::make_unique<SummaryPanel>(),
-                        { .region = Region::Right, .width = 300.0f, .tab = ICON_TROPHY "  Summary" });
+        m_Shell = std::make_unique<Shell>(std::make_unique<TopBarPanel>());
 
         // Build the default selection up front so the workspace is never empty.
         m_Run.requestStart(m_Settings);
@@ -208,7 +191,7 @@ void GuiApplication::teardown() noexcept
 {
     // Newest first. Every step is safe to repeat, so this can run from
     // a failed init(), from the destructor, or after run().
-    m_Workspace.clear();
+    m_Shell.reset();
     ui::unloadTextures();
     Platform::shutdown();
     m_Initialized = false;
@@ -226,58 +209,30 @@ void GuiApplication::drawUi()
 {
     ui::postShortcuts(m_State);
 
-    if (!Platform::isMinimized())
-        drawWorkspace();
+    UiContext ctx{ .settings      = m_Settings,
+                   .run           = m_Run,
+                   .visuals       = m_Visuals,
+                   .state         = m_State,
+                   .systemName    = m_SystemName,
+                   .canFullscreen = Platform::canToggleFullscreen(), };
+    m_Shell->draw(ctx, Platform::isMinimized());
 
     ui::drawNotice(m_State.notice, m_State.noticeSeconds);
-    drawConsoleWindow(m_State);
-    drawToolWindows(m_State, Platform::canToggleFullscreen(), m_SystemName);
-}
-
-void GuiApplication::drawWorkspace()
-{
-    const ImGuiViewport* viewport = ImGui::GetMainViewport();
-    ImGui::SetNextWindowPos(viewport->Pos, ImGuiCond_Always);
-    ImGui::SetNextWindowSize(viewport->Size, ImGuiCond_Always);
-
-    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(0.0f, 0.0f)); // The layout keeps the margins.
-    ImGui::PushStyleVar(ImGuiStyleVar_WindowRounding, 0.0f);
-
-    constexpr ImGuiWindowFlags kWorkspaceFlags =
-        ImGuiWindowFlags_NoDecoration |
-        ImGuiWindowFlags_NoMove |
-        ImGuiWindowFlags_NoScrollWithMouse |
-        ImGuiWindowFlags_NoSavedSettings |
-        ImGuiWindowFlags_NoBringToFrontOnFocus;
-
-    ImGui::Begin(kWorkspaceName, nullptr, kWorkspaceFlags);
-    ImGui::PopStyleVar(2); // Popups and tooltips keep the theme's padding.
-
-    UiContext ctx{ .settings = m_Settings, .run = m_Run, .visuals = m_Visuals, .state = m_State };
-    m_Workspace.draw(ctx);
-
-    ImGui::End();
 }
 
 void GuiApplication::executeCommands()
 {
     for (const Command& command : m_State.queue)
     {
-        if (applyRunCommand(command.id, m_Settings, m_Run))
+        if (applyRunCommand(command.id, m_Settings, m_Run) || m_State.applyPanelCommand(command.id))
             continue;
 
         switch (command.id)
         {
-            case AppCommand::TogglePreview:  m_State.preview = !m_State.preview; break;
-            case AppCommand::ExitPreview:    m_State.preview = false; break;
-            case AppCommand::ToggleConsole:  m_State.console.open = !m_State.console.open; break;
-            case AppCommand::ToggleShortcuts: m_State.shortcutsOpen = !m_State.shortcutsOpen; break;
-            case AppCommand::ToggleAbout:    m_State.aboutOpen = !m_State.aboutOpen; break;
             case AppCommand::Seek:
                 if (m_Run.canDrive(m_Settings))
                     m_Run.seekAll(static_cast<std::size_t>(std::stoull(command.arg))); // size_t is 32-bit on the web.
                 break;
-            case AppCommand::NextTheme:      ui::ThemeManager::requestNext(); break;
             case AppCommand::ApplyTheme:     ui::ThemeManager::requestChange(command.arg); break;
             case AppCommand::ImportTheme:    Platform::requestThemeFile(); break;
             case AppCommand::Minimize:       Platform::minimize(); break;
@@ -291,7 +246,7 @@ void GuiApplication::executeCommands()
                 if (Platform::canToggleFullscreen())
                     Platform::toggleFullscreen();
                 break;
-            default: break; // Run commands, handled above.
+            default: break; // Run and panel commands, handled above.
         }
     }
     m_State.queue.clear();

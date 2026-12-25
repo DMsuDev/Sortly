@@ -8,6 +8,8 @@
 #include "Sortly/UiState.hpp"
 #include "Sortly/Animation/RunVisuals.hpp"
 
+#include <string_view>
+
 namespace Sortly {
 
 struct UiContext
@@ -21,6 +23,9 @@ struct UiContext
     float height = 0.0f;
 
     bool compact = false; ///< The window is too narrow or short: one panel at a time.
+
+    std::string_view systemName;            ///< For the About section.
+    bool             canFullscreen = false; ///< The platform has a fullscreen to offer.
 };
 
 } // namespace Sortly

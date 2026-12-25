@@ -3,15 +3,41 @@
 
 #include "Sortly/RunSettings.hpp"
 
+#include <sortrace/algorithms/registry.hpp>
+
 #include <gtest/gtest.h>
+
+#include <vector>
 
 using namespace Sortly;
 
-TEST(RunSettingsTest, DefaultStateIsCompleteAndWithinBounds)
+namespace {
+
+// The first algorithm is chosen already; this adds the next ones in registry order.
+RunSettings fourChosen()
 {
     RunSettings settings;
+    for (const auto& info : sortrace::algorithms())
+        if (!settings.full() && !settings.isSelected(info.type))
+            settings.toggle(info.type);
+    return settings;
+}
+
+std::vector<int> colors(const RunSettings& settings)
+{
+    std::vector<int> result;
+    for (const SelectedAlgorithm& selected : settings.algorithms)
+        result.push_back(selected.color);
+    return result;
+}
+
+} // namespace
+
+TEST(RunSettingsTest, StartsWithOneAlgorithm)
+{
+    const RunSettings settings;
+    EXPECT_EQ(settings.algorithms.size(), RunSettings::kDefaultAlgorithms);
     EXPECT_TRUE(settings.complete());
-    EXPECT_EQ(settings.algorithms.size(), settings.capacity());
     EXPECT_GE(settings.elementCount, RunSettings::kMinElements);
     EXPECT_LE(settings.elementCount, RunSettings::kMaxElements);
 }
@@ -33,21 +59,42 @@ TEST(RunSettingsTest, SpeedRunsFromEightToTenThousandStepsPerSecond)
     EXPECT_NEAR(1000.0f / settings.stepDelayMs(), 10'000.0f, 300.0f);
 }
 
-TEST(RunSettingsTest, SingleViewReplacesSelectedAlgorithm)
+TEST(RunSettingsTest, TheLastAlgorithmCannotBeRemoved)
 {
     RunSettings settings;
-    settings.setView(ViewMode::Single);
-    ASSERT_EQ(settings.algorithms.size(), 1u);
 
-    const auto initial = settings.algorithms.front();
-    EXPECT_FALSE(settings.toggle(initial)); // Clicking the active one in Single view is a no-op.
+    EXPECT_FALSE(settings.toggle(settings.algorithms.front().type));
+    EXPECT_EQ(settings.algorithms.size(), 1u);
+}
 
-    const auto other = (initial == SortAlgorithmType::BubbleSort)
-        ? SortAlgorithmType::QuickSort
-        : SortAlgorithmType::BubbleSort;
+TEST(RunSettingsTest, AFifthAlgorithmIsRejected)
+{
+    RunSettings settings = fourChosen();
+    ASSERT_TRUE(settings.full());
 
-    EXPECT_TRUE(settings.toggle(other));
-    EXPECT_EQ(settings.algorithms.front(), other);
+    for (const auto& info : sortrace::algorithms())
+        if (!settings.isSelected(info.type))
+            EXPECT_FALSE(settings.toggle(info.type));
+    EXPECT_EQ(settings.algorithms.size(), RunSettings::kMaxSlots);
+}
+
+TEST(RunSettingsTest, RemovingOneKeepsTheColorsOfTheRest)
+{
+    RunSettings settings = fourChosen();
+    ASSERT_EQ(colors(settings), (std::vector<int>{ 0, 1, 2, 3 }));
+
+    EXPECT_TRUE(settings.toggle(settings.algorithms[1].type));
+    EXPECT_EQ(colors(settings), (std::vector<int>{ 0, 2, 3 }));
+}
+
+TEST(RunSettingsTest, ANewAlgorithmTakesTheFirstFreeColor)
+{
+    RunSettings settings = fourChosen();
+    const auto removed = settings.algorithms[1].type;
+    settings.toggle(removed);
+
+    EXPECT_TRUE(settings.toggle(removed));
+    EXPECT_EQ(colors(settings), (std::vector<int>{ 0, 2, 3, 1 }));
 }
 
 TEST(RunSettingsTest, SameRunAsIgnoresPlaybackSpeedAndMotion)
@@ -68,7 +115,7 @@ TEST(RunSettingsTest, SameRunAsIgnoresTheChartSettings)
     RunSettings a;
     RunSettings b = a;
 
-    b.chart.barGap = !a.chart.barGap;
+    b.chart.gap = !a.chart.gap;
 
     EXPECT_TRUE(a.sameRunAs(b));
 }

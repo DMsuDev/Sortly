@@ -7,12 +7,11 @@
 
 namespace Sortly::ui {
 
-/// @brief Width the chart controls take on their line.
+/// @brief Width drawViewSelector() takes.
 /// @param labelled Whether the views are named beside their icons.
-[[nodiscard]] float chartControlsWidth(bool labelled);
+[[nodiscard]] float viewSelectorWidth(bool labelled, float height);
 
-/// @brief A selector of the view and a button that opens its options, drawn at the cursor.
-/// @param elementCount Size of the arrays, which decides the downsample factors on offer.
-void drawChartControls(ChartSettings& chart, int elementCount, bool labelled);
+/// @brief Bars, lines or heatmap, as one control @p height tall at the cursor.
+void drawViewSelector(ChartSettings& chart, bool labelled, float height);
 
 } // namespace Sortly::ui

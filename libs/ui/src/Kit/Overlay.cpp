@@ -79,7 +79,7 @@ void drawNotice(std::string_view text, float& secondsLeft)
     secondsLeft -= ImGui::GetIO().DeltaTime;
 
     const ImGuiViewport* viewport = ImGui::GetMainViewport();
-    const float top = scaled(layout::kMenuRowHeight + layout::kIdentityRowHeight + layout::kContentMargin);
+    const float top = scaled(layout::kTopBarHeight + layout::kContentMargin);
     ImGui::SetNextWindowPos(ImVec2(viewport->Pos.x + viewport->Size.x * 0.5f, viewport->Pos.y + top),
                             ImGuiCond_Always, ImVec2(0.5f, 0.0f));
     ImGui::SetNextWindowViewport(viewport->ID);

@@ -440,17 +440,6 @@ void ThemeManager::requestChange(const std::string& name)
     s_pending = name;
 }
 
-void ThemeManager::requestNext()
-{
-    const std::vector<std::string> names = getThemeNames();
-    if (names.size() < 2)
-        return;
-
-    const auto current = std::ranges::find(names, s_current);
-    const std::size_t next = current == names.end() ? 0 : static_cast<std::size_t>(current - names.begin()) + 1;
-    s_pending = names[next % names.size()];
-}
-
 void ThemeManager::update(float deltaTime)
 {
     if (s_pending)

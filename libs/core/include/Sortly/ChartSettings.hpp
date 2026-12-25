@@ -18,9 +18,8 @@ enum class ChartView
 struct ChartSettings
 {
     ChartView view        = ChartView::Bars;
-    bool      barGap      = true;  ///< Space between neighboring bars.
+    bool      gap         = true;  ///< Space between neighboring bars or heatmap cells.
     bool      filledLines = false; ///< Cover the area under the line.
-    bool      heatmapGap  = true;  ///< Space between neighboring cells.
     int       downsample  = 1;     ///< Draw one of every this many elements, in every view.
 };
 

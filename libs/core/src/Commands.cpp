@@ -64,9 +64,8 @@ bool applyRunCommand(AppCommand command, RunSettings& settings, RunController& r
 
         case AppCommand::None:
         case AppCommand::Seek: // Carries its step in Command::arg.
-        case AppCommand::TogglePreview:
-        case AppCommand::ExitPreview:
-        case AppCommand::NextTheme:
+        case AppCommand::TogglePanel:
+        case AppCommand::ClosePanel:
         case AppCommand::ApplyTheme:
         case AppCommand::ToggleFullscreen:
         case AppCommand::Minimize:
@@ -74,9 +73,7 @@ bool applyRunCommand(AppCommand command, RunSettings& settings, RunController& r
         case AppCommand::Exit:
         case AppCommand::ImportTheme:
         case AppCommand::MinimizeWindow:
-        case AppCommand::ToggleAbout:
         case AppCommand::ToggleConsole:
-        case AppCommand::ToggleShortcuts:
             break;
     }
     return false;

@@ -80,7 +80,7 @@ TEST_F(CommandsTest, NewArrayPicksAnotherSeedAndRebuilds)
 TEST_F(CommandsTest, WindowCommandsAreLeftToTheApplication)
 {
     EXPECT_FALSE(send(AppCommand::Exit));
-    EXPECT_FALSE(send(AppCommand::NextTheme));
+    EXPECT_FALSE(send(AppCommand::ApplyTheme));
     EXPECT_TRUE(send(AppCommand::Pause));
 }
 
@@ -106,7 +106,7 @@ TEST_F(CommandsTest, TheLargestArrayIsComputedAndLoaded)
 {
     ASSERT_EQ(RunSettings::kMaxElements, 1024);
     m_Settings.elementCount = RunSettings::kMaxElements;
-    m_Settings.algorithms   = { SortAlgorithmType::BubbleSort }; // The longest recording there is.
+    m_Settings.algorithms   = { { SortAlgorithmType::BubbleSort } }; // The longest recording there is.
 
     send(AppCommand::ResetAll);
     build();
@@ -115,4 +115,19 @@ TEST_F(CommandsTest, TheLargestArrayIsComputedAndLoaded)
     EXPECT_EQ(m_Run.runs().front().error, RunError::None);
     EXPECT_TRUE(m_Run.runs().front().ready());
     EXPECT_EQ(m_Run.runs().front().playback.getData().size(), 1024u);
+}
+
+TEST_F(CommandsTest, GoingBackToTheStartKeepsTheRuns)
+{
+    send(AppCommand::ResetAll);
+    build();
+    send(AppCommand::StepForward);
+    const auto seed = m_Settings.seed;
+
+    EXPECT_TRUE(send(AppCommand::Stop));
+    build();
+
+    EXPECT_EQ(step(), 0u);
+    EXPECT_EQ(m_Settings.seed, seed);
+    EXPECT_TRUE(m_Run.canDrive(m_Settings));
 }
