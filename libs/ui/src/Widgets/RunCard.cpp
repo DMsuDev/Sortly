@@ -3,6 +3,8 @@
 
 #include "Sortly/Widgets/RunCard.hpp"
 #include "Sortly/Widgets/ArrayPlot.hpp"
+#include "Sortly/Kit/Effects.hpp"
+#include "Sortly/Layout/Metrics.hpp"
 #include "Sortly/Kit/UiKit.hpp"
 
 #include "Sortly/Theme/Palette.hpp"
@@ -33,6 +35,7 @@ constexpr float kMinTextGap        = 8.0f;
 constexpr double kGappedBarWidth   = 0.78; // Relative to the slot of each bar.
 constexpr float kTitleMark         = 10.0f; // Square before the title, and the state when it is a dot.
 constexpr float kTitleGap          = 8.0f;  // Between the square and the title.
+constexpr float kHaloSpread        = 22.0f;
 
 struct StateTag
 {
@@ -78,16 +81,32 @@ struct StateTag
     return "Could not create this run.";
 }
 
-[[nodiscard]] ImVec4 cardBackground(const ImVec4& accent)
+// The card's surface: its shadow, its halo and a shade of its own color from the top. Drawn in the
+// parent's list, so the card does not clip what spills out of it.
+void drawCardSurface(const ImVec2& size, const ImVec4& color)
 {
-    constexpr float kTint = 0.03f; // Accent-base blend tint factor
-    const ImVec4&   base  = palette::getColor(palette::Color::Surface);
-    return {
-        base.x + (accent.x - base.x) * kTint,
-        base.y + (accent.y - base.y) * kTint,
-        base.z + (accent.z - base.z) * kTint,
-        1.0f
-    };
+    ImDrawList&  list     = *ImGui::GetWindowDrawList();
+    const ImVec2 min      = ImGui::GetCursorScreenPos();
+    const ImVec2 max(min.x + size.x, min.y + size.y);
+    const float  rounding = ImGui::GetStyle().ChildRounding;
+    const float  spread   = scaled(kHaloSpread);
+
+    // The cards fill their area, so the halo may spill out of it: by the margin above, under the top
+    // bar, and as far as it reaches elsewhere.
+    const ImVec2 clipMin = list.GetClipRectMin();
+    const ImVec2 clipMax = list.GetClipRectMax();
+    list.PushClipRect(ImVec2(clipMin.x - spread, clipMin.y - scaled(layout::kContentMargin)),
+                      ImVec2(clipMax.x + spread, clipMax.y + spread), false);
+
+    dropShadow(list, min, max, rounding, scaled(16.0f), scaled(6.0f));
+    glow(list, min, max, rounding, spread, color, 0.18f, scaled(4.0f));
+
+    const float   tint = 0.06f + 0.06f * currentGlow();
+    const ImVec4& base = palette::getColor(palette::Color::Surface);
+    const ImVec4  top(base.x + (color.x - base.x) * tint, base.y + (color.y - base.y) * tint,
+                      base.z + (color.z - base.z) * tint, 1.0f);
+    gradientRect(list, min, max, top, palette::getColor(palette::Color::SurfaceHi), rounding, true);
+    list.PopClipRect();
 }
 
 /// The state without its name, for a card too narrow for the pill.
@@ -180,15 +199,14 @@ void drawRunCard(const Run& run, const RunVisual* visual, const ChartSettings& c
 
     ImGui::PushID(static_cast<int>(run.type)); // An algorithm is in the comparison once.
     {
-        const ScopedColor bg    (ImGuiCol_ChildBg, cardBackground(color));
+        drawCardSurface(size, color);
+        const ScopedColor bg    (ImGuiCol_ChildBg, ImVec4(0.0f, 0.0f, 0.0f, 0.0f));
         const ScopedColor border(ImGuiCol_Border,  palette::withAlpha(color, 0.55f));
 
         ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, scaled(kCardPaddingX, kCardPaddingY));
         ImGui::BeginChild("Card", size, ImGuiChildFlags_Borders | ImGuiChildFlags_AlwaysUseWindowPadding,
                           ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse);
         ImGui::PopStyleVar();
-
-        cornerGlow(ImGui::GetWindowPos(), std::min(size.x, size.y) * 0.9f, ImGui::GetStyle().ChildRounding, color, 0.16f);
 
         drawHeader(run, visual, color);
         ImGui::Spacing();

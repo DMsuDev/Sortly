@@ -4,6 +4,7 @@
 #include "TopBarPanel.hpp"
 
 #include "Sortly/Icons.hpp"
+#include "Sortly/Kit/Effects.hpp"
 #include "Sortly/Kit/UiKit.hpp"
 #include "Sortly/Layout/Metrics.hpp"
 #include "Sortly/Platform.hpp"
@@ -107,11 +108,18 @@ void TopBarPanel::draw(UiContext& ctx)
     ImGui::PushStyleVar(ImGuiStyleVar_ChildRounding, 0.0f);
     ImGui::PushStyleVar(ImGuiStyleVar_ChildBorderSize, 0.0f);
     ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(0.0f, 0.0f));
-    ImGui::BeginChild("##TopBar", ImVec2(ctx.width, ctx.height), ImGuiChildFlags_None,
-                      ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse);
+    {
+        const ui::ScopedColor bare(ImGuiCol_ChildBg, ImVec4(0.0f, 0.0f, 0.0f, 0.0f));
+        ImGui::BeginChild("##TopBar", ImVec2(ctx.width, ctx.height), ImGuiChildFlags_None,
+                          ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse);
+    }
     ImGui::PopStyleVar(3);
 
     const ImVec2 origin = ImGui::GetWindowPos();
+    // Slightly see-through, so the background lights reach behind it.
+    ui::gradientRect(*ImGui::GetWindowDrawList(), origin, ImVec2(origin.x + ctx.width, origin.y + ctx.height),
+                     palette::withAlpha(palette::getColor(palette::Color::Surface), 0.84f),
+                     palette::getColor(palette::Color::SurfaceHi), 0.0f, true);
     const float  margin = ui::scaled(kEdgeMargin);
     const float  gap    = ui::scaled(kGap);
     const float  side   = ui::controlHeight(ctx.compact);

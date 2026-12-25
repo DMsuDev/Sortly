@@ -23,8 +23,9 @@ constexpr auto kSections = std::to_array<SectionInfo>({
 });
 
 // Design pixels.
-constexpr float kRailStep    = 48.0f; // One icon and the space after it.
-constexpr float kRailMargins = 16.0f; // Above the first and below the last.
+constexpr float kRailStep    = 62.0f; // One button and the gap after it.
+constexpr float kRailGap     = 6.0f;
+constexpr float kRailPadding = 16.0f; // Above the first and below the last.
 
 } // namespace
 
@@ -39,12 +40,11 @@ const SectionInfo* findSection(Section section)
     return found != kSections.end() ? &*found : nullptr;
 }
 
-RailFit fitRail(float height, std::size_t count)
+std::size_t fitRail(float height, std::size_t count)
 {
-    const auto slots = static_cast<std::size_t>(std::max(std::floor((height - kRailMargins) / kRailStep), 0.0f));
-    if (count <= slots)
-        return { .shown = count, .more = false };
-    return { .shown = slots > 0 ? slots - 1 : 0, .more = true }; // "More" takes a slot itself.
+    const float room  = std::max(height - kRailPadding + kRailGap, 0.0f);
+    const auto  slots = static_cast<std::size_t>(std::floor(room / kRailStep));
+    return std::min(count, slots > 0 ? slots - 1 : 0); // "More" takes a slot itself.
 }
 
 } // namespace Sortly::ui

@@ -38,14 +38,8 @@ struct SectionInfo
 /// @return The entry of @p section, or nullptr for None, Menu and Playback.
 [[nodiscard]] const SectionInfo* findSection(Section section);
 
-/// @brief How many icons the rail shows before the rest move behind "More".
-struct RailFit
-{
-    std::size_t shown = 0;
-    bool        more  = false; ///< The rail ends in a button that lists the ones left out.
-};
-
+/// @brief How many of @p count sections the rail has room for, above its "More" button.
 /// @param height Of the rail, in design pixels.
-[[nodiscard]] RailFit fitRail(float height, std::size_t count);
+[[nodiscard]] std::size_t fitRail(float height, std::size_t count);
 
 } // namespace Sortly::ui

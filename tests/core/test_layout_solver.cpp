@@ -15,7 +15,7 @@ enum : std::size_t { kTop, kRail, kFill, kBottom };
 
 constexpr auto kPanels = std::to_array<PanelSpec>({
     { .region = Region::Top, .size = 54.0f },
-    { .region = Region::Rail, .size = 58.0f },
+    { .region = Region::Rail, .size = 86.0f },
     { .region = Region::Fill },
     { .region = Region::Bottom, .size = 52.0f },
 });
@@ -41,19 +41,19 @@ TEST(LayoutSolverTest, TopPanelTouchesTheWindowEdges)
     expectRect(rects[kTop], 0.0f, 0.0f, 1440.0f, 54.0f);
 }
 
-TEST(LayoutSolverTest, TheRailTouchesTheTopBarAndTheEdges)
+TEST(LayoutSolverTest, TheRailKeepsAwayFromTheEdges)
 {
     const auto rects = solve(1440.0f, 900.0f);
 
-    expectRect(rects[kRail], 0.0f, 54.0f, 58.0f, 846.0f);
+    expectRect(rects[kRail], 12.0f, 66.0f, 86.0f, 756.0f);
+    expectRect(rects[kFill], 110.0f, 66.0f, 1318.0f, 756.0f);
 }
 
-TEST(LayoutSolverTest, TheBottomPanelStartsAfterTheRail)
+TEST(LayoutSolverTest, TheBottomPanelRunsUnderTheRail)
 {
     const auto rects = solve(1440.0f, 900.0f);
 
-    expectRect(rects[kBottom], 70.0f, 836.0f, 1358.0f, 52.0f);
-    expectRect(rects[kFill], 70.0f, 66.0f, 1358.0f, 756.0f);
+    expectRect(rects[kBottom], 12.0f, 836.0f, 1416.0f, 52.0f);
 }
 
 TEST(LayoutSolverTest, PositionsScaleWithTheDisplay)

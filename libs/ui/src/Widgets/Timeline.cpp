@@ -4,6 +4,7 @@
 #include "Sortly/Widgets/Timeline.hpp"
 
 #include "Sortly/Icons.hpp"
+#include "Sortly/Kit/Effects.hpp"
 #include "Sortly/Kit/UiKit.hpp"
 #include "Sortly/Model/Format.hpp"
 #include "Sortly/Scaling.hpp"
@@ -135,7 +136,7 @@ void drawTransport(const RunController& run, const RunSettings& settings, UiStat
 void drawFold(const RunSettings& settings, UiState& state, const ImVec2& size)
 {
     const bool open = state.section == ui::Section::Playback;
-    if (iconButton(ICON_SLIDERS "##Playback", size, open ? ButtonKind::Primary : ButtonKind::Secondary, fonts::Body))
+    if (iconButton(ICON_SLIDERS "##Playback", size, open ? ButtonKind::Tinted : ButtonKind::Secondary, fonts::Body))
         state.toggleSection(ui::Section::Playback);
     if (!open && ImGui::IsItemHovered()) // Open, its window shows both.
         setTooltip("Speed %d, size %d", settings.speed, settings.elementCount);
@@ -244,8 +245,8 @@ void Timeline::drawBar(const RunController& run, const RunSettings& settings, Ui
     dl->AddRectFilled(ImVec2(origin.x, middle - half), ImVec2(origin.x + bar, middle + half),
                       palette::getColorU32(palette::Color::Track), half);
     if (step > 0)
-        dl->AddRectFilled(ImVec2(origin.x, middle - half), ImVec2(head, middle + half),
-                          palette::getColorU32(palette::Color::Accent), half);
+        gradientRect(*dl, ImVec2(origin.x, middle - half), ImVec2(head, middle + half),
+                     palette::getColor(palette::Color::Accent), palette::getColor(palette::Color::AccentEnd), half, false);
 
     // Where each algorithm ends; with a single one it is the end of the bar.
     const float       pointer = ImGui::GetIO().MousePos.x;
@@ -267,7 +268,14 @@ void Timeline::drawBar(const RunController& run, const RunSettings& settings, Ui
     }
 
     if (total > 0)
-        dl->AddCircleFilled(ImVec2(head, middle), scaled(kKnobRadius), palette::getColorU32(palette::Color::Accent));
+    {
+        const float  radius = scaled(kKnobRadius);
+        const ImVec2 knobMin(head - radius, middle - radius);
+        const ImVec2 knobMax(head + radius, middle + radius);
+        dropShadow(*dl, knobMin, knobMax, radius, scaled(5.0f), scaled(2.0f));
+        glow(*dl, knobMin, knobMax, radius, scaled(10.0f), palette::getColor(palette::Color::AccentEnd), 0.55f);
+        dl->AddCircleFilled(ImVec2(head, middle), radius, palette::getColorU32(palette::Color::AccentEnd));
+    }
 
     if (hovered && total > 0)
     {

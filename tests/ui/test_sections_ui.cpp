@@ -327,6 +327,17 @@ TEST_F(SectionsUiTest, FactorsThatWouldDrawTooFewAreDisabled)
     EXPECT_EQ(m_Settings.chart.downsample, 1);
 }
 
+TEST_F(SectionsUiTest, SpeedAndSizeTakeTwoLowRows)
+{
+    m_Section = ui::Section::Playback;
+    m_Compact = true;
+
+    const auto [rows, last] = rowsOver(id({ "##Elements" }), 200.0f);
+
+    EXPECT_LT(last, 80.0f); // No title, and each name sits beside its slider.
+    EXPECT_GE(rows, 24);    // Still enough to hit with a finger.
+}
+
 TEST_F(SectionsUiTest, ATypedArraySizeStaysInRange)
 {
     m_Section = ui::Section::Playback;

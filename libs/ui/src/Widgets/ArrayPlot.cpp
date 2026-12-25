@@ -4,6 +4,7 @@
 #include "Sortly/Widgets/ArrayPlot.hpp"
 #include "Sortly/Animation/ChartElements.hpp"
 #include "Sortly/Animation/RunVisuals.hpp"
+#include "Sortly/Kit/Effects.hpp"
 #include "Sortly/Layout/HeatmapGrid.hpp"
 #include "Sortly/Scaling.hpp"
 #include "Sortly/Theme/Palette.hpp"
@@ -25,10 +26,18 @@ namespace {
 // A bar with more highlight color than this is drawn over its neighbors.
 constexpr float kHighlightWeight = 0.01f;
 
+// Bars view. Design pixels, except fractions and opacities.
+constexpr float       kBarShade   = 0.38f; // How far a bar turns to the plot's background at its base.
+constexpr float       kHaloSpread = 6.0f;
+constexpr float       kHaloAlpha  = 0.45f;
+// The sorted sweep highlights many bars at once; past these, the rest go without a halo.
+constexpr std::size_t kMaxHalos   = 16;
+
 // Lines view. Design pixels, except the opacity of the fill relative to its line.
 constexpr float kLineWeight  = 2.0f;
 constexpr float kPointRadius = 4.0f;
-constexpr float kFillAlpha   = 0.30f;
+constexpr float kFillAlpha   = 0.42f;
+constexpr float kFillFloor   = 0.1f; // Of it, what is left at the axis.
 
 // The pointer over the element an ArrayReveal is on. Design pixels.
 constexpr float kMarkerWidth  = 10.0f;
@@ -117,6 +126,42 @@ using StateColors = std::array<ImVec4, std::tuple_size_v<StateWeights>>;
     return colors;
 }
 
+// Changes the color of the vertices added after @p first by how far down the plot each one is, from
+// 0 at the top to 1 at the bottom. Adds no vertex, and every element keeps a color of its own.
+template <typename Shade>
+void shadeByHeight(ImDrawList& list, int first, Shade shade)
+{
+    const float top    = ImPlot::GetPlotPos().y;
+    const float height = std::max(ImPlot::GetPlotSize().y, 1.0f);
+    for (int i = first; i < list.VtxBuffer.Size; ++i)
+    {
+        ImDrawVert& vertex = list.VtxBuffer[i];
+        ImVec4      color  = ImGui::ColorConvertU32ToFloat4(vertex.col);
+        shade(color, std::clamp((vertex.pos.y - top) / height, 0.0f, 1.0f));
+        vertex.col = ImGui::ColorConvertFloat4ToU32(color);
+    }
+}
+
+// A halo of its own color around each highlighted bar. Inside a plot.
+void renderHalos(const BarBatch& batch, double barWidth)
+{
+    // On a light background it reads as a smudge.
+    const ImVec4& ground = palette::getColor(palette::Color::Clear);
+    if (ground.x + ground.y + ground.z > 1.5f)
+        return;
+
+    ImPlot::PushPlotClipRect();
+    for (std::size_t i = 0uz; i < std::min(batch.x.size(), kMaxHalos); ++i)
+    {
+        const ImVec2 min = ImPlot::PlotToPixels(static_cast<double>(batch.x[i]) - barWidth * 0.5,
+                                                static_cast<double>(batch.y[i]));
+        const ImVec2 max = ImPlot::PlotToPixels(static_cast<double>(batch.x[i]) + barWidth * 0.5, 0.0);
+        glow(*ImPlot::GetPlotDrawList(), min, max, 0.0f, scaled(kHaloSpread),
+             ImGui::ColorConvertU32ToFloat4(batch.colors[i]), kHaloAlpha);
+    }
+    ImPlot::PopPlotClipRect();
+}
+
 void renderBars(std::span<const ChartElement> elements, const ArrayPlotStyle& style)
 {
     const StateColors colors  = stateColors(style);
@@ -133,10 +178,22 @@ void renderBars(std::span<const ChartElement> elements, const ArrayPlotStyle& st
         if (batch.empty())
             continue;
 
+        if (i == 1) // The highlighted ones.
+            renderHalos(batch, style.barWidth);
+
         ImPlotSpec spec{ ImPlotProp_LineColor, ImVec4(0.0f, 0.0f, 0.0f, 0.0f) };
         spec.FillColors = batch.colors.data();
+        ImDrawList& list  = *ImPlot::GetPlotDrawList();
+        const int   first = list.VtxBuffer.Size;
         ImPlot::PlotBars(kBatchLabels[i], batch.x.data(), batch.y.data(),
                          static_cast<int>(batch.x.size()), style.barWidth, spec);
+
+        const ImVec4& ground = palette::getColor(palette::Color::Clear);
+        shadeByHeight(list, first, [&ground](ImVec4& color, float depth) {
+            color.x = std::lerp(color.x, ground.x, kBarShade * depth);
+            color.y = std::lerp(color.y, ground.y, kBarShade * depth);
+            color.z = std::lerp(color.z, ground.z, kBarShade * depth);
+        });
     }
 }
 
@@ -259,15 +316,24 @@ void renderLines(std::span<const ChartElement> elements, const ArrayPlotStyle& s
     }
 
     // Each segment takes the color of the element it starts at.
+    if (style.filledLines)
+    {
+        // On its own, so only the fill fades; the line over it stays whole. An item of its own too:
+        // ImPlot remembers a color per item, and this one has no line. FillColor only has to be opaque.
+        ImPlotSpec fill{ ImPlotProp_LineColor, ImVec4(0.0f, 0.0f, 0.0f, 0.0f) };
+        fill.FillColor  = ImVec4(1.0f, 1.0f, 1.0f, 1.0f);
+        fill.FillColors = line.colors.data();
+        fill.FillAlpha  = kFillAlpha;
+        fill.Flags      = ImPlotLineFlags_Shaded;
+        ImDrawList& list  = *ImPlot::GetPlotDrawList();
+        const int   first = list.VtxBuffer.Size;
+        ImPlot::PlotLine("Fill", line.x.data(), line.y.data(), static_cast<int>(line.x.size()), fill);
+        shadeByHeight(list, first, [](ImVec4& color, float depth) { color.w *= std::lerp(1.0f, kFillFloor, depth); });
+    }
+
     ImPlotSpec spec;
     spec.LineColors = line.colors.data();
     spec.LineWeight = scaled(kLineWeight);
-    if (style.filledLines)
-    {
-        spec.FillColors = line.colors.data();
-        spec.FillAlpha  = kFillAlpha;
-        spec.Flags      = ImPlotLineFlags_Shaded;
-    }
     ImPlot::PlotLine("Line", line.x.data(), line.y.data(), static_cast<int>(line.x.size()), spec);
 
     if (points.empty())

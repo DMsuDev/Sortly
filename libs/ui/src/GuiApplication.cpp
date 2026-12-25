@@ -2,6 +2,8 @@
 // SPDX-License-Identifier: MIT
 
 #include "Sortly/GuiApplication.hpp"
+#include "Sortly/Kit/Effects.hpp"
+#include "Sortly/Kit/Motion.hpp"
 #include "Sortly/Kit/Overlay.hpp"
 #include "Sortly/ConsoleLog.hpp"
 #include "Sortly/Platform.hpp"
@@ -176,6 +178,8 @@ void GuiApplication::tickFrame()
     if (const auto file = Platform::takeThemeFile())
         importThemeFile(*file);
     ui::ThemeManager::update(deltaTime);
+    ui::setGlow(glowFactor(m_Settings.glow));
+    ui::setMotion(m_Settings.smoothMotion);
 
     m_Run.setDelayMs(m_Settings.stepDelayMs());
     if (!minimized)

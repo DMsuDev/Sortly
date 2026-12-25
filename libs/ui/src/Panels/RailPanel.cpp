@@ -5,7 +5,7 @@
 
 #include "Sortly/Icons.hpp"
 #include "Sortly/Kit/Buttons.hpp"
-#include "Sortly/Kit/Overlay.hpp"
+#include "Sortly/Kit/Cards.hpp"
 #include "Sortly/Kit/Scoped.hpp"
 #include "Sortly/Menu/Sections.hpp"
 #include "Sortly/Scaling.hpp"
@@ -22,85 +22,77 @@ namespace {
 
 namespace palette = ui::palette;
 
-// Design pixels; fitRail() counts with the same step and margin.
-constexpr float kIconSide = 40.0f;
-constexpr float kIconStep = 48.0f;
-constexpr float kMargin   = 8.0f;
+// Design pixels; fitRail() counts with the same height, gap and padding.
+constexpr float kItemHeight = 56.0f;
+constexpr float kItemStep   = 62.0f;
+constexpr float kPadX       = 6.0f;
+constexpr float kPadY       = 8.0f;
 
-// One icon of the rail at @p at. The one whose window is open is filled.
-void railButton(UiState& state, const ui::SectionInfo& info, const ImVec2& at, float side)
+// Inside a button, from its top: the icon over its name.
+constexpr float kIconBottom  = 40.0f; // The icon is centered between the top and here.
+constexpr float kLabelTop    = 30.0f;
+constexpr float kLabelBottom = 50.0f;
+
+// One button of the rail at @p at. @p open tints it.
+void railButton(UiState& state, const ui::SectionInfo& info, const ImVec2& at, const ImVec2& size, bool open)
 {
-    const bool open = state.section == info.id;
-
     ImGui::SetCursorScreenPos(at);
     ImGui::PushID(info.label);
     {
         const ui::ScopedColor flat(ImGuiCol_Button, ImVec4(0.0f, 0.0f, 0.0f, 0.0f), !open);
-        if (ui::iconButton("##Rail", ImVec2(side, side), open ? ui::ButtonKind::Primary : ui::ButtonKind::Secondary))
+        if (ui::iconButton("##Rail", size, open ? ui::ButtonKind::Tinted : ui::ButtonKind::Secondary))
             state.toggleSection(info.id);
     }
     ImGui::PopID();
 
-    ui::drawCenteredIcon(info.icon, ImGui::GetItemRectMin(), ImGui::GetItemRectMax(),
-                         palette::getColorU32(open ? palette::Color::OnAccent : palette::Color::Muted), ui::fonts::Body);
-    if (!open && ImGui::IsItemHovered(ImGuiHoveredFlags_ForTooltip)) // Open, its window has the name.
-        ui::setTooltip("%s", info.label);
-
-    if (state.section == info.id)
-        state.anchorY = at.y + side * 0.5f;
+    const ImVec2 min = ImGui::GetItemRectMin();
+    const float  right = ImGui::GetItemRectMax().x;
+    ui::drawCenteredIcon(info.icon, min, ImVec2(right, min.y + ui::scaled(kIconBottom)),
+                         palette::getColorU32(open ? palette::Color::Accent : palette::Color::Muted), ui::fonts::Heading);
+    ui::drawCenteredIcon(info.label, ImVec2(min.x, min.y + ui::scaled(kLabelTop)),
+                         ImVec2(right, min.y + ui::scaled(kLabelBottom)),
+                         palette::getColorU32(open ? palette::Color::TextBright : palette::Color::Muted), ui::fonts::Label);
 }
 
 } // namespace
 
 void RailPanel::draw(UiContext& ctx)
 {
-    ImGui::PushStyleVar(ImGuiStyleVar_ChildRounding, 0.0f);
-    ImGui::PushStyleVar(ImGuiStyleVar_ChildBorderSize, 0.0f);
-    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(0.0f, 0.0f));
-    {
-        const ui::ScopedColor surface(ImGuiCol_ChildBg, palette::getColor(palette::Color::Surface));
-        ImGui::BeginChild("##Rail", ImVec2(ctx.width, ctx.height), ImGuiChildFlags_None,
-                          ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse);
-    }
-    ImGui::PopStyleVar(3);
+    ui::beginPanel("##Rail", ImVec2(ctx.width, ctx.height), ImVec2(0.0f, 0.0f));
 
     const ImVec2 origin = ImGui::GetWindowPos();
-    const float  side   = ui::scaled(kIconSide);
-    const float  step   = ui::scaled(kIconStep);
-    const float  margin = ui::scaled(kMargin);
-    const float  x      = origin.x + (ctx.width - side) * 0.5f;
+    const ImVec2 size(ctx.width - ui::scaled(kPadX) * 2.0f, ui::scaled(kItemHeight));
+    const float  x    = origin.x + ui::scaled(kPadX);
+    const float  step = ui::scaled(kItemStep);
+    float        y    = origin.y + ui::scaled(kPadY);
 
-    ImGui::GetWindowDrawList()->AddLine(ImVec2(origin.x + ctx.width - 1.0f, origin.y),
-                                        ImVec2(origin.x + ctx.width - 1.0f, origin.y + ctx.height),
-                                        palette::getColorU32(palette::Color::Border));
+    // The rail offers what changes the charts; the tools wait behind "More", at its foot.
+    const auto all   = ui::sections();
+    const auto views = static_cast<std::size_t>(std::count_if(all.begin(), all.end(),
+                                                              [](const ui::SectionInfo& info) { return !info.tool; }));
+    ctx.state.railShown = ui::fitRail(ctx.height / ui::scaled(1.0f), views);
 
-    const auto        all = ui::sections();
-    const ui::RailFit fit = ui::fitRail(ctx.height / ui::scaled(1.0f), all.size());
-    ctx.state.railShown   = fit.shown;
+    const float moreY  = origin.y + ctx.height - ui::scaled(kPadY) - size.y;
+    bool        onRail = false;
 
-    // With room for all, what changes the charts goes on top and the tools at the bottom.
-    const auto tools = static_cast<std::size_t>(std::count_if(all.begin(), all.end(),
-                                                              [](const ui::SectionInfo& info) { return info.tool; }));
-    float top    = origin.y + margin;
-    float bottom = origin.y + ctx.height - margin - side - (tools > 0 ? static_cast<float>(tools - 1) * step : 0.0f);
-
-    // A section that did not fit opens beside "More"; an icon takes the anchor back when it is the open one.
-    const float moreY = origin.y + margin + static_cast<float>(fit.shown) * step;
-    if (fit.more)
-        ctx.state.anchorY = moreY + side * 0.5f;
-
-    for (std::size_t i = 0; i < fit.shown && i < all.size(); ++i)
+    // A section without a button here opens beside "More"; one that has a button takes the anchor back.
+    ctx.state.anchorY = moreY + size.y * 0.5f;
+    for (const ui::SectionInfo& info : all.first(ctx.state.railShown))
     {
-        float& y = !fit.more && all[i].tool ? bottom : top;
-        railButton(ctx.state, all[i], ImVec2(x, y), side);
+        const bool open = ctx.state.section == info.id;
+        railButton(ctx.state, info, ImVec2(x, y), size, open);
+        if (ctx.state.section == info.id)
+        {
+            ctx.state.anchorY = y + size.y * 0.5f;
+            onRail            = true;
+        }
         y += step;
     }
 
-    if (fit.more)
-    {
-        static constexpr ui::SectionInfo kMore{ .id = ui::Section::Menu, .label = "More", .icon = ICON_MENU, .tool = false };
-        railButton(ctx.state, kMore, ImVec2(x, moreY), side);
-    }
+    static constexpr ui::SectionInfo kMore{ .id = ui::Section::Menu, .label = "More", .icon = ICON_MENU, .tool = false };
+    const ui::Section open = ctx.state.section;
+    railButton(ctx.state, kMore, ImVec2(x, moreY), size,
+               !onRail && (open == ui::Section::Menu || ui::findSection(open) != nullptr));
 
     ImGui::EndChild();
 }

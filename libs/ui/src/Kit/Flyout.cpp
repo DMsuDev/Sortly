@@ -3,6 +3,8 @@
 
 #include "Sortly/Kit/Flyout.hpp"
 
+#include "Sortly/Kit/Effects.hpp"
+#include "Sortly/Kit/Scoped.hpp"
 #include "Sortly/Kit/Scroll.hpp"
 #include "Sortly/Scaling.hpp"
 #include "Sortly/Theme/Palette.hpp"
@@ -30,6 +32,8 @@ constexpr float kSlideUp   = 14.0f;
 constexpr float kPaddingX  = 18.0f;
 constexpr float kPaddingY  = 16.0f;
 constexpr float kRounding  = 14.0f;
+constexpr float kShadowSpread = 40.0f;
+constexpr float kShadowOffset = 18.0f;
 
 constexpr float kVeilAlpha = 0.6f;
 
@@ -173,9 +177,27 @@ void Flyout::drawWindow(bool closing, const std::function<void(int)>& content)
     ImGuiWindow* window = ImGui::GetCurrentWindow();
     const float padding = window->WindowPadding.y;
 
+    {
+        // Under the page; unclipped, as the shadow spills out and the shade reaches the border.
+        ImDrawList&  list = *window->DrawList;
+        const ImVec2 min  = window->Pos;
+        const ImVec2 max(min.x + window->Size.x, min.y + window->Size.y);
+        const float  round  = scaled(kRounding);
+        const float  border = scaled(1.0f);
+        list.PushClipRectFullScreen();
+        dropShadow(list, min, max, round, scaled(kShadowSpread), scaled(kShadowOffset));
+        gradientRect(list, ImVec2(min.x + border, min.y + border), ImVec2(max.x - border, max.y - border),
+                     palette::getColor(palette::Color::Surface), palette::getColor(palette::Color::SurfaceHi),
+                     round - border, true);
+        list.PopClipRect();
+    }
+
     // One child per page, so each keeps its own scroll.
     ImGui::PushID(m_Page);
-    beginScrollArea("##Page", 0.0f, input);
+    {
+        const ScopedColor bare(ImGuiCol_ChildBg, ImVec4(0.0f, 0.0f, 0.0f, 0.0f)); // The shade shows through.
+        beginScrollArea("##Page", 0.0f, input);
+    }
     content(m_Page);
     const float used = ImGui::GetCursorPosY() - ImGui::GetStyle().ItemSpacing.y;
     ImGui::EndChild();

@@ -184,3 +184,18 @@ TEST_F(FlyoutTest, PressingTheVeilAsksToClose)
     EXPECT_TRUE(m_Veiled);
     EXPECT_EQ(m_Below, 0);
 }
+
+// An opaque child background would paint a flat rectangle over the window's shade.
+TEST_F(FlyoutTest, ThePageLeavesTheWindowsBackgroundVisible)
+{
+    ImGui::GetStyle().Colors[ImGuiCol_ChildBg] = ImVec4(1.0f, 0.0f, 1.0f, 1.0f);
+
+    frames(1, 30);
+
+    int painted = 0;
+    for (const ImGuiWindow* each : ImGui::GetCurrentContext()->Windows)
+        if (each->RootWindow == window())
+            for (const ImDrawVert& vertex : each->DrawList->VtxBuffer)
+                painted += (vertex.col & ~IM_COL32_A_MASK) == (IM_COL32(255, 0, 255, 0)) ? 1 : 0;
+    EXPECT_EQ(painted, 0);
+}

@@ -5,25 +5,28 @@
 
 #include "Sortly/Kit/Buttons.hpp"
 #include "Sortly/Kit/Scoped.hpp"
-#include "Sortly/Kit/Text.hpp"
 #include "Sortly/Theme/Palette.hpp"
 #include "Sortly/Theme/UiTheme.hpp"
 
 #include <imgui.h>
 
-#include <format>
-#include <string>
+#include <algorithm>
 
 namespace Sortly {
 
 namespace {
 
-// The value of a slider goes beside its title, where the grab cannot cover it.
-void sliderTitle(const char* title, const std::string& value)
+// The name and value go beside the slider, where the grab cannot cover them.
+void settingRow(const char* name, int value, float labelSpace, float width)
 {
-    const ui::ScopedFont font(ui::fonts::Label);
-    ImGui::TextColored(ui::palette::getColor(ui::palette::Color::Muted), "%s", title);
-    ui::rightAlignedOnLine(value, ui::palette::getColor(ui::palette::Color::TextBright));
+    const ImVec2 at = ImGui::GetCursorScreenPos();
+    {
+        const ui::ScopedFont font(ui::fonts::Label);
+        ImGui::SetCursorScreenPos(ImVec2(at.x, at.y + (ImGui::GetFrameHeight() - ImGui::GetTextLineHeight()) * 0.5f));
+        ImGui::TextColored(ui::palette::getColor(ui::palette::Color::Muted), "%s %d", name, value);
+    }
+    ImGui::SetCursorScreenPos(ImVec2(at.x + labelSpace, at.y));
+    ImGui::SetNextItemWidth(width - labelSpace);
 }
 
 } // namespace
@@ -45,18 +48,22 @@ void drawSizeSlider(RunSettings& settings, UiState& state)
         state.post(AppCommand::ResetAll);
 }
 
-void drawPlaybackSettings(RunSettings& settings, UiState& state, float width, bool touch)
+void drawPlaybackSettings(RunSettings& settings, UiState& state, float width)
 {
-    const float height = ui::controlHeight(touch);
+    // Low rows: the window covers the charts it is meant to tune.
     ImGui::PushStyleVar(ImGuiStyleVar_FramePadding,
-                        ImVec2(ImGui::GetStyle().FramePadding.x, (height - ImGui::GetFontSize()) * 0.5f));
+                        ImVec2(0.0f, (ui::compactButtonHeight() - ImGui::GetFontSize()) * 0.5f));
 
-    sliderTitle("Speed", std::format("{}", settings.speed));
-    ImGui::SetNextItemWidth(width);
+    float labelSpace = 0.0f;
+    {
+        const ui::ScopedFont font(ui::fonts::Label);
+        labelSpace = std::max(ImGui::CalcTextSize("Speed 100").x, ImGui::CalcTextSize("Size 1024").x) +
+                     ImGui::GetStyle().ItemSpacing.x;
+    }
+
+    settingRow("Speed", settings.speed, labelSpace, width);
     drawSpeedSlider(settings);
-
-    sliderTitle("Array size", std::format("{} values", settings.elementCount));
-    ImGui::SetNextItemWidth(width);
+    settingRow("Size", settings.elementCount, labelSpace, width);
     drawSizeSlider(settings, state);
 
     ImGui::PopStyleVar();

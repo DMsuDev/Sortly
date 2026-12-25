@@ -32,24 +32,15 @@ TEST(SectionsTest, ToolsComeAfterTheRest)
 
 TEST(SectionsTest, AllFitInANormalWindow)
 {
-    const RailFit fit = fitRail(626.0f, 6);
-
-    EXPECT_EQ(fit.shown, 6u);
-    EXPECT_FALSE(fit.more);
+    EXPECT_EQ(fitRail(626.0f, 3), 3u);
 }
 
-TEST(SectionsTest, TheRestGoesToMore)
+TEST(SectionsTest, TheRestGoBehindMore)
 {
-    const RailFit fit = fitRail(626.0f, 16);
-
-    EXPECT_EQ(fit.shown, 11u);
-    EXPECT_TRUE(fit.more);
+    EXPECT_EQ(fitRail(626.0f, 16), 8u); // Nine buttons fit; "More" takes one.
 }
 
-TEST(SectionsTest, ATinyRailStillOffersMore)
+TEST(SectionsTest, ATinyRailHoldsOnlyMore)
 {
-    const RailFit fit = fitRail(40.0f, 6);
-
-    EXPECT_EQ(fit.shown, 0u);
-    EXPECT_TRUE(fit.more);
+    EXPECT_EQ(fitRail(40.0f, 3), 0u);
 }

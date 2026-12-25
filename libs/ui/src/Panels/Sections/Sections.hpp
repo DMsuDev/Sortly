@@ -26,7 +26,7 @@ void drawSpeedSlider(RunSettings& settings);
 void drawSizeSlider(RunSettings& settings, UiState& state);
 
 /// @brief Speed and array size, one under the other.
-void drawPlaybackSettings(RunSettings& settings, UiState& state, float width, bool touch);
+void drawPlaybackSettings(RunSettings& settings, UiState& state, float width);
 
 /// @brief The integrated console: its toolbar and the log.
 /// @param linesHeight As in ImGui::BeginChild(): 0 fills what is left.

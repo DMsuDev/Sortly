@@ -3,6 +3,7 @@
 
 #include "DockPanel.hpp"
 
+#include "Sortly/Kit/Cards.hpp"
 #include "Sortly/Scaling.hpp"
 
 #include <imgui.h>
@@ -23,11 +24,7 @@ float DockPanel::preferredHeight(float width, bool compact) const
 
 void DockPanel::draw(UiContext& ctx)
 {
-    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ui::scaled(kPadX, kPadY));
-    ImGui::BeginChild("##Dock", ImVec2(ctx.width, ctx.height),
-                      ImGuiChildFlags_Borders | ImGuiChildFlags_AlwaysUseWindowPadding,
-                      ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse);
-    ImGui::PopStyleVar();
+    ui::beginPanel("##Dock", ImVec2(ctx.width, ctx.height), ui::scaled(kPadX, kPadY));
 
     const float width = ImGui::GetContentRegionAvail().x;
     m_Mode            = ui::Timeline::mode(width, ctx.compact);

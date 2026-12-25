@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 #include "Sortly/Widgets/RunCard.hpp"
+#include "Sortly/Kit/Effects.hpp"
 #include "Sortly/SessionManager.hpp"
 
 #include <vigil/logging/log_system.h>
@@ -11,6 +12,8 @@
 #include <implot.h>
 
 #include <gtest/gtest.h>
+
+#include <algorithm>
 
 #include <cstring>
 
@@ -187,6 +190,7 @@ TEST_F(RunCardTest, ACardThatIsAppearingDrawsWhatHasEnteredSoFar)
 {
     RunVisual appearing;
     appearing.reveal.start({}, std::vector<float>(16, 1.0f));
+    ui::setGlow(0.0f); // Vertices stand for elements here, and a halo would add its own.
 
     for (const ChartView view : { ChartView::Bars, ChartView::Heatmap })
     {
@@ -197,4 +201,32 @@ TEST_F(RunCardTest, ACardThatIsAppearingDrawsWhatHasEnteredSoFar)
         m_Visual = &appearing;
         EXPECT_LT(drawnVertices(), full) << static_cast<int>(view);
     }
+    ui::setGlow(1.0f);
+}
+
+TEST_F(RunCardTest, TheHaloIsNotCutAtTheBottomOfTheCards)
+{
+    // Cards that fill their area: what spills out of them must not be clipped by it.
+    float windowClip = 0.0f;
+    float haloClip   = 0.0f;
+    for (int i = 0; i < 2; ++i)
+    {
+        ImGui::NewFrame();
+        ImGui::SetNextWindowPos(ImVec2(0.0f, 0.0f));
+        ImGui::SetNextWindowSize(ImVec2(600.0f, 500.0f));
+        ImGui::Begin("Test");
+        ImGui::BeginChild("Cards", m_CardSize);
+        ImDrawList& list = *ImGui::GetWindowDrawList();
+        windowClip       = list.GetClipRectMax().y;
+        ui::drawRunCard(m_Run, m_Visual, m_Chart, m_CardSize);
+        haloClip = 0.0f;
+        for (const ImDrawCmd& command : list.CmdBuffer)
+            if (command.ElemCount > 0)
+                haloClip = std::max(haloClip, command.ClipRect.w);
+        ImGui::EndChild();
+        ImGui::End();
+        ImGui::Render();
+    }
+
+    EXPECT_GT(haloClip, windowClip);
 }

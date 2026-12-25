@@ -9,7 +9,8 @@
 
 namespace Sortly::ui {
 
-enum class ButtonKind { Primary, Secondary };
+/// Tinted is the look of a button whose window is open.
+enum class ButtonKind { Primary, Secondary, Tinted };
 
 /// @brief Height of a compact toolbar button: one line of the body font plus padding, so it
 /// follows the font instead of a hard-coded pixel count.
@@ -18,7 +19,8 @@ enum class ButtonKind { Primary, Secondary };
 /// @brief Height of a control: large enough for a finger on touch, compact otherwise.
 [[nodiscard]] float controlHeight(bool touch);
 
-/// @brief Filled rounded button. Primary uses the accent color, Secondary a neutral surface.
+/// @brief Filled rounded button. Primary shades from the primary color to the accent's end and
+/// glows, Secondary is a neutral surface. A transparent button color stays transparent.
 /// @param font Defaults to the heading font; pass a smaller one for compact layouts.
 bool iconButton(const char* label, const ImVec2& size, ButtonKind kind = ButtonKind::Secondary,
                 ImFont* font = nullptr);

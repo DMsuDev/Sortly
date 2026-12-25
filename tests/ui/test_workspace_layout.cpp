@@ -96,17 +96,17 @@ TEST_F(WorkspaceLayoutTest, GivesEachPanelItsSolvedPlaceAndSize)
     Placement rail;
     Placement fill;
     ui::layout::WorkspaceLayout workspace;
-    workspace.add(std::make_unique<RecordingPanel>(rail), { .region = ui::layout::Region::Rail, .size = 58.0f });
+    workspace.add(std::make_unique<RecordingPanel>(rail), { .region = ui::layout::Region::Rail, .size = 86.0f });
     workspace.add(std::make_unique<RecordingPanel>(fill), { .region = ui::layout::Region::Fill });
 
     frame(workspace);
 
-    EXPECT_FLOAT_EQ(rail.position.x, 0.0f);
-    EXPECT_FLOAT_EQ(rail.size.x, 58.0f);
-    EXPECT_FLOAT_EQ(rail.size.y, 720.0f);
-    EXPECT_FLOAT_EQ(fill.position.x, 70.0f);
-    EXPECT_FLOAT_EQ(fill.size.x, 1198.0f);
-    EXPECT_FLOAT_EQ(workspace.rect(ui::layout::Region::Fill).x, 70.0f);
+    EXPECT_FLOAT_EQ(rail.position.x, 12.0f);
+    EXPECT_FLOAT_EQ(rail.size.x, 86.0f);
+    EXPECT_FLOAT_EQ(rail.size.y, 696.0f);
+    EXPECT_FLOAT_EQ(fill.position.x, 110.0f);
+    EXPECT_FLOAT_EQ(fill.size.x, 1158.0f);
+    EXPECT_FLOAT_EQ(workspace.rect(ui::layout::Region::Fill).x, 110.0f);
 }
 
 TEST_F(WorkspaceLayoutTest, TheBottomPanelGetsTheHeightItAsksFor)

@@ -26,8 +26,6 @@ constexpr float kConsoleLines  = 260.0f;
 {
     if (section == ui::Section::Menu)
         return "Menu";
-    if (section == ui::Section::Playback)
-        return "Speed and size";
     const ui::SectionInfo* info = ui::findSection(section);
     return info != nullptr ? info->label : "";
 }
@@ -91,7 +89,8 @@ void drawSection(ui::Section section, UiContext& ctx)
     if (section == ui::Section::None)
         return;
 
-    drawTitle(section, ctx);
+    if (section != ui::Section::Playback) // Its two names are title enough.
+        drawTitle(section, ctx);
     switch (section)
     {
         case ui::Section::Algorithms: sections::algorithms(ctx); break;
@@ -102,7 +101,7 @@ void drawSection(ui::Section section, UiContext& ctx)
         case ui::Section::About:      sections::about(ctx); break;
         case ui::Section::Menu:       sections::menu(ctx); break;
         case ui::Section::Playback:
-            drawPlaybackSettings(ctx.settings, ctx.state, ImGui::GetContentRegionAvail().x, ctx.compact);
+            drawPlaybackSettings(ctx.settings, ctx.state, ImGui::GetContentRegionAvail().x);
             break;
         case ui::Section::None: break;
     }

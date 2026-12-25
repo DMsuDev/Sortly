@@ -140,29 +140,33 @@ TEST_F(ShellTest, TheRailOpensAndClosesASection)
 {
     frames();
 
-    click(29.0f, 82.0f); // Its first icon, under the top bar.
+    click(55.0f, 102.0f); // Its first button, under the top bar.
     EXPECT_EQ(m_State.section, ui::Section::Algorithms);
 
-    click(29.0f, 82.0f);
+    click(55.0f, 102.0f);
     EXPECT_EQ(m_State.section, ui::Section::None);
 }
 
-TEST_F(ShellTest, OnlyAClosedSectionNamesItsIcon)
+TEST_F(ShellTest, MoreAtTheFootOfTheRailListsTheTools)
 {
-    const auto tooltip = [] {
-        for (const ImGuiWindow* found : ImGui::GetCurrentContext()->Windows)
-            if (found->WasActive && (found->Flags & ImGuiWindowFlags_Tooltip) != 0)
-                return true;
-        return false;
-    };
+    frames();
+    const ImGuiWindow* rail = child("##Rail");
+    ASSERT_NE(rail, nullptr);
 
-    mouse(29.0f, 82.0f);
-    frames(60); // The tooltip waits a short delay before it appears.
-    EXPECT_TRUE(tooltip());
+    click(rail->Pos.x + rail->Size.x * 0.5f, rail->Pos.y + rail->Size.y - 36.0f);
 
+    EXPECT_EQ(m_State.section, ui::Section::Menu);
+    EXPECT_EQ(m_State.railShown, 3u); // Algorithms, results and appearance.
+}
+
+TEST_F(ShellTest, AWindowKeepsApartFromTheRail)
+{
     open(ui::Section::Algorithms);
-    frames(60);
-    EXPECT_FALSE(tooltip()); // It would cover the title, which already names it.
+    const ImGuiWindow* rail = child("##Rail");
+    ASSERT_NE(rail, nullptr);
+    ASSERT_NE(window("##Sections"), nullptr);
+
+    EXPECT_GE(window("##Sections")->Pos.x, rail->Pos.x + rail->Size.x + 8.0f);
 }
 
 TEST_F(ShellTest, PressingTheCardsClosesIt)
@@ -240,7 +244,7 @@ TEST_F(ShellTest, ResizingKeepsTheSectionOpen)
 
 TEST_F(ShellTest, PlaybackSettingsCloseWhenTheyFitInTheBar)
 {
-    ImGui::GetIO().DisplaySize = ImVec2(901.0f, 700.0f);
+    ImGui::GetIO().DisplaySize = ImVec2(390.0f, 700.0f); // Speed and size are folded.
     open(ui::Section::Playback);
     EXPECT_EQ(m_State.section, ui::Section::Playback);
     EXPECT_NE(window("##Playback"), nullptr);

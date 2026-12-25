@@ -8,9 +8,10 @@
 #include "Sections/Sections.hpp"
 #include "VisualizationPanel.hpp"
 
+#include "Sortly/Kit/Effects.hpp"
 #include "Sortly/Layout/Metrics.hpp"
-#include "Sortly/Menu/Sections.hpp"
 #include "Sortly/Scaling.hpp"
+#include "Sortly/Theme/Palette.hpp"
 
 #include <imgui.h>
 
@@ -20,6 +21,21 @@ namespace Sortly {
 namespace {
 
 constexpr float kDockHeight = 52.0f; // Until the playback bar asks for its own, in design pixels.
+
+// Two faint lights behind everything: one from the top left, one from the bottom right.
+void drawBackground(const ImVec2& origin, const ImVec2& size)
+{
+    using ui::palette::Color;
+    constexpr float kAlpha = 0.12f;
+
+    ImDrawList& list = *ImGui::GetWindowDrawList();
+    list.PushClipRect(origin, ImVec2(origin.x + size.x, origin.y + size.y), false);
+    ui::radialLight(list, ImVec2(origin.x + size.x * 0.08f, origin.y), ui::scaled(900.0f, 560.0f),
+                    ui::palette::getColor(Color::Accent), kAlpha);
+    ui::radialLight(list, ImVec2(origin.x + size.x, origin.y + size.y), ui::scaled(900.0f, 640.0f),
+                    ui::palette::getColor(Color::Violet), kAlpha);
+    list.PopClipRect();
+}
 
 } // namespace
 
@@ -63,6 +79,7 @@ void Shell::drawWorkspace(UiContext& ctx)
 
     ImGui::Begin("Sortly Workspace", nullptr, kWorkspaceFlags);
     ImGui::PopStyleVar(2); // Popups and tooltips keep the theme's padding.
+    drawBackground(viewport->Pos, viewport->Size);
 
     m_Workspace.draw(ctx);
 
@@ -74,10 +91,8 @@ void Shell::drawFloating(UiContext& ctx)
     using ui::layout::FlyoutSide;
     using ui::layout::Region;
 
-    // A window opened for what did not fit has nothing to add once it fits.
-    const ui::Section before = ctx.state.section;
-    if ((before == ui::Section::Playback && m_Dock->mode() == ui::layout::DockMode::Full) ||
-        (before == ui::Section::Menu && !ctx.compact && ctx.state.railShown >= ui::sections().size()))
+    // Speed and size need no window of their own once they fit in the playback bar.
+    if (ctx.state.section == ui::Section::Playback && m_Dock->mode() == ui::layout::DockMode::Full)
         ctx.state.closeSection();
 
     const ui::Section open     = ctx.state.section;
@@ -103,7 +118,7 @@ void Shell::drawFloating(UiContext& ctx)
     const ui::Flyout::Place settings{
         .side   = FlyoutSide::Up,
         .bounds = room,
-        .width  = ctx.compact ? room.w : ui::scaled(sectionWidth(ui::Section::Playback)),
+        .width  = ui::scaled(sectionWidth(ui::Section::Playback)),
     };
 
     const auto content = [&ctx](int page) {
