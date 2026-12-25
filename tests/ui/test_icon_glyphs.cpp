@@ -8,6 +8,7 @@
 #include <imgui.h>
 
 #include <algorithm>
+#include <cmath>
 #include <filesystem>
 #include <string>
 
@@ -30,10 +31,10 @@ struct Middle
 /// box taller than their drawing, so the box says nothing about what is seen.
 Middle inkMiddle(const ImFontGlyph& glyph, const unsigned char* pixels, int width, int height)
 {
-    const int left   = static_cast<int>(glyph.U0 * static_cast<float>(width) + 0.5f);
-    const int right  = static_cast<int>(glyph.U1 * static_cast<float>(width) + 0.5f);
-    const int top    = static_cast<int>(glyph.V0 * static_cast<float>(height) + 0.5f);
-    const int bottom = static_cast<int>(glyph.V1 * static_cast<float>(height) + 0.5f);
+    const int left   = static_cast<int>(std::lround(glyph.U0 * static_cast<float>(width)));
+    const int right  = static_cast<int>(std::lround(glyph.U1 * static_cast<float>(width)));
+    const int top    = static_cast<int>(std::lround(glyph.V0 * static_cast<float>(height)));
+    const int bottom = static_cast<int>(std::lround(glyph.V1 * static_cast<float>(height)));
 
     int minX = right;
     int maxX = left;
@@ -52,7 +53,7 @@ Middle inkMiddle(const ImFontGlyph& glyph, const unsigned char* pixels, int widt
     const float scaleX = (glyph.X1 - glyph.X0) / static_cast<float>(right - left);
     const float scaleY = (glyph.Y1 - glyph.Y0) / static_cast<float>(bottom - top);
     return { .x = glyph.X0 + static_cast<float>(minX + maxX - left * 2) * 0.5f * scaleX,
-             .y = glyph.Y0 + static_cast<float>(minY + maxY - top * 2) * 0.5f * scaleY };
+             .y = glyph.Y0 + static_cast<float>(minY + maxY - top * 2) * 0.5f * scaleY, };
 }
 
 // The same merge FontManager does, with the real fonts: the offsets depend on their metrics.

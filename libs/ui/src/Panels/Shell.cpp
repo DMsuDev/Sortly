@@ -109,12 +109,12 @@ void Shell::drawFloating(UiContext& ctx)
                                          .bounds = { .x = viewport->Pos.x,
                                                      .y = viewport->Pos.y + topBar,
                                                      .w = viewport->Size.x,
-                                                     .h = viewport->Size.y - topBar },
-                                         .veil   = true }
+                                                     .h = viewport->Size.y - topBar, },
+                                         .veil   = true, }
                     : ui::Flyout::Place{ .side    = FlyoutSide::Left,
                                          .bounds  = room,
                                          .anchorY = ctx.state.anchorY,
-                                         .width   = ui::scaled(sectionWidth(open)) };
+                                         .width   = ui::scaled(sectionWidth(open)), };
     const ui::Flyout::Place settings{
         .side   = FlyoutSide::Up,
         .bounds = room,

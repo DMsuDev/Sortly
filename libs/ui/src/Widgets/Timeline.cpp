@@ -325,7 +325,9 @@ void Timeline::draw(const RunController& run, RunSettings& settings, UiState& st
 
         const ImVec2 trail(start.x + width - layout.trail + scaled(kGroupGap), start.y);
         if (layout.mode == DockMode::Full)
+        {
             drawSettings(settings, state, trail, side);
+        }
         else
         {
             ImGui::SetCursorScreenPos(trail);

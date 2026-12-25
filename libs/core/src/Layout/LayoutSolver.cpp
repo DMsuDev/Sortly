@@ -35,7 +35,7 @@ LayoutResult solveLayout(std::span<const PanelSpec> panels, const LayoutInput& i
         {
             const float height = panels[i].size * scale;
             rects[i] = { .x = margin, .y = bottom - height, .w = std::max(input.width - margin * 2.0f, 1.0f),
-                         .h = height };
+                         .h = height, };
             bottom -= height + gap;
         }
 

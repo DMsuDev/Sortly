@@ -207,8 +207,8 @@ void drawGrid(const RunController& run, const RunVisuals& visuals, const ChartSe
         const float cardW = (area.x - gap.x * static_cast<float>(columns - 1)) / static_cast<float>(columns);
         // Compact, one card takes all the room and several share one height, never taller than the
         // room. Otherwise never taller than a landscape plot needs, even with room to spare.
-        const float cardH = compact ? (runs.size() == 1 ? area.y : std::min(ui::scaled(kCompactCardHeight), area.y))
-                                    : std::min(cellH, ui::maxUsefulCardHeight(cardW));
+        const float shared = runs.size() == 1 ? area.y : std::min(ui::scaled(kCompactCardHeight), area.y);
+        const float cardH  = compact ? shared : std::min(cellH, ui::maxUsefulCardHeight(cardW));
 
         for (std::size_t column = 0; column < columns && slot < runs.size(); ++column, ++slot)
         {

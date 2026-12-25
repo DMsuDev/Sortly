@@ -128,7 +128,9 @@ void appearance(UiContext& ctx)
             chart.filledLines = !chart.filledLines;
     }
     else if (ui::toggleSwitch("##Gap", "No gap", !chart.gap, row))
+    {
         chart.gap = !chart.gap;
+    }
 
     if (ui::toggleSwitch("##Smooth", "Smooth animations", ctx.settings.smoothMotion, row))
         ctx.state.post(AppCommand::ToggleSmoothMotion);

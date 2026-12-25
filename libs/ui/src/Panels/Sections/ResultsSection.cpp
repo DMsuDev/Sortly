@@ -64,7 +64,9 @@ void drawWinner(std::span<const Run> runs, std::span<const RunStats> stats)
         ImGui::TextColored(palette::getColor(palette::Color::Warning), "%s", ICON_TROPHY);
         ImGui::SameLine(0.0f, ui::scaled(kBarGap));
         if (winner->tie)
+        {
             ImGui::TextUnformatted("Tie for first place");
+        }
         else
         {
             const std::string name(sortrace::toString(runs[winner->index].type));
