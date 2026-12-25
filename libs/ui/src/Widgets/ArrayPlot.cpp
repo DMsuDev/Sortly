@@ -126,8 +126,19 @@ using StateColors = std::array<ImVec4, std::tuple_size_v<StateWeights>>;
     return colors;
 }
 
+// A color @p amount / 256 of the way from @p from to @p to, two channels at a time.
+[[nodiscard]] constexpr ImU32 mixColors(ImU32 from, ImU32 to, ImU32 amount)
+{
+    constexpr ImU32 kPair = 0x00FF00FF;
+    const ImU32     keep  = 256 - amount;
+    const ImU32     low   = (((from & kPair) * keep + (to & kPair) * amount) >> 8) & kPair;
+    const ImU32     high  = (((from >> 8) & kPair) * keep + ((to >> 8) & kPair) * amount) & ~kPair;
+    return low | high;
+}
+
 // Changes the color of the vertices added after @p first by how far down the plot each one is, from
 // 0 at the top to 1 at the bottom. Adds no vertex, and every element keeps a color of its own.
+// In integers: this runs on every vertex of every chart, and a trip through floats doubles the frame.
 template <typename Shade>
 void shadeByHeight(ImDrawList& list, int first, Shade shade)
 {
@@ -136,9 +147,7 @@ void shadeByHeight(ImDrawList& list, int first, Shade shade)
     for (int i = first; i < list.VtxBuffer.Size; ++i)
     {
         ImDrawVert& vertex = list.VtxBuffer[i];
-        ImVec4      color  = ImGui::ColorConvertU32ToFloat4(vertex.col);
-        shade(color, std::clamp((vertex.pos.y - top) / height, 0.0f, 1.0f));
-        vertex.col = ImGui::ColorConvertFloat4ToU32(color);
+        vertex.col         = shade(vertex.col, std::clamp((vertex.pos.y - top) / height, 0.0f, 1.0f));
     }
 }
 
@@ -188,11 +197,10 @@ void renderBars(std::span<const ChartElement> elements, const ArrayPlotStyle& st
         ImPlot::PlotBars(kBatchLabels[i], batch.x.data(), batch.y.data(),
                          static_cast<int>(batch.x.size()), style.barWidth, spec);
 
-        const ImVec4& ground = palette::getColor(palette::Color::Clear);
-        shadeByHeight(list, first, [&ground](ImVec4& color, float depth) {
-            color.x = std::lerp(color.x, ground.x, kBarShade * depth);
-            color.y = std::lerp(color.y, ground.y, kBarShade * depth);
-            color.z = std::lerp(color.z, ground.z, kBarShade * depth);
+        const ImU32 ground = palette::getColorU32(palette::Color::Clear);
+        shadeByHeight(list, first, [ground](ImU32 color, float depth) {
+            const ImU32 to = (ground & ~IM_COL32_A_MASK) | (color & IM_COL32_A_MASK); // Its own opacity.
+            return mixColors(color, to, static_cast<ImU32>(kBarShade * depth * 256.0f));
         });
     }
 }
@@ -328,7 +336,11 @@ void renderLines(std::span<const ChartElement> elements, const ArrayPlotStyle& s
         ImDrawList& list  = *ImPlot::GetPlotDrawList();
         const int   first = list.VtxBuffer.Size;
         ImPlot::PlotLine("Fill", line.x.data(), line.y.data(), static_cast<int>(line.x.size()), fill);
-        shadeByHeight(list, first, [](ImVec4& color, float depth) { color.w *= std::lerp(1.0f, kFillFloor, depth); });
+        shadeByHeight(list, first, [](ImU32 color, float depth) {
+            const auto  left  = static_cast<ImU32>(std::lerp(1.0f, kFillFloor, depth) * 256.0f);
+            const ImU32 alpha = (((color >> IM_COL32_A_SHIFT) & 0xFF) * left) >> 8;
+            return (color & ~IM_COL32_A_MASK) | (alpha << IM_COL32_A_SHIFT);
+        });
     }
 
     ImPlotSpec spec;

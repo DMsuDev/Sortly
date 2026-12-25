@@ -23,6 +23,7 @@ constexpr float kShadowEdge = 0.6f;
 
 constexpr int kCornerPoints = 9; // 4 corners of 8 segments: 144 vertices for the 4 loops.
 constexpr int kLoopPoints   = 4 * kCornerPoints;
+constexpr auto kPerCorner  = static_cast<std::size_t>(kCornerPoints);
 
 struct Loop
 {
@@ -35,6 +36,23 @@ constexpr std::array<Loop, 4> kLoops = { {
     { .reach = 0.6f, .alpha = 0.15f },
     { .reach = 1.0f, .alpha = 0.0f },
 }, };
+
+// The way out of each point of a loop. Worked out once: the charts draw dozens of halos a frame.
+[[nodiscard]] const std::array<ImVec2, kLoopPoints>& directions()
+{
+    static const std::array<ImVec2, kLoopPoints> s_directions = [] {
+        std::array<ImVec2, kLoopPoints> result{};
+        for (std::size_t i = 0uz; i < result.size(); ++i)
+        {
+            const std::size_t corner = i / kPerCorner;
+            const float       turns  = static_cast<float>(corner) + 2.0f +
+                                static_cast<float>(i % kPerCorner) / static_cast<float>(kCornerPoints - 1);
+            result[i] = ImVec2(std::cos(turns * IM_PI * 0.5f), std::sin(turns * IM_PI * 0.5f));
+        }
+        return result;
+    }();
+    return s_directions;
+}
 
 // Rings from the edge of the box outwards, fading to nothing. Nothing is drawn inside the box.
 void halo(ImDrawList& list, const ImVec2& min, const ImVec2& max, float rounding, float spread, float offsetY,
@@ -64,16 +82,11 @@ void halo(ImDrawList& list, const ImVec2& min, const ImVec2& max, float rounding
             ImVec2(min.x + rounding, max.y - rounding + shift),
         }, };
 
-        for (std::size_t corner = 0; corner < centers.size(); ++corner)
+        const auto& out = directions();
+        for (std::size_t i = 0uz; i < out.size(); ++i)
         {
-            for (int i = 0; i < kCornerPoints; ++i)
-            {
-                const float turns = static_cast<float>(corner) + 2.0f +
-                                    static_cast<float>(i) / static_cast<float>(kCornerPoints - 1);
-                const float angle = turns * IM_PI * 0.5f;
-                list.PrimWriteVtx(ImVec2(centers[corner].x + radius * std::cos(angle),
-                                         centers[corner].y + radius * std::sin(angle)), uv, col);
-            }
+            const ImVec2& center = centers[i / kPerCorner];
+            list.PrimWriteVtx(ImVec2(center.x + radius * out[i].x, center.y + radius * out[i].y), uv, col);
         }
     }
 
