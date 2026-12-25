@@ -7,6 +7,7 @@
 #include "Sortly/Kit/Effects.hpp"
 #include "Sortly/Kit/UiKit.hpp"
 #include "Sortly/Layout/Metrics.hpp"
+#include "Sortly/Layout/TopBarLayout.hpp"
 #include "Sortly/Platform.hpp"
 #include "Sortly/Scaling.hpp"
 #include "Sortly/Shortcuts.hpp"
@@ -29,8 +30,15 @@ namespace palette = ui::palette;
 constexpr float kEdgeMargin = 12.0f; // Between the window edge and what the bar draws.
 constexpr float kGap        = 8.0f;
 constexpr float kLogoSize   = 34.0f;
+// Of the selector with its frame and of the buttons, at every window size: the 44 px of a touch
+// layout would leave the bar no air.
+constexpr float kControlHeight = 38.0f;
 
-constexpr const char* kTitle = "Sortly";
+constexpr float kNamePadX = 14.0f; // Before and after what a named button says.
+
+constexpr const char* kTitle           = "Sortly";
+constexpr const char* kEnterFullscreen = ICON_FULLSCREEN "  Fullscreen";
+constexpr const char* kExitFullscreen  = ICON_MINIMIZE_2 "  Exit fullscreen";
 
 [[nodiscard]] float frameButtonsWidth()
 {
@@ -46,12 +54,28 @@ void drawLogo(const ImVec2& min, float size)
         ui::drawCenteredIcon(ICON_CHART, min, max, palette::getColorU32(palette::Color::Accent), ui::fonts::Title);
 }
 
-[[nodiscard]] bool squareButton(const char* id, const char* icon, float side)
+// A button of the bar: an icon alone, or an icon and its name.
+[[nodiscard]] bool barButton(const char* id, const char* text, const ImVec2& size)
 {
-    const bool pressed = ui::iconButton(id, ImVec2(side, side));
-    ui::drawCenteredIcon(icon, ImGui::GetItemRectMin(), ImGui::GetItemRectMax(),
+    const bool pressed = ui::iconButton(id, size);
+    ui::drawCenteredIcon(text, ImGui::GetItemRectMin(), ImGui::GetItemRectMax(),
                          ImGui::GetColorU32(ImGuiCol_Text), ui::fonts::Body);
     return pressed;
+}
+
+[[nodiscard]] float namedWidth(const char* text)
+{
+    const ui::ScopedFont font(ui::fonts::Body);
+    return ImGui::CalcTextSize(text).x + ui::scaled(kNamePadX) * 2.0f;
+}
+
+void drawFullscreenButton(UiState& state, const char* text, const ImVec2& size)
+{
+    if (barButton("##Fullscreen", text, size))
+        state.post(AppCommand::ToggleFullscreen);
+    if (ImGui::IsItemHovered(ImGuiHoveredFlags_ForTooltip))
+        ui::setTooltip("%s (%s)", Platform::isFullscreen() ? "Leave fullscreen" : "Fill the whole screen",
+                       ui::shortcutLabel(AppCommand::ToggleFullscreen));
 }
 
 [[nodiscard]] bool frameButton(const char* id, const char* tooltip, const char* icon,
@@ -122,7 +146,9 @@ void TopBarPanel::draw(UiContext& ctx)
                      palette::getColor(palette::Color::SurfaceHi), 0.0f, true);
     const float  margin = ui::scaled(kEdgeMargin);
     const float  gap    = ui::scaled(kGap);
-    const float  side   = ui::controlHeight(ctx.compact);
+    const float  side   = std::max(ui::scaled(kControlHeight), ui::compactButtonHeight());
+    const float  track  = ui::scaled(ui::kViewTrackPadding);
+    const float  view   = side - track * 2.0f; // The selector inside its frame.
     const float  logo   = ui::scaled(kLogoSize);
     // Puts an item of @p height in the middle of the row.
     const auto at = [&](float x, float height) {
@@ -134,38 +160,45 @@ void TopBarPanel::draw(UiContext& ctx)
     const float left = margin + logo + gap;
 
     // From the right edge inwards.
-    float       right     = ctx.width - (Platform::hasNativeFrame() ? margin : frameButtonsWidth() + gap);
-    const float menuWidth = ctx.compact ? side + gap : 0.0f;
-
-    // Too narrow for it, F11 still works.
-    if (Platform::canToggleFullscreen() &&
-        left + ui::viewSelectorWidth(false, side) + gap + menuWidth + side <= right)
-    {
-        const bool fullscreen = Platform::isFullscreen();
-        right -= side;
-        at(right, side);
-        if (squareButton("##Fullscreen", fullscreen ? ICON_MINIMIZE_2 : ICON_FULLSCREEN, side))
-            ctx.state.post(AppCommand::ToggleFullscreen);
-        if (ImGui::IsItemHovered(ImGuiHoveredFlags_ForTooltip))
-            ui::setTooltip("%s (%s)", fullscreen ? "Leave fullscreen" : "Fill the whole screen",
-                           ui::shortcutLabel(AppCommand::ToggleFullscreen));
-        right -= gap;
-    }
-
+    float right = ctx.width - (Platform::hasNativeFrame() ? margin : frameButtonsWidth() + gap);
     if (ctx.compact) // There is no rail, so the sections open from here.
     {
         right -= side;
         at(right, side);
-        if (squareButton("##Menu", ICON_MENU, side))
+        if (barButton("##Menu", ICON_MENU, ImVec2(side, side)))
             ctx.state.toggleSection(ui::Section::Menu);
         right -= gap;
     }
 
-    const bool  labelled      = left + ui::viewSelectorWidth(true, side) <= right;
-    const float selectorWidth = ui::viewSelectorWidth(labelled, side);
+    const bool fullscreen = Platform::isFullscreen();
+
+    ui::layout::TopBarWidths widths{ .viewNames = ui::viewSelectorWidth(true, view) + track * 2.0f,
+                                     .viewIcons = ui::viewSelectorWidth(false, view) + track * 2.0f, };
+    if (Platform::canToggleFullscreen()) // Where it does not fit either, F11 still works.
+    {
+        widths.fullscreenIcon = side;
+        // Room for the longer name, so nothing moves when it changes.
+        widths.fullscreenName = namedWidth(kExitFullscreen);
+    }
+    const ui::layout::TopBarFit fit = ui::layout::fitTopBar(right - left, widths, gap);
+
+    if (fit.fullscreen != ui::layout::FullscreenButton::Hidden)
+    {
+        const bool  named = fit.fullscreen == ui::layout::FullscreenButton::Named;
+        const float width = named ? widths.fullscreenName : widths.fullscreenIcon;
+        const char* text  = fullscreen ? ICON_MINIMIZE_2 : ICON_FULLSCREEN;
+        if (named)
+            text = fullscreen ? kExitFullscreen : kEnterFullscreen;
+        right -= width;
+        at(right, side);
+        drawFullscreenButton(ctx.state, text, ImVec2(width, side));
+        right -= gap;
+    }
+
+    const float selectorWidth = fit.viewNames ? widths.viewNames : widths.viewIcons;
     const float selectorX     = std::max(std::min((ctx.width - selectorWidth) * 0.5f, right - selectorWidth), left);
-    at(selectorX, side);
-    ui::drawViewSelector(ctx.settings.chart, labelled, side);
+    at(selectorX + track, view);
+    ui::drawViewSelector(ctx.settings.chart, fit.viewNames, view);
 
     {
         const ui::ScopedFont font(ui::fonts::Title);

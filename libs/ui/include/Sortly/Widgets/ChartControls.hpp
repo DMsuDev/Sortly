@@ -7,6 +7,9 @@
 
 namespace Sortly::ui {
 
+/// @brief Design pixels its frame reaches past the selector on every side.
+inline constexpr float kViewTrackPadding = 3.0f;
+
 /// @brief Width drawViewSelector() takes.
 /// @param labelled Whether the views are named beside their icons.
 [[nodiscard]] float viewSelectorWidth(bool labelled, float height);

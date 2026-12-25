@@ -35,7 +35,6 @@ constexpr std::array<ViewChoice, 3> kViews = { {
 // Design pixels.
 constexpr float kNamePadding  = 10.0f; // On each side of a named segment.
 constexpr float kSegmentGap   = 2.0f;
-constexpr float kTrackPadding = 3.0f;
 
 // Each segment takes what its own name needs: at the width of the longest one, the names would not
 // fit beside the title in the default window.
@@ -61,7 +60,7 @@ float viewSelectorWidth(bool labelled, float height)
 void drawViewSelector(ChartSettings& chart, bool labelled, float height)
 {
     const ImVec2 origin = ImGui::GetCursorScreenPos();
-    const float  track  = scaled(kTrackPadding);
+    const float  track  = scaled(kViewTrackPadding);
     ImGui::GetWindowDrawList()->AddRectFilled(
         ImVec2(origin.x - track, origin.y - track),
         ImVec2(origin.x + viewSelectorWidth(labelled, height) + track, origin.y + height + track),

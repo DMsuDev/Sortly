@@ -23,7 +23,7 @@ The code is split into two static libraries. `libs/core` (`Sortly::Core`) holds 
 | `Model/`, `RunSettings` | core | Run data, metrics, comparison, number formatting, user settings |
 | `Animation/` | core | Bar motion, visual state and tweens |
 | `Menu/Sections`, `Commands.hpp` | core | The sections of the side bar and menu, and the commands that buttons and shortcuts post |
-| `Layout/` | core | Panel positions, floating window placement and the playback bar mode, computed from plain numbers. Sizes are in `Metrics.hpp` |
+| `Layout/` | core | Panel positions, floating window placement, the playback bar mode and what the top bar names, computed from plain numbers. Sizes are in `Metrics.hpp` |
 | `GuiApplication` | ui | Main loop, execution of `AppCommand`s |
 | `Platform` (`Platform.hpp`) | ui | Window, input and frame interface. Implemented by `DesktopBackend.cpp` and `WebBackend.cpp` |
 | `Panels/` | ui | `Shell` (the workspace and its floating windows), the panels, and the section contents in `Panels/Sections/` |
