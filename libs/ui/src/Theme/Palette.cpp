@@ -46,6 +46,8 @@ constexpr std::array<ColorInfo, kColorCount> kColors{{
     { .id=Color::HeatLow,             .name="heat-low",              .defaultValue={0.12f,  0.16f,  0.47f,  1.00f} },
     { .id=Color::HeatMid,             .name="heat-mid",              .defaultValue={0.76f,  0.20f,  0.50f,  1.00f} },
     { .id=Color::HeatHigh,            .name="heat-high",             .defaultValue={0.99f,  0.92f,  0.55f,  1.00f} },
+    { .id=Color::AccentEnd,           .name="accent-end",            .defaultValue={0.33f,  0.66f,  0.95f,  1.00f} },
+    { .id=Color::Shadow,              .name="shadow",                .defaultValue={0.00f,  0.00f,  0.00f,  0.45f} },
 }, };
 
 // Every color listed once, in enum order, with a non-empty unique name.

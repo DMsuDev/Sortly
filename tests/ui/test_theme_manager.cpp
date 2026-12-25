@@ -11,6 +11,7 @@
 #include <vigil/logging/log_system.h>
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <filesystem>
 #include <fstream>
@@ -55,6 +56,44 @@ protected:
     ImVec4 m_Color;
     float  m_Pad = 0.0f;
 };
+
+/// The real palette handlers with the themes that ship, for as long as it lives.
+struct BuiltInThemes
+{
+    static constexpr std::array kNames{ "Dark", "Light", "Nord Dark", "Nord Light", "Sage Light" };
+
+    BuiltInThemes()
+    {
+        ImGui::CreateContext();
+        ImPlot::CreateContext();
+        registerThemeHandlers();
+        for (const std::string_view theme : kBuiltinThemes)
+            ThemeManager::addBuiltInTheme(std::string(theme));
+    }
+    ~BuiltInThemes()
+    {
+        ImPlot::DestroyContext();
+        ImGui::DestroyContext();
+    }
+    BuiltInThemes(const BuiltInThemes&)            = delete;
+    BuiltInThemes& operator=(const BuiltInThemes&) = delete;
+};
+
+// WCAG contrast, from the relative luminance of two opaque colors.
+[[nodiscard]] float luminance(const ImVec4& color)
+{
+    const auto linear = [](float channel) {
+        return channel <= 0.04045f ? channel / 12.92f : std::pow((channel + 0.055f) / 1.055f, 2.4f);
+    };
+    return 0.2126f * linear(color.x) + 0.7152f * linear(color.y) + 0.0722f * linear(color.z);
+}
+
+[[nodiscard]] float contrast(const ImVec4& a, const ImVec4& b)
+{
+    const float one = luminance(a);
+    const float two = luminance(b);
+    return (std::max(one, two) + 0.05f) / (std::min(one, two) + 0.05f);
+}
 
 } // namespace
 
@@ -256,26 +295,8 @@ TEST(HeatColorTest, RunsThroughTheThreeColorsAndKeepsGettingLighter)
 
 TEST_F(ThemeManagerTest, EveryBuiltInThemeKeepsTheHeatmapReadable)
 {
-    ImGui::CreateContext();
-    ImPlot::CreateContext();
-    registerThemeHandlers();
-    for (const std::string_view theme : kBuiltinThemes)
-        ThemeManager::addBuiltInTheme(std::string(theme));
-
-    // WCAG contrast, from the relative luminance of two opaque colors.
-    const auto luminance = [](const ImVec4& color) {
-        const auto linear = [](float channel) {
-            return channel <= 0.04045f ? channel / 12.92f : std::pow((channel + 0.055f) / 1.055f, 2.4f);
-        };
-        return 0.2126f * linear(color.x) + 0.7152f * linear(color.y) + 0.0722f * linear(color.z);
-    };
-    const auto contrast = [&](const ImVec4& a, const ImVec4& b) {
-        const float one = luminance(a);
-        const float two = luminance(b);
-        return (std::max(one, two) + 0.05f) / (std::min(one, two) + 0.05f);
-    };
-
-    for (const char* name : { "Dark", "Light", "Nord Dark", "Nord Light", "Sage Light" })
+    const BuiltInThemes themes;
+    for (const char* name : BuiltInThemes::kNames)
     {
         SCOPED_TRACE(name);
         ASSERT_TRUE(ThemeManager::changeTheme(name));
@@ -285,7 +306,56 @@ TEST_F(ThemeManagerTest, EveryBuiltInThemeKeepsTheHeatmapReadable)
         EXPECT_GT(luminance(palette::heatColor(0.5f)), luminance(palette::heatColor(0.0f)));
         EXPECT_GT(luminance(palette::heatColor(1.0f)), luminance(palette::heatColor(0.5f)));
     }
+}
 
-    ImPlot::DestroyContext();
-    ImGui::DestroyContext();
+TEST_F(ThemeManagerTest, EveryBuiltInThemeKeepsTextReadable)
+{
+    using palette::Color;
+    const BuiltInThemes themes;
+    for (const char* name : BuiltInThemes::kNames)
+    {
+        SCOPED_TRACE(name);
+        ASSERT_TRUE(ThemeManager::changeTheme(name));
+        const ImVec4& surface = palette::getColor(Color::Surface);
+
+        for (const Color color : { Color::TextBright, Color::Muted, Color::TextDim })
+            EXPECT_GE(contrast(palette::getColor(color), surface), 4.5f) << palette::getColorName(color);
+        // What is written straight on the background.
+        EXPECT_GE(contrast(palette::getColor(Color::Muted), palette::getColor(Color::Clear)), 4.5f);
+    }
+}
+
+TEST_F(ThemeManagerTest, EveryBuiltInThemeKeepsTheBarsVisible)
+{
+    using palette::Color;
+    const BuiltInThemes themes;
+    for (const char* name : BuiltInThemes::kNames)
+    {
+        SCOPED_TRACE(name);
+        ASSERT_TRUE(ThemeManager::changeTheme(name));
+        const ImVec4& card  = palette::getColor(Color::Surface);
+        const ImVec4& clear = palette::getColor(Color::Clear);
+        // A plot is the background color at 80% over its card.
+        const ImVec4 plot(card.x + (clear.x - card.x) * 0.8f, card.y + (clear.y - card.y) * 0.8f,
+                          card.z + (clear.z - card.z) * 0.8f, 1.0f);
+
+        for (const Color color : { Color::BarIdle, Color::Slot0, Color::Slot1, Color::Slot2, Color::Slot3 })
+            EXPECT_GE(contrast(palette::getColor(color), plot), 3.0f) << palette::getColorName(color);
+    }
+}
+
+TEST_F(ThemeManagerTest, AnImportedAccentIsNotMixedWithAnotherThemes)
+{
+    using palette::Color;
+    const BuiltInThemes themes;
+    ASSERT_TRUE(ThemeManager::importTheme(R"({"name":"Mine","base":"Dark","colors":{"sortly":{"accent":"#FF0000"}}})",
+                                          std::nullopt)
+                    .has_value());
+
+    ASSERT_TRUE(ThemeManager::changeTheme("Mine"));
+    EXPECT_FLOAT_EQ(palette::getColor(Color::AccentEnd).x, 1.0f); // Not the blue of Dark.
+    EXPECT_FLOAT_EQ(palette::getColor(Color::AccentEnd).z, 0.0f);
+
+    ASSERT_TRUE(ThemeManager::changeTheme("Light")); // A theme that names both keeps its own.
+    EXPECT_FLOAT_EQ(palette::getColor(Color::AccentEnd).z, 210.0f / 255.0f);
 }

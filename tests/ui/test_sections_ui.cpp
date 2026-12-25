@@ -279,6 +279,17 @@ TEST_F(SectionsUiTest, ResultsOfOneAlgorithmNameNoWinner)
     EXPECT_EQ(linesIn(palette::Color::Warning), 0);
 }
 
+TEST_F(SectionsUiTest, AppearanceChoosesTheGlow)
+{
+    m_Section = ui::Section::Appearance;
+
+    press({ "Intense" });
+    EXPECT_EQ(m_Settings.glow, GlowLevel::Intense);
+
+    press({ "Subtle" });
+    EXPECT_EQ(m_Settings.glow, GlowLevel::Subtle);
+}
+
 TEST_F(SectionsUiTest, AppearanceOffersFillOnlyForLines)
 {
     m_Section = ui::Section::Appearance;

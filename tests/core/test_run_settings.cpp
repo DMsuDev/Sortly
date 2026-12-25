@@ -131,3 +131,17 @@ TEST(RunSettingsTest, LargerArraysPlayTheirStepsFaster)
     settings.elementCount = RunSettings::kMaxElements;
     EXPECT_FLOAT_EQ(settings.stepDelayMs(), usual / 16.0f);
 }
+
+TEST(RunSettingsTest, TheGlowStartsAtMediumAndDoesNotRebuild)
+{
+    const RunSettings a;
+    RunSettings       b = a;
+    EXPECT_EQ(a.glow, GlowLevel::Medium);
+
+    b.glow = GlowLevel::Intense;
+    EXPECT_TRUE(a.sameRunAs(b));
+
+    static_assert(glowFactor(GlowLevel::Subtle) == 0.45f);
+    static_assert(glowFactor(GlowLevel::Medium) == 1.0f);
+    static_assert(glowFactor(GlowLevel::Intense) == 1.9f);
+}

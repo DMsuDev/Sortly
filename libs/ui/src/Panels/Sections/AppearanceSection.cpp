@@ -16,6 +16,7 @@
 #include <imgui.h>
 
 #include <algorithm>
+#include <array>
 #include <cstddef>
 #include <format>
 #include <string>
@@ -53,6 +54,28 @@ void drawTheme(UiState& state, float height)
 
     if (ui::iconButton(ICON_IMPORT "  Import theme...", ImVec2(-1.0f, height), ui::ButtonKind::Secondary, ui::fonts::Body))
         state.post(AppCommand::ImportTheme);
+}
+
+// How strong the halos and background lights are. Not part of the theme.
+void drawGlow(GlowLevel& glow, float height)
+{
+    constexpr std::array kNames{ "Subtle", "Medium", "Intense" };
+    const float gap   = ui::scaled(kFactorGap);
+    const float width = (ImGui::GetContentRegionAvail().x - gap * static_cast<float>(kNames.size() - 1))
+                        / static_cast<float>(kNames.size());
+
+    caption("Glow");
+    ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, ImVec2(0.0f, 0.0f));
+    for (std::size_t i = 0; i < kNames.size(); ++i)
+    {
+        const auto level = static_cast<GlowLevel>(i);
+        if (i > 0)
+            ImGui::SameLine(0.0f, gap);
+        if (ui::iconButton(kNames[i], ImVec2(width, height),
+                           glow == level ? ui::ButtonKind::Primary : ui::ButtonKind::Secondary, ui::fonts::Body))
+            glow = level;
+    }
+    ImGui::PopStyleVar();
 }
 
 // One button per factor. The one in use is filled, which may be below the chosen one on a small array.
@@ -95,6 +118,7 @@ void appearance(UiContext& ctx)
     const float    height = ui::controlHeight(ctx.compact);
 
     drawTheme(ctx.state, height);
+    drawGlow(ctx.settings.glow, height);
     drawDetail(chart, ctx.settings.elementCount, height);
 
     const ImVec2 row(ImGui::GetContentRegionAvail().x, height);

@@ -23,6 +23,21 @@ struct SelectedAlgorithm
     bool operator==(const SelectedAlgorithm&) const = default;
 };
 
+/// @brief How strong the colored halos and background lights are, whatever the theme.
+enum class GlowLevel : std::uint8_t { Subtle, Medium, Intense };
+
+/// @return What a glow's opacity is multiplied by.
+[[nodiscard]] constexpr float glowFactor(GlowLevel level)
+{
+    switch (level)
+    {
+        case GlowLevel::Subtle:  return 0.45f;
+        case GlowLevel::Intense: return 1.9f;
+        case GlowLevel::Medium:  break;
+    }
+    return 1.0f;
+}
+
 struct RunSettings
 {
     static constexpr int         kMinElements = 16;
@@ -46,6 +61,7 @@ struct RunSettings
     int   elementCount = kDefaultElements;
     int   speed        = 45;   // kMinSpeed..kMaxSpeed, exponential: see stepDelayMs().
     bool  smoothMotion = true; // Bars slide and colors fade instead of jumping.
+    GlowLevel glow = GlowLevel::Medium;
 
     ChartSettings chart;
 

@@ -173,6 +173,16 @@ void applyColors(const std::string& theme, const Json& colorsJson)
             }
             handler->second.setFunction(id->second, *color);
         }
+
+        // A theme that picks its own accent must not keep the end of another one's gradient.
+        if (content.contains("accent") && !content.contains("accent-end"))
+        {
+            const auto& colors = handler->second.colorMap;
+            const auto  accent = colors.find("accent");
+            const auto  end    = colors.find("accent-end");
+            if (accent != colors.end() && end != colors.end())
+                handler->second.setFunction(end->second, handler->second.getFunction(accent->second));
+        }
     }
 }
 
