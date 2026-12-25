@@ -70,6 +70,13 @@
   renderNodes();
   window.addEventListener("resize", resizeBg);
 
+  // Emscripten's GLFW reports a touch as a click with no position, so send the position first.
+  // Registered before GLFW's own listener, so it runs first.
+  appCanvas.addEventListener("touchstart", (event) => {
+    const touch = event.targetTouches[0];
+    appCanvas.dispatchEvent(new MouseEvent("mousemove", { clientX: touch.clientX, clientY: touch.clientY }));
+  }, { capture: true, passive: true });
+
   window.Module = {
     canvas: appCanvas,
     setStatus(text) {
