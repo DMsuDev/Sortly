@@ -27,7 +27,7 @@ The interface is made with **GLFW**, **OpenGL**, **Dear ImGui** and **ImPlot**. 
 > Sortly is under active development. It is reasonably stable, but future releases may bring significant changes.
 
 <div align="center">
-  <img width="900px" alt="Three Sortly windows: four algorithms as bars, two as heatmaps, and the narrow layout with line charts" src="docs/assets/sortly-overview.png">
+  <img width="900px" alt="Four algorithms paused at the same step, cut into the Bars, Lines and Heatmap views, next to the phone layout" src="docs/assets/sortly-overview.png">
   <p><sub><i>Comparing sorting algorithms side by side</i></sub></p>
   <a href="https://dmsudev.github.io/Sortly/">
     <img src="docs/assets/demo-button.svg" alt="Launch Interactive Demo">
