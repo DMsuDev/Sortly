@@ -37,7 +37,15 @@ TEST(SectionsTest, AllFitInANormalWindow)
 
 TEST(SectionsTest, TheRestGoBehindMore)
 {
-    EXPECT_EQ(fitRail(626.0f, 16), 8u); // Nine buttons fit; "More" takes one.
+    EXPECT_EQ(fitRail(626.0f, 16), 6u); // Seven buttons fit; "More" takes one.
+}
+
+TEST(SectionsTest, TheRailIsAsTallAsItsButtons)
+{
+    EXPECT_FLOAT_EQ(railHeight(0), 88.0f);  // "More" alone.
+    EXPECT_FLOAT_EQ(railHeight(3), 329.0f); // Three sections, the divider and "More".
+    for (std::size_t shown = 0; shown < 8; ++shown)
+        EXPECT_EQ(fitRail(railHeight(shown), 16), shown);
 }
 
 TEST(SectionsTest, ATinyRailHoldsOnlyMore)

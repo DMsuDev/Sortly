@@ -7,7 +7,7 @@
 namespace Sortly::ui::layout {
 
 inline constexpr float kTopBarHeight      = 54.0f; ///< Brand, view selector and window buttons.
-inline constexpr float kRailWidth         = 86.0f; ///< Card of section buttons.
+inline constexpr float kRailWidth         = 82.0f; ///< Card of section buttons.
 inline constexpr float kToolHeaderHeight  = 32.0f; ///< Header of a window apart from the workspace.
 inline constexpr float kHeaderShade       = 0.55f; ///< Opacity of the darkening behind that header.
 inline constexpr float kWindowButtonWidth = 44.0f; ///< Minimize, maximize and close.

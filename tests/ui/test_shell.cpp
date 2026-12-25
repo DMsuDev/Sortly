@@ -3,6 +3,8 @@
 
 #include "../../libs/ui/src/Panels/Shell.hpp"
 
+#include "Sortly/Layout/Metrics.hpp"
+#include "Sortly/Menu/Sections.hpp"
 #include "Sortly/SessionManager.hpp"
 #include "Sortly/Shortcuts.hpp"
 #include "Sortly/Theme/UiTheme.hpp"
@@ -139,11 +141,15 @@ protected:
 TEST_F(ShellTest, TheRailOpensAndClosesASection)
 {
     frames();
+    const ImGuiWindow* rail = child("##Rail");
+    ASSERT_NE(rail, nullptr);
+    const float x = rail->Pos.x + rail->Size.x * 0.5f;
+    const float y = rail->Pos.y + 34.0f; // Its first button.
 
-    click(55.0f, 102.0f); // Its first button, under the top bar.
+    click(x, y);
     EXPECT_EQ(m_State.section, ui::Section::Algorithms);
 
-    click(55.0f, 102.0f);
+    click(x, y);
     EXPECT_EQ(m_State.section, ui::Section::None);
 }
 
@@ -157,6 +163,20 @@ TEST_F(ShellTest, MoreAtTheFootOfTheRailListsTheTools)
 
     EXPECT_EQ(m_State.section, ui::Section::Menu);
     EXPECT_EQ(m_State.railShown, 3u); // Algorithms, results and appearance.
+}
+
+TEST_F(ShellTest, TheRailFloatsInTheMiddleOfItsColumn)
+{
+    frames();
+    const ImGuiWindow* rail = child("##Rail");
+    const ImGuiWindow* dock = child("##Dock");
+    ASSERT_NE(rail, nullptr);
+    ASSERT_NE(dock, nullptr);
+
+    const float top    = ui::layout::kTopBarHeight + ui::layout::kContentMargin;
+    const float bottom = dock->Pos.y - ui::layout::kPanelGap;
+    EXPECT_FLOAT_EQ(rail->Size.y, ui::railHeight(3));
+    EXPECT_NEAR(rail->Pos.y + rail->Size.y * 0.5f, (top + bottom) * 0.5f, 1.0f);
 }
 
 TEST_F(ShellTest, AWindowKeepsApartFromTheRail)
