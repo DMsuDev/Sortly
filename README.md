@@ -36,18 +36,18 @@ The interface is made with **GLFW**, **OpenGL**, **Dear ImGui** and **ImPlot**. 
 
 ## Features
 
-The buttons on the left open Algorithms, Results and Appearance in a floating window over the charts. More holds the console, the keyboard shortcuts and About.
+A column beside the charts lists the algorithms, with the array size and New array under them. The strip down the left edge opens Results and Appearance, with the console, the keyboard shortcuts and About at its foot, each in a floating window over the charts. In a short window, what does not fit goes behind More.
 
 ### Compare algorithms
 
 - Choose from one to four of bubble, cocktail, selection, insertion, quick, merge, heap and shell sort. The list shows the complexity of each, and a chosen one keeps its color.
-- Results shows the comparisons, swaps, reads, writes and compute time of each one. When you compare, it marks the best value of each and names the most efficient algorithm.
+- Each card shows the comparisons, swaps, reads, writes and compute time of its run, and marks the best values when you compare. Results puts them side by side and names the most efficient algorithm.
 
 ### Control the playback
 
 - Play, pause, go back to the start, or step forward and backward, at any speed from 1 to 100.
 - Click or drag the timeline to jump to any step. It marks where each algorithm finishes.
-- Sort arrays of 16 to 1024 values. When the playback bar runs short of room, speed and size move behind a button.
+- Sort arrays of 16 to 1024 values. With the column hidden, the size moves to the playback bar, and when the bar runs short of room, speed and size move behind a button.
 
 ### Change the view
 
@@ -56,11 +56,11 @@ The buttons on the left open Algorithms, Results and Appearance in a floating wi
 - Choose a subtle, medium or intense glow, whatever the theme.
 - Watch a new array come in element by element, and the chart widen or narrow as its size changes.
 - Draw fewer elements to keep large arrays easy to read.
-- Use it on a phone or in a narrow window, where one menu button replaces the side bar.
+- Use it on a phone or in a narrow window, where one menu button replaces the side buttons and the column.
 
 ## Themes
 
-Sortly comes with five themes: Dark, Light, Nord Dark, Nord Light and Sage Light. To make your own and import it, see the [customization guide](docs/CUSTOMIZATION.md#your-own-theme).
+Sortly comes with five themes: Dark, Light, Nord Dark, Nord Light and Sage Light. Click the logo to switch to the next one. To make your own and import it, see the [customization guide](docs/CUSTOMIZATION.md#your-own-theme).
 
 <div align="center">
   <img width="900px" alt="The same comparison in the five built-in themes" src="docs/assets/sortly-themes.png">
@@ -79,9 +79,11 @@ Sortly comes with five themes: Dark, Light, Nord Dark, Nord Light and Sage Light
 | `L`          | Lines view                    |
 | `H`          | Heatmap view                  |
 | `F11`        | Toggle fullscreen (desktop)   |
-| `Z`          | Open or close last section    |
+| `Z`          | Show or hide the side column  |
 | `Esc`        | Close the floating window     |
 | `` Ctrl+` `` | Open or close the console     |
+
+In a narrow window there is no column, and `Z` opens or closes the last section.
 
 ## How it works
 
