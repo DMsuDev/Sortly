@@ -30,6 +30,7 @@ struct SectionInfo
 {
     Section     id;
     const char* label;
+    const char* shortLabel; ///< Under its icon in the rail, which is narrow.
     const char* icon;
     bool        tool; ///< Grouped at the bottom, apart from what changes the charts.
 };
@@ -43,16 +44,17 @@ struct SectionInfo
 /// @return The entry of @p section, or nullptr for None, Menu and Playback.
 [[nodiscard]] const SectionInfo* findSection(Section section);
 
-// The rail is a card only as tall as its buttons. All in design pixels.
+// The rail runs the height of the window; these sizes say what fits in it. All in design pixels.
 inline constexpr float kRailItemHeight = 72.0f; ///< An icon in its tile, over its name.
 inline constexpr float kRailItemGap    = 4.0f;
 inline constexpr float kRailPadding    = 8.0f;  ///< Above the first button and below the last.
-inline constexpr float kRailDivider    = 13.0f; ///< Holds the line that sets "More" apart.
+inline constexpr float kRailDivider    = 13.0f; ///< Holds the line above the buttons at the foot.
 
-/// @return Height of the rail with @p shown sections above its "More" button.
+/// @return Height the buttons of @p shown sections and "More" need.
 [[nodiscard]] float railHeight(std::size_t shown);
 
-/// @brief How many of @p count sections the rail has room for, above its "More" button.
+/// @brief How many of @p count sections the rail has room for: all of them, or those that leave a
+/// place for "More".
 /// @param height Room for the rail, in design pixels.
 [[nodiscard]] std::size_t fitRail(float height, std::size_t count);
 

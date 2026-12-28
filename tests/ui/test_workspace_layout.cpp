@@ -101,12 +101,12 @@ TEST_F(WorkspaceLayoutTest, GivesEachPanelItsSolvedPlaceAndSize)
 
     frame(workspace);
 
-    EXPECT_FLOAT_EQ(rail.position.x, 12.0f);
+    EXPECT_FLOAT_EQ(rail.position.x, 0.0f);
     EXPECT_FLOAT_EQ(rail.size.x, 86.0f);
-    EXPECT_FLOAT_EQ(rail.size.y, 696.0f);
-    EXPECT_FLOAT_EQ(fill.position.x, 110.0f);
-    EXPECT_FLOAT_EQ(fill.size.x, 1158.0f);
-    EXPECT_FLOAT_EQ(workspace.rect(ui::layout::Region::Fill).x, 110.0f);
+    EXPECT_FLOAT_EQ(rail.size.y, 720.0f);
+    EXPECT_FLOAT_EQ(fill.position.x, 98.0f);
+    EXPECT_FLOAT_EQ(fill.size.x, 1170.0f);
+    EXPECT_FLOAT_EQ(workspace.rect(ui::layout::Region::Fill).x, 98.0f);
 }
 
 TEST_F(WorkspaceLayoutTest, TheBottomPanelGetsTheHeightItAsksFor)

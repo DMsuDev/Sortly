@@ -103,6 +103,10 @@ void Shell::drawFloating(UiContext& ctx)
     if (ctx.state.section == ui::Section::Algorithms &&
         ui::layout::distributionFor(ctx.compact, ctx.state.sidebarOpen).sidebarAlgorithms)
         ctx.state.closeSection();
+    // "More" goes away once the rail has a button for everything, and its window with it.
+    if (!ctx.compact && ctx.state.section == ui::Section::Menu &&
+        ctx.state.railShown >= ui::sections(ui::layout::distributionFor(ctx.compact, ctx.state.sidebarOpen)).size())
+        ctx.state.closeSection();
 
     const ui::Section open     = ctx.state.section;
     const bool        playback = open == ui::Section::Playback;

@@ -41,19 +41,19 @@ TEST(LayoutSolverTest, TopPanelTouchesTheWindowEdges)
     expectRect(rects[kTop], 0.0f, 0.0f, 1440.0f, 54.0f);
 }
 
-TEST(LayoutSolverTest, TheRailKeepsAwayFromTheEdges)
+TEST(LayoutSolverTest, TheRailRunsDownTheWholeLeftEdge)
 {
     const auto rects = solve(1440.0f, 900.0f);
 
-    expectRect(rects[kRail], 12.0f, 66.0f, 86.0f, 756.0f);
-    expectRect(rects[kFill], 110.0f, 66.0f, 1318.0f, 756.0f);
+    expectRect(rects[kRail], 0.0f, 54.0f, 86.0f, 846.0f);
+    expectRect(rects[kFill], 98.0f, 66.0f, 1330.0f, 756.0f);
 }
 
-TEST(LayoutSolverTest, TheBottomPanelRunsUnderTheRail)
+TEST(LayoutSolverTest, TheBottomPanelStartsAfterTheRail)
 {
     const auto rects = solve(1440.0f, 900.0f);
 
-    expectRect(rects[kBottom], 12.0f, 836.0f, 1416.0f, 52.0f);
+    expectRect(rects[kBottom], 98.0f, 836.0f, 1330.0f, 52.0f);
 }
 
 TEST(LayoutSolverTest, PositionsScaleWithTheDisplay)
@@ -139,8 +139,8 @@ TEST(LayoutSolverTest, TheSideColumnStandsBetweenTheRailAndTheCharts)
 {
     const auto rects = solveLayout(kWithColumn, { .width = 1440.0f, .height = 900.0f }).panels;
 
-    expectRect(rects[kColumn], 110.0f, 66.0f, 248.0f, 756.0f);
-    expectRect(rects[kFill], 370.0f, 66.0f, 1058.0f, 756.0f);
+    expectRect(rects[kColumn], 98.0f, 66.0f, 248.0f, 756.0f);
+    expectRect(rects[kFill], 358.0f, 66.0f, 1070.0f, 756.0f);
 }
 
 TEST(LayoutSolverTest, WithoutTheSideColumnTheChartsTakeItsRoom)
@@ -148,7 +148,7 @@ TEST(LayoutSolverTest, WithoutTheSideColumnTheChartsTakeItsRoom)
     const auto rects = solveLayout(kWithColumn, { .width = 1440.0f, .height = 900.0f, .sidebar = false }).panels;
 
     EXPECT_FLOAT_EQ(rects[kColumn].w, 0.0f);
-    expectRect(rects[kFill], 110.0f, 66.0f, 1318.0f, 756.0f);
+    expectRect(rects[kFill], 98.0f, 66.0f, 1330.0f, 756.0f);
 }
 
 TEST(LayoutSolverTest, ACompactWindowHasNoSideColumn)

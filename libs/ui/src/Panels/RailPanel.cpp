@@ -29,7 +29,7 @@ namespace palette = ui::palette;
 
 // Design pixels.
 constexpr float kPadX          = 6.0f;
-constexpr float kCardRounding  = 22.0f;
+constexpr float kSurfaceAlpha  = 0.84f; // As the top bar, so the background lights reach behind it.
 constexpr float kTile          = 44.0f; // The square behind an icon.
 constexpr float kTileRounding  = 14.0f;
 constexpr float kTileTop       = 4.0f;  // From the top of its button.
@@ -73,7 +73,7 @@ void railButton(UiState& state, const ui::SectionInfo& info, const ImVec2& at, c
     }
 
     ui::drawCenteredIcon(info.icon, min, max, ui::toU32(icon), ui::fonts::Heading);
-    ui::drawCenteredIcon(info.label, ImVec2(at.x, at.y + ui::scaled(kLabelTop)),
+    ui::drawCenteredIcon(info.shortLabel, ImVec2(at.x, at.y + ui::scaled(kLabelTop)),
                          ImVec2(at.x + size.x, at.y + ui::scaled(kLabelBottom)), ui::toU32(name), ui::fonts::Label);
 }
 
@@ -81,34 +81,49 @@ void railButton(UiState& state, const ui::SectionInfo& info, const ImVec2& at, c
 
 void RailPanel::draw(UiContext& ctx)
 {
-    // The rail offers what changes the charts; the tools wait behind "More", at its foot.
-    const auto all   = ui::sections(ui::layout::distributionFor(ctx.compact, ctx.state.sidebarOpen));
-    const auto views = static_cast<std::size_t>(std::count_if(all.begin(), all.end(),
-                                                              [](const ui::SectionInfo& info) { return !info.tool; }));
-    ctx.state.railShown = ui::fitRail(ctx.height / ui::scaled(1.0f), views);
+    // As many sections as the height allows: what changes the charts from the top, the tools at the
+    // foot. The rest wait behind "More".
+    const auto all      = ui::sections(ui::layout::distributionFor(ctx.compact, ctx.state.sidebarOpen));
+    ctx.state.railShown = ui::fitRail(ctx.height / ui::scaled(1.0f), all.size());
+    const auto shown    = all.first(ctx.state.railShown);
+    const bool more     = shown.size() < all.size();
+    const auto tools    = static_cast<std::size_t>(std::ranges::count_if(shown, &ui::SectionInfo::tool));
+    const auto atFoot   = tools + (more ? 1 : 0);
 
-    // A card as tall as its buttons, in the middle of the column.
-    const float  height = ui::scaled(ui::railHeight(ctx.state.railShown));
-    const ImVec2 column = ImGui::GetCursorScreenPos();
-    ImGui::SetCursorScreenPos(ImVec2(column.x, column.y + std::floor(std::max(ctx.height - height, 0.0f) * 0.5f)));
-
-    ImGui::PushStyleVar(ImGuiStyleVar_ChildRounding, ui::scaled(kCardRounding));
-    ui::beginPanel("##Rail", ImVec2(ctx.width, height), ImVec2(0.0f, 0.0f));
-    ImGui::PopStyleVar();
+    // A strip with the surface of the top bar, not a card.
+    ImGui::PushStyleVar(ImGuiStyleVar_ChildRounding, 0.0f);
+    ImGui::PushStyleVar(ImGuiStyleVar_ChildBorderSize, 0.0f);
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(0.0f, 0.0f));
+    {
+        const ui::ScopedColor bare(ImGuiCol_ChildBg, ImVec4(0.0f, 0.0f, 0.0f, 0.0f));
+        ImGui::BeginChild("##Rail", ImVec2(ctx.width, ctx.height), ImGuiChildFlags_None,
+                          ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse);
+    }
+    ImGui::PopStyleVar(3);
 
     const ImVec2 origin = ImGui::GetWindowPos();
-    const ImVec2 size(ctx.width - ui::scaled(kPadX) * 2.0f, ui::scaled(ui::kRailItemHeight));
-    const float  x    = origin.x + ui::scaled(kPadX);
-    const float  step = size.y + ui::scaled(ui::kRailItemGap);
-    float        y    = origin.y + ui::scaled(ui::kRailPadding);
+    ImDrawList&  list   = *ImGui::GetWindowDrawList();
+    ui::gradientRect(list, origin, ImVec2(origin.x + ctx.width, origin.y + ctx.height),
+                     palette::withAlpha(palette::getColor(palette::Color::Surface), kSurfaceAlpha),
+                     palette::getColor(palette::Color::SurfaceHi), 0.0f, true);
+    const float edge = origin.x + ctx.width - 1.0f;
+    list.AddLine(ImVec2(edge, origin.y), ImVec2(edge, origin.y + ctx.height),
+                 palette::getColorU32(palette::Color::Border));
 
-    const float moreY  = origin.y + height - ui::scaled(ui::kRailPadding) - size.y;
-    bool        onRail = false;
+    const ImVec2 size(ctx.width - ui::scaled(kPadX) * 2.0f, ui::scaled(ui::kRailItemHeight));
+    const float  x     = origin.x + ui::scaled(kPadX);
+    const float  step  = size.y + ui::scaled(ui::kRailItemGap);
+    const float  lastY = origin.y + ctx.height - ui::scaled(ui::kRailPadding) - size.y;
+    const float  footY = lastY - step * (static_cast<float>(atFoot) - 1.0f);
+    float        top   = origin.y + ui::scaled(ui::kRailPadding);
+    float        foot  = footY;
 
     // A section without a button here opens beside "More"; one that has a button takes the anchor back.
-    ctx.state.anchorY = moreY + size.y * 0.5f;
-    for (const ui::SectionInfo& info : all.first(ctx.state.railShown))
+    bool onRail       = false;
+    ctx.state.anchorY = lastY + size.y * 0.5f;
+    for (const ui::SectionInfo& info : shown)
     {
+        float&     y    = info.tool ? foot : top;
         const bool open = ctx.state.section == info.id;
         railButton(ctx.state, info, ImVec2(x, y), size, open);
         if (ctx.state.section == info.id)
@@ -119,18 +134,22 @@ void RailPanel::draw(UiContext& ctx)
         y += step;
     }
 
-    if (ctx.state.railShown > 0)
+    if (atFoot > 0 && shown.size() > tools)
     {
-        const float line = std::floor(moreY - ui::scaled(ui::kRailDivider) * 0.5f);
-        ImGui::GetWindowDrawList()->AddLine(ImVec2(origin.x + ui::scaled(kDividerInset), line),
-                                            ImVec2(origin.x + ctx.width - ui::scaled(kDividerInset), line),
-                                            palette::getColorU32(palette::Color::Border));
+        const float line = std::floor(footY - ui::scaled(ui::kRailDivider) * 0.5f);
+        list.AddLine(ImVec2(origin.x + ui::scaled(kDividerInset), line),
+                     ImVec2(origin.x + ctx.width - ui::scaled(kDividerInset), line),
+                     palette::getColorU32(palette::Color::Border));
     }
 
-    static constexpr ui::SectionInfo kMore{ .id = ui::Section::Menu, .label = "More", .icon = ICON_MENU, .tool = false };
-    const ui::Section open = ctx.state.section;
-    railButton(ctx.state, kMore, ImVec2(x, moreY), size,
-               !onRail && (open == ui::Section::Menu || ui::findSection(open) != nullptr));
+    if (more)
+    {
+        static constexpr ui::SectionInfo kMore{
+            .id = ui::Section::Menu, .label = "More", .shortLabel = "More", .icon = ICON_MENU, .tool = false, };
+        const ui::Section open = ctx.state.section;
+        railButton(ctx.state, kMore, ImVec2(x, lastY), size,
+                   !onRail && (open == ui::Section::Menu || ui::findSection(open) != nullptr));
+    }
 
     ImGui::EndChild();
 }

@@ -7,8 +7,8 @@
 
 namespace Sortly {
 
-/// @brief Strip of section icons down the left edge. It is part of the frame, so it looks the same
-/// with nothing open.
+/// @brief Strip of section icons down the whole left edge. It is part of the frame, so it looks the
+/// same with nothing open.
 class RailPanel final : public IPanel
 {
 public:

@@ -13,9 +13,9 @@ namespace Sortly::ui::layout {
 enum class Region : std::uint8_t
 {
     Top,    ///< Full-width bar at the top.
-    Rail,   ///< Strip down the left edge, under the top bars. A compact window has none.
+    Rail,   ///< Strip down the whole left edge, under the top bars. A compact window has none.
     Fill,   ///< Whatever the others leave.
-    Bottom, ///< Bar across the foot of the window, under the rest.
+    Bottom, ///< Bar across the foot of the window, right of the rail and under the rest.
     Left,   ///< Side column between the rail and the Fill panel. A compact window has none.
 };
 

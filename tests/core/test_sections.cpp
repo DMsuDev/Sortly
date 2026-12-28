@@ -48,6 +48,12 @@ TEST(SectionsTest, TheRestGoBehindMore)
     EXPECT_EQ(fitRail(626.0f, 16), 6u); // Seven buttons fit; "More" takes one.
 }
 
+TEST(SectionsTest, WithRoomForAllOfThemThereIsNoMore)
+{
+    EXPECT_EQ(fitRail(railHeight(4), 5), 5u);        // Five buttons are as tall as four and "More".
+    EXPECT_EQ(fitRail(railHeight(4) - 1.0f, 5), 3u); // One short: "More" takes a place too.
+}
+
 TEST(SectionsTest, TheRailIsAsTallAsItsButtons)
 {
     EXPECT_FLOAT_EQ(railHeight(0), 88.0f);  // "More" alone.

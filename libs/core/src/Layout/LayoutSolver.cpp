@@ -28,26 +28,29 @@ LayoutResult solveLayout(std::span<const PanelSpec> panels, const LayoutInput& i
             top += rects[i].h;
         }
 
-    // The bottom panels span the window; the rail and the rest stand above them.
+    // The rail runs down the left edge to the foot of the window; everything else starts after it.
+    float left = margin;
+    float edge = 0.0f;
+    for (std::size_t i = 0; i < panels.size() && !result.compact; ++i)
+        if (panels[i].region == Region::Rail)
+        {
+            rects[i] = { .x = edge, .y = top, .w = panels[i].size * scale, .h = std::max(input.height - top, 1.0f) };
+            edge += rects[i].w;
+            left = edge + margin;
+        }
+
+    // The bottom panels span what is left of the width; the rest stand above them.
     float bottom = input.height - margin;
     for (std::size_t i = 0; i < panels.size(); ++i)
         if (panels[i].region == Region::Bottom)
         {
             const float height = panels[i].size * scale;
-            rects[i] = { .x = margin, .y = bottom - height, .w = std::max(input.width - margin * 2.0f, 1.0f),
+            rects[i] = { .x = left, .y = bottom - height, .w = std::max(input.width - left - margin, 1.0f),
                          .h = height, };
             bottom -= height + gap;
         }
 
     const float height = std::max(bottom - top - margin, 1.0f);
-    float       left   = margin;
-    for (std::size_t i = 0; i < panels.size() && !result.compact; ++i)
-        if (panels[i].region == Region::Rail)
-        {
-            rects[i] = { .x = left, .y = top + margin, .w = panels[i].size * scale, .h = height };
-            left += rects[i].w + margin;
-        }
-
     for (std::size_t i = 0; i < panels.size() && !result.compact && input.sidebar; ++i)
         if (panels[i].region == Region::Left)
         {

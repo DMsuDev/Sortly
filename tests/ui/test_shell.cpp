@@ -153,7 +153,7 @@ TEST_F(ShellTest, TheRailOpensAndClosesASection)
     EXPECT_EQ(m_State.section, ui::Section::None);
 }
 
-TEST_F(ShellTest, MoreAtTheFootOfTheRailListsTheTools)
+TEST_F(ShellTest, TheToolsSitAtTheFootOfTheRail)
 {
     frames();
     const ImGuiWindow* rail = child("##Rail");
@@ -161,11 +161,38 @@ TEST_F(ShellTest, MoreAtTheFootOfTheRailListsTheTools)
 
     click(rail->Pos.x + rail->Size.x * 0.5f, rail->Pos.y + rail->Size.y - 36.0f);
 
-    EXPECT_EQ(m_State.section, ui::Section::Menu);
-    EXPECT_EQ(m_State.railShown, 2u); // Results and appearance: the column lists the algorithms.
+    EXPECT_EQ(m_State.section, ui::Section::About); // The last one, with no "More" in the way.
+    EXPECT_EQ(m_State.railShown, 5u); // All but the algorithms, which the column lists.
 }
 
-TEST_F(ShellTest, TheRailFloatsInTheMiddleOfItsColumn)
+TEST_F(ShellTest, AShortRailPutsTheRestBehindMore)
+{
+    ImGui::GetIO().DisplaySize = ImVec2(1000.0f, 500.0f);
+    m_State.sidebarOpen = false;
+    frames();
+    const ImGuiWindow* rail = child("##Rail");
+    ASSERT_NE(rail, nullptr);
+
+    click(rail->Pos.x + rail->Size.x * 0.5f, rail->Pos.y + rail->Size.y - 36.0f);
+
+    EXPECT_EQ(m_State.section, ui::Section::Menu);
+    EXPECT_EQ(m_State.railShown, 4u);
+}
+
+TEST_F(ShellTest, MoreClosesOnceEverythingFitsOnTheRail)
+{
+    ImGui::GetIO().DisplaySize = ImVec2(1000.0f, 500.0f);
+    m_State.sidebarOpen = false;
+    open(ui::Section::Menu);
+    ASSERT_EQ(m_State.section, ui::Section::Menu);
+
+    ImGui::GetIO().DisplaySize = ImVec2(1280.0f, 720.0f);
+    frames();
+
+    EXPECT_EQ(m_State.section, ui::Section::None);
+}
+
+TEST_F(ShellTest, TheRailRunsDownTheWholeLeftEdge)
 {
     frames();
     const ImGuiWindow* rail = child("##Rail");
@@ -173,10 +200,10 @@ TEST_F(ShellTest, TheRailFloatsInTheMiddleOfItsColumn)
     ASSERT_NE(rail, nullptr);
     ASSERT_NE(dock, nullptr);
 
-    const float top    = ui::layout::kTopBarHeight + ui::layout::kContentMargin;
-    const float bottom = dock->Pos.y - ui::layout::kPanelGap;
-    EXPECT_FLOAT_EQ(rail->Size.y, ui::railHeight(2));
-    EXPECT_NEAR(rail->Pos.y + rail->Size.y * 0.5f, (top + bottom) * 0.5f, 1.0f);
+    EXPECT_FLOAT_EQ(rail->Pos.x, 0.0f);
+    EXPECT_FLOAT_EQ(rail->Pos.y, ui::layout::kTopBarHeight);
+    EXPECT_FLOAT_EQ(rail->Size.y, 720.0f - ui::layout::kTopBarHeight);
+    EXPECT_GT(dock->Pos.x, rail->Pos.x + rail->Size.x); // The playback bar starts after it.
 }
 
 TEST_F(ShellTest, AWindowKeepsApartFromTheRail)
@@ -274,7 +301,7 @@ TEST_F(ShellTest, TheSideColumnStandsBetweenTheRailAndTheCards)
 
     EXPECT_FLOAT_EQ(column->Size.x, ui::layout::kSidebarWidth);
     EXPECT_GT(column->Pos.x, rail->Pos.x + rail->Size.x);
-    EXPECT_EQ(m_State.railShown, 2u);
+    EXPECT_EQ(m_State.railShown, 5u);
 }
 
 TEST_F(ShellTest, TheShadeOfTheColumnShowsThroughItsParts)
@@ -300,7 +327,7 @@ TEST_F(ShellTest, ClosingTheColumnGivesAlgorithmsBackToTheRail)
     frames();
 
     EXPECT_EQ(child("##Sidebar"), nullptr);
-    EXPECT_EQ(m_State.railShown, 3u);
+    EXPECT_EQ(m_State.railShown, 6u);
 }
 
 TEST_F(ShellTest, ANarrowWindowHasNoColumn)
