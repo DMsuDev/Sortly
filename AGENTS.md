@@ -7,30 +7,11 @@ Instructions for AI agents working on Sortly. The mandatory rules are in [Workfl
 Sortly is a sorting algorithm visualizer for desktop (Windows, Linux, macOS) and web (WebAssembly). Each algorithm runs once and records its operations; the UI then replays that recording forward or backward.
 
 - **Language:** C++23, compiler extensions off, no C++ modules.
-- **Build:** CMake 3.28+ with presets.
-- **UI:** Dear ImGui, ImPlot, GLFW, OpenGL (WebGL 2 on web).
 - **Own libraries (submodules):** `sortrace` (algorithms, recording, playback), `foundry` (utilities), `vigil` (logging).
-- **Other dependencies:** nlohmann/json and stb_image (vendored), GoogleTest 1.17.0 (fetched at configure time).
 
 ## Architecture
 
 The code is split into two static libraries. `libs/core` (`Sortly::Core`) holds logic and models and links no ImGui, GLFW or OpenGL. `libs/ui` (`Sortly::Ui`) holds the interface and builds on it.
-
-| Component | Library | Responsibility |
-| --- | --- | --- |
-| `SessionManager` | core | Builds a `sortrace` session: algorithm, dataset and seed |
-| `RunController` | core | Owns the runs. Computes recordings within a per-frame time budget and drives playback |
-| `Model/`, `RunSettings` | core | Run data, metrics, comparison, number formatting, user settings |
-| `Animation/` | core | Bar motion, visual state and tweens |
-| `Menu/Sections`, `Commands.hpp` | core | The sections of the side bar and menu, and the commands that buttons and shortcuts post |
-| `Layout/` | core | Panel positions, floating window placement, the playback bar mode and what the top bar names, computed from plain numbers. Sizes are in `Metrics.hpp` |
-| `GuiApplication` | ui | Main loop, execution of `AppCommand`s |
-| `Platform` (`Platform.hpp`) | ui | Window, input and frame interface. Implemented by `DesktopBackend.cpp` and `WebBackend.cpp` |
-| `Panels/` | ui | `Shell` (the workspace and its floating windows), the panels, and the section contents in `Panels/Sections/` |
-| `Widgets/`, `Kit/` | ui | Composite widgets, and basic primitives such as the floating window, buttons and effects |
-| `Layout/WorkspaceLayout` | ui | Places the panels with ImGui |
-| `Theme/` | ui | Palette, fonts, themes, textures |
-| `ImGuiBackend` | ui | ImGui and ImPlot contexts and their GLFW/OpenGL3 backends, shared by both apps |
 
 Frame order (`GuiApplication::tickFrame()`): poll events → rescale if the display scale changed → theme update → execute posted commands → `RunController::update()` → visuals update → `renderFrame()`.
 
@@ -41,49 +22,20 @@ Rules that hold the design together:
 - Panels post an `AppCommand` and `GuiApplication` executes it at the start of the next frame. New runs are queued with `requestStart()` and applied on the next `update()`, so sessions never change mid-frame.
 - Panels draw their own content only. The workspace layout decides their position.
 - All algorithms in a run sort the same dataset (same seed).
+- `third_party/` holds submodules and vendored code. Do not edit it.
 - Use the aliases in `SortTypes.hpp` (`SortValue`, `SortSession`, ...) instead of `sortrace::...<int>`.
-
-## Repository Structure
-
-```txt
-apps/desktop/          Native app: main, GLFW window, theme file dialog, icons
-apps/web/              Emscripten app: main, HTML shell, public files
-libs/core/             Logic and models: include/Sortly/ and src/
-libs/ui/               Interface: include/Sortly/, src/ (private headers in src/Panels/), resources/
-tests/core/            Tests of Sortly::Core (test_*.cpp)
-tests/ui/              Tests of Sortly::Ui
-cmake/dependencies/    Third-party setup (core, gui, gtest)
-cmake/helpers/         build_helpers.cmake, test_helpers.cmake
-docs/                  INSTALL.md, CUSTOMIZATION.md and the README images in docs/assets/
-assets/                Fonts, built-in themes (JSON), branding
-scripts/               serve_web.bat, generate_icons.py
-third_party/           Submodules and vendored code. Do not edit here
-VERSION                Project version: X.Y.Z or X.Y.Z-WIP
-CHANGELOG.md           Release notes, git-cliff format (cliff.toml)
-CONTRIBUTING.md        How to send a change
-```
 
 ## Build & Configuration
 
 Requires the submodules (`git submodule update --init --recursive`). Windows `vs` presets need Visual Studio 2026; `windows-ninja-*` need Ninja and an MSVC x64 developer shell. Linux and macOS use Ninja. Web needs Ninja and `EMSDK` set.
 
-Configure presets are named `<platform>-<profile>`:
-
-| Platform | `dev` | `ci` | `dist` |
-| --- | --- | --- | --- |
-| `windows-vs` | yes | strict warnings | LTO, no tests |
-| `windows-ninja`, `linux`, `macos` | yes | strict warnings + clang-tidy | LTO, no tests |
-| `web` | yes, no tests | not available | LTO, no tests |
+Configure presets are named `<platform>-<profile>`: `windows-vs`, `windows-ninja`, `linux`, `macos` or `web`, with `dev`, `ci` (strict warnings, plus clang-tidy on Ninja) or `dist` (LTO, no tests). There is no `web-ci`.
 
 On Linux, a `ci` preset with clang-tidy needs Clang 19 or newer (`-DCMAKE_CXX_COMPILER=clang++-19`). To build it with GCC, pass `-DSORTLY_ENABLE_CLANG_TIDY=OFF`.
 
 Build presets add the configuration: `-debug`, `-release`, and `-relwithdebinfo` for native `dev`. `dist` has a single build preset with no suffix.
 
 ```bash
-# Development
-cmake --preset windows-vs-dev
-cmake --build --preset windows-vs-dev-debug
-
 # Strict warnings (run before finishing)
 cmake --preset windows-vs-ci
 cmake --build --preset windows-vs-ci-debug
@@ -94,18 +46,13 @@ cmake --build --preset web-dev-debug
 .\scripts\serve_web.bat
 ```
 
-Output goes to `build/<preset>/`. Options: `SORTLY_ENABLE_UNIT_TESTS` (ON), `SORTLY_STRICT_WARNINGS`, `SORTLY_ENABLE_CLANG_TIDY`, `SORTLY_ENABLE_LTO`, `SORTLY_ENABLE_EMSCRIPTEN`, `SORTLY_NATIVE_FRAME` (desktop: the system's title bar) (all OFF). Tests and clang-tidy cannot be enabled for web builds.
+Output goes to `build/<preset>/`. Tests and clang-tidy cannot be enabled for web builds.
 
 Sources are collected with `GLOB_RECURSE CONFIGURE_DEPENDS`, so new `.cpp` files need no CMake edit.
 
 ## Compiler Warnings
 
 Set by `sortly_configure_warnings()` in `cmake/helpers/build_helpers.cmake`. `SORTLY_STRICT_WARNINGS=ON` (`ci` and `dist`) turns them into errors.
-
-- **GCC and Clang:** `-Wall -Wextra -Wpedantic -Wshadow -Wnon-virtual-dtor -Wold-style-cast -Wcast-align -Woverloaded-virtual -Wconversion -Wsign-conversion -Wnull-dereference -Wdouble-promotion -Wformat=2`
-- **Clang only:** `-Wno-missing-designated-field-initializers`
-- **GCC only:** `-Wmisleading-indentation -Wduplicated-cond -Wduplicated-branches -Wlogical-op -Wuseless-cast -Wno-missing-field-initializers`
-- **MSVC:** `/W4 /w14062 /w14242 /w14254 /w14263 /w14265 /w14287 /w14296 /w14311 /w14546 /w14555 /w14826 /w14928 /wd4127`, plus `/permissive-` from `sortly_configure_compiler()`
 
 Fix the cause of a warning. Do not silence it or relax these flags without approval.
 
@@ -121,17 +68,6 @@ ctest --preset windows-vs-dev-debug -R LayoutSolver
 ```
 
 `ci` test presets follow the same naming, for example `windows-vs-ci-debug`.
-
-## Continuous Integration
-
-`.github/workflows/sortly-build.yml` runs on pushes and pull requests to `main`:
-
-- Linux Debug with `linux-ci`, once with Clang 19 and clang-tidy and once with GCC.
-- Linux Release with `linux-dev`. It is not strict because GCC 13 reports false `-Wnull-dereference` warnings inside standard and third-party headers.
-- Windows Debug and Release with `windows-vs-ci`.
-- Web with `web-dist`.
-
-On `main`, the same workflow then publishes that web build to GitHub Pages, only if every job passed.
 
 ## Code Quality
 
@@ -155,20 +91,19 @@ On `main`, the same workflow then publishes that web build to GitHub Pages, only
 
 ## Common Changes
 
-- **New sorting algorithm:** it is added in the `sortrace` repository, not here: implementation, `AlgorithmType` value, registry entry and `factory.hpp` case. Then update the submodule. The algorithm list in the UI comes from `sortrace::algorithms()`.
-- **New palette color:** add the enumerator in `Palette.hpp` and the matching entry in `Palette.cpp`, in the same order. Keep `Count` last.
-- **New built-in theme:** add a JSON file to `assets/themes/`. CMake embeds it; the limit is 16,000 bytes per file.
-- **New section:** add it to `Section` and `kSections` (`Menu/Sections`), draw its content in `libs/ui/src/Panels/Sections/` and add its case to `drawSection()`. A `tool` section sits behind "More".
-- **New action or shortcut:** add the `AppCommand`, handle it in `GuiApplication` or `applyRunCommand()` (the switch in `Commands.cpp` must list every command) and add its binding in `Shortcuts.cpp`.
-- **New workspace panel:** an `IPanel` in `libs/ui/src/Panels/` and one `m_Workspace.add()` in the `Shell` constructor.
-- **New separate window:** draw inside `ui::ToolWindow`, and add the command or button that opens it.
-- **Sizes and the narrow layout:** `Layout/Metrics.hpp`.
+The table in `docs/CUSTOMIZATION.md` ("Extending the app") lists the files to edit for each kind of change. It leaves out:
+
+- **New sorting algorithm:** in `sortrace` it needs the implementation, an `AlgorithmType` value, a registry entry and a `factory.hpp` case. The algorithm list in the UI comes from `sortrace::algorithms()`.
+- **New section:** add it to `Section` and `kSections`. A `tool` section sits behind "More".
+- **New action:** the switch in `Commands.cpp` must list every command.
 
 ## Workflow & Skills
 
 Invoke a skill only when the task type calls for it.
 
-- **Complex tasks and new features:** use `brainstorming` before writing code, then `writing-plans`. Save the plan in `docs/plans/` and wait for the user's explicit approval before implementing.
+Everything you generate that is not part of the project (specs, plans, audits, demos, notes) goes in `.claude/` and is never committed. That folder is local and ignores itself: if it is missing, create it with a `.gitignore` that contains only `*`.
+
+- **Complex tasks and new features:** use `brainstorming` before writing code, then `writing-plans`. Save the spec in `.claude/specs/` and the plan in `.claude/plans/`, and wait for the user's explicit approval before implementing.
 - **Implementation:** use `test-driven-development`. Write the tests first when possible.
 - **Small fixes:** resolve minor fixes and isolated adjustments directly, without a plan.
 - **Debugging:** use `systematic-debugging` for build failures, test failures or unexpected behavior. Identify the root cause before changing code.
