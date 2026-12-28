@@ -32,6 +32,7 @@ struct UiState
     ui::Section lastSection = ui::Section::Algorithms; ///< The one a key reopens.
     std::size_t railShown   = 0;                       ///< Sections the rail has room for; the menu lists the rest.
     float       anchorY     = 0.0f;                    ///< Screen height of the rail icon of the open section.
+    bool        sidebarOpen = true;                    ///< Whether a wide window shows its side column.
     std::string notice;             ///< Shown under the header while noticeSeconds lasts.
     float       noticeSeconds = 0.0f;
 

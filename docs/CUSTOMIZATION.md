@@ -36,5 +36,6 @@ Logic lives in `libs/core`, which has no ImGui, and the interface in `libs/ui`.
 | An action and its shortcut  | `AppCommand` in `Commands.hpp`, its case in `Commands.cpp` and `GuiApplication.cpp`, and `libs/ui/src/Shortcuts.cpp` |
 | A workspace panel           | An `IPanel` in `libs/ui/src/Panels/` and one `m_Workspace.add()` in `Shell.cpp`                                      |
 | A separate window           | A function that draws inside `ui::ToolWindow`, plus the command or button that opens it                              |
+| Where each content sits     | `libs/core/include/Sortly/Layout/Distribution.hpp`                                                                   |
 | Sizes and the narrow layout | `libs/core/include/Sortly/Layout/Metrics.hpp`                                                                        |
 | A sorting algorithm         | The [sortrace](https://github.com/DMsuDev/sortrace) repository, then update the submodule                            |

@@ -125,4 +125,38 @@ TEST(LayoutSolverTest, CompactCardsPairUpWhileBothStayReadable)
     EXPECT_EQ(compactCardsPerRow(1000.0f, 4, 2.0f), 1u); // Design pixels, not screen pixels.
 }
 
+// With the side column, which the other tests leave out.
+constexpr auto kWithColumn = std::to_array<PanelSpec>({
+    { .region = Region::Top, .size = 54.0f },
+    { .region = Region::Rail, .size = 86.0f },
+    { .region = Region::Fill },
+    { .region = Region::Bottom, .size = 52.0f },
+    { .region = Region::Left, .size = 248.0f },
+});
+constexpr std::size_t kColumn = 4;
+
+TEST(LayoutSolverTest, TheSideColumnStandsBetweenTheRailAndTheCharts)
+{
+    const auto rects = solveLayout(kWithColumn, { .width = 1440.0f, .height = 900.0f }).panels;
+
+    expectRect(rects[kColumn], 110.0f, 66.0f, 248.0f, 756.0f);
+    expectRect(rects[kFill], 370.0f, 66.0f, 1058.0f, 756.0f);
+}
+
+TEST(LayoutSolverTest, WithoutTheSideColumnTheChartsTakeItsRoom)
+{
+    const auto rects = solveLayout(kWithColumn, { .width = 1440.0f, .height = 900.0f, .sidebar = false }).panels;
+
+    EXPECT_FLOAT_EQ(rects[kColumn].w, 0.0f);
+    expectRect(rects[kFill], 110.0f, 66.0f, 1318.0f, 756.0f);
+}
+
+TEST(LayoutSolverTest, ACompactWindowHasNoSideColumn)
+{
+    const auto rects = solveLayout(kWithColumn, { .width = 390.0f, .height = 700.0f }).panels;
+
+    EXPECT_FLOAT_EQ(rects[kColumn].w, 0.0f);
+    EXPECT_FLOAT_EQ(rects[kFill].x, 8.0f);
+}
+
 } // namespace

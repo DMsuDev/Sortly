@@ -48,6 +48,13 @@ LayoutResult solveLayout(std::span<const PanelSpec> panels, const LayoutInput& i
             left += rects[i].w + margin;
         }
 
+    for (std::size_t i = 0; i < panels.size() && !result.compact && input.sidebar; ++i)
+        if (panels[i].region == Region::Left)
+        {
+            rects[i] = { .x = left, .y = top + margin, .w = panels[i].size * scale, .h = height };
+            left += rects[i].w + margin;
+        }
+
     for (std::size_t i = 0; i < panels.size(); ++i)
         if (panels[i].region == Region::Fill)
             rects[i] = { .x = left, .y = top + margin, .w = std::max(input.width - left - margin, 1.0f), .h = height };

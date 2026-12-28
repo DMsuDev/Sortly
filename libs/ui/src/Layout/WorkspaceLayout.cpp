@@ -3,6 +3,7 @@
 
 #include "Sortly/Layout/WorkspaceLayout.hpp"
 
+#include "Sortly/Layout/Distribution.hpp"
 #include "Sortly/System.hpp"
 
 #include <imgui.h>
@@ -28,9 +29,12 @@ void WorkspaceLayout::draw(UiContext& ctx)
 {
     // The viewport's position is not (0, 0) once windows can leave the main one.
     const ImGuiViewport* viewport = ImGui::GetMainViewport();
-    const LayoutInput input{ .width  = viewport->Size.x,
-                             .height = viewport->Size.y,
-                             .scale  = System::getGlobalScale(), };
+    // The solver drops the column of a compact window by itself.
+    const Distribution& shown = distributionFor(false, ctx.state.sidebarOpen);
+    const LayoutInput input{ .width   = viewport->Size.x,
+                             .height  = viewport->Size.y,
+                             .scale   = System::getGlobalScale(),
+                             .sidebar = shown.sidebarAlgorithms || shown.sidebarArray, };
 
     // Twice: how tall a bottom panel has to be depends on the width it is given.
     std::vector<PanelSpec> specs  = m_Specs;

@@ -15,7 +15,8 @@ enum class Region : std::uint8_t
     Top,    ///< Full-width bar at the top.
     Rail,   ///< Strip down the left edge, under the top bars. A compact window has none.
     Fill,   ///< Whatever the others leave.
-    Bottom, ///< Bar under the Fill panel, beside the rail.
+    Bottom, ///< Bar across the foot of the window, under the rest.
+    Left,   ///< Side column between the rail and the Fill panel. A compact window has none.
 };
 
 struct Rect
@@ -38,6 +39,7 @@ struct LayoutInput
     float width  = 0.0f; ///< Window size in screen pixels.
     float height = 0.0f;
     float scale  = 1.0f; ///< Screen pixels per design pixel.
+    bool  sidebar = true; ///< False gives the room of the Left panels to the rest.
 };
 
 struct LayoutResult
