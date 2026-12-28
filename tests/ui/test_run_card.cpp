@@ -4,6 +4,7 @@
 #include "Sortly/Widgets/RunCard.hpp"
 #include "Sortly/Kit/Effects.hpp"
 #include "Sortly/SessionManager.hpp"
+#include "Sortly/Theme/Palette.hpp"
 
 #include <vigil/logging/log_system.h>
 
@@ -14,8 +15,8 @@
 #include <gtest/gtest.h>
 
 #include <algorithm>
-
 #include <cstring>
+#include <vector>
 
 using namespace Sortly;
 
@@ -57,9 +58,21 @@ protected:
         ImGui::SetNextWindowPos(ImVec2(0.0f, 0.0f));
         ImGui::SetNextWindowSize(ImVec2(600.0f, 500.0f));
         ImGui::Begin("Test");
-        ui::drawRunCard(m_Run, m_Visual, m_Chart, m_CardSize);
+        ui::drawRunCard(m_Run, m_Visual, m_Chart, m_CardSize, m_Figures);
         ImGui::End();
         ImGui::Render();
+    }
+
+    /// @return True if anything on screen has the color of a best value.
+    bool drawsSuccessColor()
+    {
+        drawnVertices();
+        const ImU32 success = ui::palette::getColorU32(ui::palette::Color::Success);
+        for (const ImDrawList* list : ImGui::GetDrawData()->CmdLists)
+            for (const ImDrawVert& vertex : list->VtxBuffer)
+                if (vertex.col == success)
+                    return true;
+        return false;
     }
 
     void moveTo(const ImVec2& position)
@@ -71,6 +84,7 @@ protected:
 
     ChartSettings m_Chart;
     const RunVisual* m_Visual = nullptr;
+    const ui::CardFigures* m_Figures = nullptr;
 
     int drawnVertices()
     {
@@ -136,13 +150,75 @@ TEST_F(RunCardTest, TheStateShowsHowFarItIs)
     EXPECT_EQ(ui::cardState(m_Run, nullptr), "Error");
 }
 
-TEST_F(RunCardTest, ACardShowsNoStatistics)
+TEST_F(RunCardTest, ACardWithoutFiguresShowsNoStatistics)
 {
     m_CardSize = ImVec2(560.0f, 400.0f); // Room to spare, where a column of figures used to go.
     drawnVertices();
 
     for (const ImGuiWindow* window : ImGui::GetCurrentContext()->Windows)
-        EXPECT_EQ(std::strstr(window->Name, "##Stats"), nullptr) << window->Name;
+        EXPECT_EQ(std::strstr(window->Name, "##Figures"), nullptr) << window->Name;
+}
+
+TEST_F(RunCardTest, ACardWithFiguresShowsThemUnderThePlot)
+{
+    const std::vector<RunStats> all(1, SortStatistics{});
+    const ui::CardFigures       figures{ .all = all };
+    m_Figures = &figures;
+    drawnVertices();
+
+    const bool shown = std::ranges::any_of(ImGui::GetCurrentContext()->Windows, [](const ImGuiWindow* window) {
+        return window->WasActive && std::strstr(window->Name, "##Figures") != nullptr;
+    });
+    EXPECT_TRUE(shown);
+}
+
+TEST_F(RunCardTest, ANarrowCardGivesItsFiguresTwoRows)
+{
+    ImGui::NewFrame(); // Measured with the fonts of a frame.
+    const float narrow = ui::cardFiguresHeight(200.0f);
+    const float wide   = ui::cardFiguresHeight(500.0f);
+    ImGui::EndFrame();
+
+    EXPECT_GT(narrow, wide);
+}
+
+TEST_F(RunCardTest, TheBestFigureOfTheComparisonIsMarked)
+{
+    const std::vector<RunStats> all{ SortStatistics{ .comparisons = 1 }, SortStatistics{ .comparisons = 2 } };
+    const ui::CardFigures       figures{ .all = all, .index = 0 };
+    m_Figures = &figures;
+
+    EXPECT_TRUE(drawsSuccessColor());
+}
+
+TEST_F(RunCardTest, FiguresOfARunThatIsNotReadyAreDrawnWithoutMarks)
+{
+    const std::vector<RunStats> all(2, std::nullopt);
+    const ui::CardFigures       figures{ .all = all, .index = 1 };
+    m_Figures = &figures;
+
+    EXPECT_FALSE(drawsSuccessColor());
+}
+
+TEST_F(RunCardTest, NoFigureIsMarkedWhileAnotherRunIsStillMissing)
+{
+    const std::vector<RunStats> all{ SortStatistics{ .comparisons = 1 }, std::nullopt };
+    const ui::CardFigures       figures{ .all = all, .index = 0 };
+    m_Figures = &figures;
+
+    EXPECT_FALSE(drawsSuccessColor());
+}
+
+TEST_F(RunCardTest, ACardTooShortForItsFiguresLeavesTheRoomToThePlot)
+{
+    const std::vector<RunStats> all(1, SortStatistics{});
+    const ui::CardFigures       figures{ .all = all };
+    m_Figures  = &figures;
+    m_CardSize = ImVec2(300.0f, 120.0f); // A phone held sideways.
+    drawnVertices();
+
+    for (const ImGuiWindow* window : ImGui::GetCurrentContext()->Windows)
+        EXPECT_EQ(std::strstr(window->Name, "##Figures"), nullptr) << window->Name;
 }
 
 TEST_F(RunCardTest, FilledLinesCoverTheAreaUnderTheLine)

@@ -250,10 +250,7 @@ void results(UiContext& ctx)
         return;
     }
 
-    std::vector<RunStats> stats;
-    stats.reserve(runs.size());
-    for (const Run& run : runs)
-        stats.push_back(run.ready() ? RunStats(run.session->getStatistics()) : std::nullopt);
+    const std::vector<RunStats> stats = runStats(runs);
 
     drawWinner(runs, stats);
     drawNames(runs);

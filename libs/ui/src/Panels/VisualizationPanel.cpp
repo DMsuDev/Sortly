@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 #include "VisualizationPanel.hpp"
+#include "Sortly/Layout/Distribution.hpp"
 #include "Sortly/Layout/LayoutSolver.hpp"
 #include "Sortly/Layout/Metrics.hpp"
 #include "Sortly/Scaling.hpp"
@@ -147,14 +148,20 @@ constexpr float kPlotAspect        = 1.7f;
 constexpr float kCompactCardHeight = 240.0f; // Of every card of a compact window that shows several.
 constexpr float kMinCardHeight     = 220.0f; // Smallest otherwise: below this the plot is clipped.
 
-float layoutScore(const RowLayout& rows, const ImVec2& area, float gapX, float gapY)
+/// @return What the statistics add to a card of this width, or 0 where the cards show none.
+[[nodiscard]] float figuresHeight(float cardWidth, bool figures)
+{
+    return figures ? ui::cardFiguresHeight(cardWidth) : 0.0f;
+}
+
+float layoutScore(const RowLayout& rows, const ImVec2& area, float gapX, float gapY, bool figures)
 {
     const float cardH = (area.y - gapY * static_cast<float>(rows.size() - 1)) / static_cast<float>(rows.size());
     float worst = 0.0f;
-    const ImVec2 chrome = ui::cardChrome();
     for (const std::size_t columns : rows)
     {
         const float cardW = (area.x - gapX * static_cast<float>(columns - 1)) / static_cast<float>(columns);
+        const ImVec2 chrome = ui::cardChrome(figuresHeight(cardW, figures));
         const float plotW = cardW - chrome.x;
         const float plotH = cardH - chrome.y;
         if (plotW < ui::scaled(100.0f) || plotH < ui::scaled(70.0f))
@@ -164,7 +171,7 @@ float layoutScore(const RowLayout& rows, const ImVec2& area, float gapX, float g
     return worst;
 }
 
-RowLayout chooseRows(std::size_t count, const ImVec2& area, const ImVec2& gap, bool compact)
+RowLayout chooseRows(std::size_t count, const ImVec2& area, const ImVec2& gap, bool compact, bool figures)
 {
     if (compact || !ui::layout::cardsFitInPairs(area.x, ui::scaled(1.0f)))
     {
@@ -179,7 +186,7 @@ RowLayout chooseRows(std::size_t count, const ImVec2& area, const ImVec2& gap, b
     float bestScore = 0.0f;
     for (const RowLayout& layout : candidateLayouts(count))
     {
-        const float score = layoutScore(layout, area, gap.x, gap.y);
+        const float score = layoutScore(layout, area, gap.x, gap.y, figures);
         if (!best || score < bestScore)
         {
             best      = &layout;
@@ -190,11 +197,13 @@ RowLayout chooseRows(std::size_t count, const ImVec2& area, const ImVec2& gap, b
 }
 
 void drawGrid(const RunController& run, const RunVisuals& visuals, const ChartSettings& chart,
-              const ImVec2& area, bool compact)
+              const ImVec2& area, bool compact, bool figures)
 {
     const auto runs = run.runs();
     const ImVec2 gap(ui::scaled(ui::layout::kCardGap), ImGui::GetStyle().ItemSpacing.y);
-    const RowLayout rows = chooseRows(runs.size(), area, gap, compact);
+    const RowLayout rows = chooseRows(runs.size(), area, gap, compact, figures);
+    // Once for all the cards: each one marks its values against the others.
+    const std::vector<RunStats> stats = figures ? runStats(runs) : std::vector<RunStats>{};
 
     // Cards that would be clipped keep a readable height, and the caller scrolls them.
     const auto  rowCount = static_cast<float>(rows.size());
@@ -207,14 +216,17 @@ void drawGrid(const RunController& run, const RunVisuals& visuals, const ChartSe
         const float cardW = (area.x - gap.x * static_cast<float>(columns - 1)) / static_cast<float>(columns);
         // Compact, one card takes all the room and several share one height, never taller than the
         // room. Otherwise never taller than a landscape plot needs, even with room to spare.
-        const float shared = runs.size() == 1 ? area.y : std::min(ui::scaled(kCompactCardHeight), area.y);
-        const float cardH  = compact ? shared : std::min(cellH, ui::maxUsefulCardHeight(cardW));
+        const float below  = figuresHeight(cardW, figures);
+        const float shared = runs.size() == 1 ? area.y : std::min(ui::scaled(kCompactCardHeight) + below, area.y);
+        const float cardH  = compact ? shared : std::min(cellH, ui::maxUsefulCardHeight(cardW, below));
 
         for (std::size_t column = 0; column < columns && slot < runs.size(); ++column, ++slot)
         {
             if (column > 0)
                 ImGui::SameLine(0.0f, gap.x);
-            ui::drawRunCard(runs[slot], visuals.visualFor(runs[slot]), chart, ImVec2(cardW, cardH));
+            const ui::CardFigures card{ .all = stats, .index = slot };
+            ui::drawRunCard(runs[slot], visuals.visualFor(runs[slot]), chart, ImVec2(cardW, cardH),
+                            figures ? &card : nullptr);
         }
     }
 }
@@ -249,7 +261,8 @@ void VisualizationPanel::draw(UiContext& ctx)
         ui::centeredText(ICON_INFO "  Choose the algorithms to compare in Algorithms.",
                          palette::getColor(palette::Color::Muted));
     else
-        drawGrid(ctx.run, ctx.visuals, ctx.settings.chart, ImVec2(ImGui::GetContentRegionAvail().x, gridH), ctx.compact);
+        drawGrid(ctx.run, ctx.visuals, ctx.settings.chart, ImVec2(ImGui::GetContentRegionAvail().x, gridH), ctx.compact,
+                 ui::layout::distributionFor(ctx.compact, ctx.state.sidebarOpen).cardFigures);
     ImGui::EndChild();
 
     const bool scale = showsScale(ctx.settings, width);

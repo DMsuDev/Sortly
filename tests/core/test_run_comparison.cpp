@@ -5,6 +5,7 @@
 #include "Sortly/Model/Metric.hpp"
 
 #include <gtest/gtest.h>
+#include <array>
 #include <string_view>
 #include <vector>
 
@@ -69,4 +70,12 @@ TEST(MetricTest, ADurationNamesItsUnitInTheLabel)
             EXPECT_NE(std::string_view(metricLabel(metric)).find(unit), std::string_view::npos) << metricLabel(metric);
         }
     }
+}
+
+TEST(RunComparisonTest, ARunThatIsNotReadyHasNoStatistics)
+{
+    const std::array<Sortly::Run, 1> runs{};
+
+    ASSERT_EQ(runStats(runs).size(), 1u);
+    EXPECT_FALSE(runStats(runs)[0].has_value());
 }

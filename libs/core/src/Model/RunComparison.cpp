@@ -8,6 +8,15 @@
 
 namespace Sortly {
 
+std::vector<RunStats> runStats(std::span<const Run> runs)
+{
+    std::vector<RunStats> stats;
+    stats.reserve(runs.size());
+    for (const Run& run : runs)
+        stats.push_back(run.ready() ? RunStats(run.session->getStatistics()) : std::nullopt);
+    return stats;
+}
+
 std::optional<double> bestValue(std::span<const RunStats> runs, Metric metric)
 {
     std::optional<double> best;

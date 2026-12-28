@@ -17,6 +17,7 @@ inline constexpr float kPanelGap      = 14.0f; ///< Between the charts and the p
 inline constexpr float kContentMargin = 12.0f; ///< Between the window edges, the rail and the panels.
 inline constexpr float kCardGap       = 12.0f; ///< Between run cards in a row.
 inline constexpr float kCardMinWidth  = 165.0f; ///< Narrower than this, the title of a card does not fit.
+inline constexpr float kFigureMinWidth = 56.0f; ///< Room for one statistic of a card.
 
 // A window this narrow or short is compact: no rail, and a menu in the top bar instead.
 inline constexpr float kCompactMaxWidth     = 900.0f; ///< Compact at this width or less: phones and upright tablets.

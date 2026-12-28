@@ -28,6 +28,7 @@ namespace Sortly
     struct MetricInfo
     {
         const char* label;      // "Comparisons"
+        const char* shortLabel; // "Comps", for where a card has a narrow column
         const char* winLabel;   // Wording when an algorithm wins it: "Fewest comparisons"
         const char* unit;       // "ms" for durations; nullptr for plain counts
         double (*value)(const SortStatistics&);

@@ -61,4 +61,8 @@ struct LayoutResult
 /// @param width Room for the cards, in screen pixels.
 [[nodiscard]] std::size_t compactCardsPerRow(float width, std::size_t count, float scale);
 
+/// @brief Columns of the statistics of a card: one row of five, or two rows where it is too narrow.
+/// @param width Room for them, in screen pixels.
+[[nodiscard]] std::size_t figureColumns(float width, float scale);
+
 } // namespace Sortly::ui::layout

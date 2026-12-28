@@ -160,3 +160,11 @@ TEST(LayoutSolverTest, ACompactWindowHasNoSideColumn)
 }
 
 } // namespace
+
+TEST(LayoutSolverTest, FiguresWrapWhereACardIsTooNarrowForARow)
+{
+    EXPECT_EQ(figureColumns(280.0f, 1.0f), 5u);
+    EXPECT_EQ(figureColumns(279.0f, 1.0f), 3u);
+    EXPECT_EQ(figureColumns(559.0f, 2.0f), 3u);
+    EXPECT_EQ(figureColumns(560.0f, 2.0f), 5u);
+}

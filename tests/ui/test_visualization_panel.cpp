@@ -6,6 +6,7 @@
 #include "Sortly/Theme/Palette.hpp"
 #include "Sortly/Theme/UiTheme.hpp"
 #include "Sortly/Widgets/ArrayPlot.hpp"
+#include "Sortly/Widgets/RunCard.hpp"
 
 #include <imgui.h>
 #include <imgui_internal.h>
@@ -133,7 +134,9 @@ protected:
 
         std::vector<float> heights;
         for (const ImGuiWindow* window : ImGui::GetCurrentContext()->Windows)
-            if (window->WasActive && std::strstr(window->Name, "/Card_") != nullptr)
+            // The figures of a card are a child of it, so their name has its own in front.
+            if (window->WasActive && std::strstr(window->Name, "/Card_") != nullptr &&
+                std::strstr(window->Name, "##Figures") == nullptr)
                 heights.push_back(window->Size.y);
         return heights;
     }
@@ -183,8 +186,11 @@ TEST_F(VisualizationPanelTest, OnAPhoneOneCardFillsTheRoomAndMoreKeepTheirHeight
 
     const std::vector<float> three = compactCardHeights();
     ASSERT_EQ(three.size(), 3u);
+    ImGui::NewFrame(); // Measured with the fonts of a frame.
+    const float figures = ui::cardFiguresHeight(390.0f);
+    ImGui::EndFrame();
     for (const float height : three)
-        EXPECT_FLOAT_EQ(height, 240.0f);
+        EXPECT_FLOAT_EQ(height, 240.0f + figures); // The figures come on top of the plot.
 }
 
 TEST_F(VisualizationPanelTest, ALandscapePhoneShowsAWholeCard)

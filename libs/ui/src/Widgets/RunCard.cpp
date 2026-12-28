@@ -4,6 +4,7 @@
 #include "Sortly/Widgets/RunCard.hpp"
 #include "Sortly/Widgets/ArrayPlot.hpp"
 #include "Sortly/Kit/Effects.hpp"
+#include "Sortly/Layout/LayoutSolver.hpp"
 #include "Sortly/Layout/Metrics.hpp"
 #include "Sortly/Kit/UiKit.hpp"
 
@@ -12,6 +13,8 @@
 
 #include "Sortly/Scaling.hpp"
 #include "Sortly/SortTypes.hpp"
+
+#include "../Panels/Sections/Sections.hpp"
 
 #include <imgui.h>
 
@@ -36,6 +39,10 @@ constexpr double kGappedBarWidth   = 0.78; // Relative to the slot of each bar.
 constexpr float kTitleMark         = 10.0f; // Square before the title, and the state when it is a dot.
 constexpr float kTitleGap          = 8.0f;  // Between the square and the title.
 constexpr float kHaloSpread        = 22.0f;
+constexpr float kFigureRowGap      = 4.0f;
+constexpr float kFigureInset       = 4.0f; // Room for the mark around a best value.
+constexpr float kFigureRounding    = 5.0f;
+constexpr float kFigureMarkTint    = 0.16f;
 
 struct StateTag
 {
@@ -158,9 +165,102 @@ void drawHeader(const Run& run, const RunVisual* visual, const ImVec4& color)
         drawStateDot(state, titleHeight);
 }
 
-void drawBody(const Run& run, const RunVisual* visual, const ChartSettings& chart, const ImVec4& color)
+/// Height of a row of statistics: a name over a value.
+[[nodiscard]] float figureRowHeight()
 {
-    const ImVec2 avail = ImGui::GetContentRegionAvail();
+    float name = 0.0f;
+    {
+        const ScopedFont font(fonts::Label);
+        name = ImGui::GetTextLineHeight();
+    }
+    return name + ImGui::GetTextLineHeight();
+}
+
+[[nodiscard]] std::size_t figureRows(float width)
+{
+    const std::size_t columns = layout::figureColumns(width, scaled(1.0f));
+    return (kMetrics.size() + columns - 1) / columns;
+}
+
+// Text at @p at that never runs into the next cell.
+void figureText(const ImVec2& at, float width, const ImVec4& color, const char* text)
+{
+    ImGui::PushClipRect(at, ImVec2(at.x + width, at.y + ImGui::GetTextLineHeight()), true);
+    ImGui::SetCursorScreenPos(at);
+    ImGui::TextColored(color, "%s", text);
+    ImGui::PopClipRect();
+}
+
+// One statistic: its name and, under it, its value; marked if no other run does better.
+void drawFigure(const CardFigures& figures, Metric metric, const ImVec2& at, float width)
+{
+    const float inset = scaled(kFigureInset);
+    const float space = width - inset;
+    float       y     = at.y;
+    {
+        const ScopedFont font(fonts::Label);
+        figureText(ImVec2(at.x + inset, y), space, palette::getColor(palette::Color::Muted),
+                   metricInfo(metric).shortLabel);
+        y += ImGui::GetTextLineHeight();
+    }
+
+    const ImVec2 position(at.x + inset, y);
+    const RunStats stats = figures.index < figures.all.size() ? figures.all[figures.index] : std::nullopt;
+    if (!stats)
+    {
+        figureText(position, space, palette::getColor(palette::Color::TextDim), "-");
+        return;
+    }
+
+    // Alone, a value is not better than anything, and a comparison with a run missing is not one yet.
+    const bool        compared = figures.all.size() > 1 &&
+                                 std::ranges::all_of(figures.all, [](const RunStats& run) { return run.has_value(); });
+    const bool        best     = compared && isBest(figures.all, figures.index, metric);
+    const std::string text = fittedMetric(*stats, metric, space);
+    if (best) // A shape as well as a color.
+    {
+        const float length = std::min(ImGui::CalcTextSize(text.c_str()).x, space);
+        ImGui::GetWindowDrawList()->AddRectFilled(
+            ImVec2(at.x, y), ImVec2(position.x + length + inset, y + ImGui::GetTextLineHeight()),
+            toU32(palette::withAlpha(palette::getColor(palette::Color::Success), kFigureMarkTint)),
+            scaled(kFigureRounding));
+    }
+    figureText(position, space, palette::getColor(best ? palette::Color::Success : palette::Color::TextBright),
+               text.c_str());
+    const std::string full = formatMetric(*stats, metric, false);
+    if (text != full && ImGui::IsItemHovered())
+        setTooltip("%s", full.c_str());
+}
+
+// The statistics of the run, at the foot of its card.
+void drawFigures(const CardFigures& figures, float height)
+{
+    ImGui::BeginChild("##Figures", ImVec2(0.0f, height), ImGuiChildFlags_None,
+                      ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse);
+
+    const ImVec2      origin  = ImGui::GetCursorScreenPos();
+    const float       width   = ImGui::GetContentRegionAvail().x;
+    const std::size_t columns = layout::figureColumns(width, scaled(1.0f));
+    const float       cell    = width / static_cast<float>(columns);
+    const float       step    = figureRowHeight() + scaled(kFigureRowGap);
+
+    for (std::size_t i = 0; i < kMetrics.size(); ++i)
+    {
+        const std::size_t row = i / columns;
+        const ImVec2      at(origin.x + cell * static_cast<float>(i % columns),
+                             origin.y + step * static_cast<float>(row));
+        ImGui::PushID(static_cast<int>(i));
+        drawFigure(figures, kMetrics[i], at, cell);
+        ImGui::PopID();
+    }
+    ImGui::EndChild();
+}
+
+/// @param below Height to leave under the plot.
+void drawBody(const Run& run, const RunVisual* visual, const ChartSettings& chart, const ImVec4& color, float below)
+{
+    ImVec2 avail = ImGui::GetContentRegionAvail();
+    avail.y -= below;
     const ImVec2 plot(std::max(scaled(kMinPlotWidth), avail.x), std::max(scaled(kMinPlotHeight), avail.y));
 
     const ArrayPlotState plotState{
@@ -196,7 +296,8 @@ std::string cardState(const Run& run, const RunVisual* visual)
     return stateOf(run, visual).label;
 }
 
-void drawRunCard(const Run& run, const RunVisual* visual, const ChartSettings& chart, const ImVec2& size)
+void drawRunCard(const Run& run, const RunVisual* visual, const ChartSettings& chart, const ImVec2& size,
+                 const CardFigures* figures)
 {
     const ImVec4 color = palette::getSlotColor(run.color);
 
@@ -214,24 +315,44 @@ void drawRunCard(const Run& run, const RunVisual* visual, const ChartSettings& c
         drawHeader(run, visual, color);
         ImGui::Spacing();
 
+        // A card too short for both keeps its plot.
+        float below = figures ? cardFiguresHeight(size.x) : 0.0f;
+        if (ImGui::GetContentRegionAvail().y - below < scaled(kMinPlotHeight))
+            below = 0.0f;
+
         if (run.error != RunError::None)
             drawError(runErrorText(run.error));
         else if (run.session)
-            drawBody(run, visual, chart, color);
+            drawBody(run, visual, chart, color, below);
+
+        if (below > 0.0f) // At the foot, whatever is above them.
+        {
+            const float height = below - ImGui::GetStyle().ItemSpacing.y;
+            ImGui::SetCursorPosY(ImGui::GetWindowHeight() - scaled(kCardPaddingY) - height);
+            drawFigures(*figures, height);
+        }
 
         ImGui::EndChild();
     }
     ImGui::PopID();
 }
 
-ImVec2 cardChrome()
+float cardFiguresHeight(float cardWidth)
 {
-    return scaled(2.0f * kCardPaddingX, 2.0f * kCardPaddingY + kHeaderHeight);
+    const auto rows = static_cast<float>(figureRows(cardWidth - scaled(2.0f * kCardPaddingX)));
+    return ImGui::GetStyle().ItemSpacing.y + rows * figureRowHeight() + (rows - 1.0f) * scaled(kFigureRowGap);
 }
 
-float maxUsefulCardHeight(float cardWidth)
+ImVec2 cardChrome(float figuresHeight)
 {
-    const ImVec2 chrome = cardChrome();
+    ImVec2 chrome = scaled(2.0f * kCardPaddingX, 2.0f * kCardPaddingY + kHeaderHeight);
+    chrome.y += figuresHeight;
+    return chrome;
+}
+
+float maxUsefulCardHeight(float cardWidth, float figuresHeight)
+{
+    const ImVec2 chrome = cardChrome(figuresHeight);
     return (cardWidth - chrome.x) / kMinPlotAspect + chrome.y;
 }
 

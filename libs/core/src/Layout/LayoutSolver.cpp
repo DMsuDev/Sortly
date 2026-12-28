@@ -73,4 +73,10 @@ std::size_t compactCardsPerRow(float width, std::size_t count, float scale)
     return count > 1 && width >= pair ? 2 : 1;
 }
 
+std::size_t figureColumns(float width, float scale)
+{
+    constexpr std::size_t kRow = 5; // One per metric.
+    return width >= static_cast<float>(kRow) * kFigureMinWidth * scale ? kRow : 3;
+}
+
 } // namespace Sortly::ui::layout

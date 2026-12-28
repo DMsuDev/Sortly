@@ -4,6 +4,7 @@
 #pragma once
 
 #include "Sortly/Model/Metric.hpp"
+#include "Sortly/Model/Run.hpp"
 
 #include <optional>
 #include <span>
@@ -20,6 +21,9 @@ struct MetricWinner
     std::vector<Metric> wins;        // The metrics where it reached the best value.
     bool                tie = false; // Another run is best in as many metrics.
 };
+
+/// @brief The statistics of each run, in order: nullopt for one that is not ready.
+[[nodiscard]] std::vector<RunStats> runStats(std::span<const Run> runs);
 
 /// @brief Lowest value of a metric among the runs that have statistics.
 [[nodiscard]] std::optional<double> bestValue(std::span<const RunStats> runs, Metric metric);
