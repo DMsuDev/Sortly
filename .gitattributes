@@ -166,3 +166,4 @@ Thumbs.db export-ignore
 # Prevents spurious conflicts when CMake or Git regenerates these.
 # ===================================================================
 CMakePresets.json merge=ours
+graphify-out/graph.json merge=graphify
