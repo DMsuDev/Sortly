@@ -9,6 +9,7 @@
 #include "Sortly/Kit/Effects.hpp"
 #include "Sortly/Kit/Motion.hpp"
 #include "Sortly/Kit/Scoped.hpp"
+#include "Sortly/Layout/Distribution.hpp"
 #include "Sortly/Menu/Sections.hpp"
 #include "Sortly/Scaling.hpp"
 #include "Sortly/Theme/Palette.hpp"
@@ -81,7 +82,7 @@ void railButton(UiState& state, const ui::SectionInfo& info, const ImVec2& at, c
 void RailPanel::draw(UiContext& ctx)
 {
     // The rail offers what changes the charts; the tools wait behind "More", at its foot.
-    const auto all   = ui::sections();
+    const auto all   = ui::sections(ui::layout::distributionFor(ctx.compact, ctx.state.sidebarOpen));
     const auto views = static_cast<std::size_t>(std::count_if(all.begin(), all.end(),
                                                               [](const ui::SectionInfo& info) { return !info.tool; }));
     ctx.state.railShown = ui::fitRail(ctx.height / ui::scaled(1.0f), views);

@@ -27,7 +27,7 @@ enum class AppCommand
     ShowBars,
     ShowLines,
     ShowHeatmap,
-    TogglePanel,        ///< Open or close the last section of the floating window.
+    TogglePanel,        ///< Show or hide the side column; in a narrow window, the last section.
     ClosePanel,
     ToggleConsole,
     ApplyTheme,         ///< Command::arg is the theme name.

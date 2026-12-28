@@ -24,7 +24,7 @@ constexpr auto kKeyBindings = std::to_array<KeyBinding>({
     { .chord = ImGuiKey_F11, .command = AppCommand::ToggleFullscreen, .label = "F11",
       .action = "Toggle fullscreen", },
     { .chord = ImGuiKey_Z, .command = AppCommand::TogglePanel, .label = "Z",
-      .action = "Open or close the last section", },
+      .action = "Show or hide the side column, or the last section when narrow", },
     { .chord = ImGuiKey_Escape, .command = AppCommand::ClosePanel, .label = "Esc",
       .action = "Close the floating window", },
     { .chord = ImGuiMod_Ctrl | ImGuiKey_GraveAccent, .command = AppCommand::ToggleConsole, .label = "Ctrl+`",

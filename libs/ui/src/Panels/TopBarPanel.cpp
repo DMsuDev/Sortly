@@ -84,6 +84,17 @@ void drawLogoButton(UiState& state, float size)
     return ImGui::CalcTextSize(text).x + ui::scaled(kNamePadX) * 2.0f;
 }
 
+void drawColumnButton(UiState& state, const ImVec2& size)
+{
+    const auto kind = state.sidebarOpen ? ui::ButtonKind::Tinted : ui::ButtonKind::Secondary;
+    if (ui::iconButton("##Column", size, kind))
+        state.post(AppCommand::TogglePanel); // Applied before the next layout, like the key.
+    ui::drawCenteredIcon(ICON_LIST, ImGui::GetItemRectMin(), ImGui::GetItemRectMax(),
+                         ImGui::GetColorU32(ImGuiCol_Text), ui::fonts::Body);
+    if (ImGui::IsItemHovered(ImGuiHoveredFlags_ForTooltip))
+        ui::setTooltip("Show or hide the side column (%s)", ui::shortcutLabel(AppCommand::TogglePanel));
+}
+
 void drawFullscreenButton(UiState& state, const char* text, const ImVec2& size)
 {
     if (barButton("##Fullscreen", text, size))
@@ -182,6 +193,14 @@ void TopBarPanel::draw(UiContext& ctx)
         at(right, side);
         if (barButton("##Menu", ICON_MENU, ImVec2(side, side)))
             ctx.state.toggleSection(ui::Section::Menu);
+        right -= gap;
+    }
+
+    if (!ctx.compact) // A compact window has no column to show.
+    {
+        right -= side;
+        at(right, side);
+        drawColumnButton(ctx.state, ImVec2(side, side));
         right -= gap;
     }
 

@@ -5,6 +5,7 @@
 
 #include "Sortly/Kit/Buttons.hpp"
 #include "Sortly/Kit/Scoped.hpp"
+#include "Sortly/Layout/Distribution.hpp"
 #include "Sortly/Scaling.hpp"
 
 #include <imgui.h>
@@ -24,7 +25,7 @@ constexpr float kTextX     = 38.0f;
 
 void menu(UiContext& ctx)
 {
-    const auto all = ui::sections();
+    const auto all = ui::sections(ui::layout::distributionFor(ctx.compact, ctx.state.sidebarOpen));
     // The rail already offers the first ones; a compact window has no rail.
     const std::size_t first  = ctx.compact ? 0 : std::min(ctx.state.railShown, all.size());
     const float       height = std::max(ui::scaled(kRowHeight), ui::controlHeight(ctx.compact));

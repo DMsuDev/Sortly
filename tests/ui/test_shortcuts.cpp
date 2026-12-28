@@ -100,8 +100,18 @@ TEST_F(ShortcutsTest, EscapeClosesTheOpenSection)
     EXPECT_EQ(m_State.section, ui::Section::None);
 }
 
-TEST_F(ShortcutsTest, ZReopensTheLastSection)
+TEST_F(ShortcutsTest, ZShowsAndHidesTheSideColumn)
 {
+    EXPECT_TRUE(m_State.applyPanelCommand(AppCommand::TogglePanel));
+    EXPECT_FALSE(m_State.sidebarOpen);
+    EXPECT_TRUE(m_State.applyPanelCommand(AppCommand::TogglePanel));
+    EXPECT_TRUE(m_State.sidebarOpen);
+    EXPECT_EQ(m_State.section, ui::Section::None);
+}
+
+TEST_F(ShortcutsTest, ZReopensTheLastSectionOfANarrowWindow)
+{
+    m_State.compact = true;
     m_State.toggleSection(ui::Section::Appearance);
     m_State.closeSection();
 

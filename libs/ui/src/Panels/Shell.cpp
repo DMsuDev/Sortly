@@ -6,9 +6,11 @@
 #include "DockPanel.hpp"
 #include "RailPanel.hpp"
 #include "Sections/Sections.hpp"
+#include "SidebarPanel.hpp"
 #include "VisualizationPanel.hpp"
 
 #include "Sortly/Kit/Effects.hpp"
+#include "Sortly/Layout/Distribution.hpp"
 #include "Sortly/Layout/Metrics.hpp"
 #include "Sortly/Scaling.hpp"
 #include "Sortly/Theme/Palette.hpp"
@@ -44,6 +46,8 @@ Shell::Shell(std::unique_ptr<IPanel> topBar)
     using ui::layout::Region;
     m_Workspace.add(std::move(topBar), { .region = Region::Top, .size = ui::layout::kTopBarHeight });
     m_Workspace.add(std::make_unique<RailPanel>(), { .region = Region::Rail, .size = ui::layout::kRailWidth });
+    m_Workspace.add(std::make_unique<SidebarPanel>(),
+                    { .region = Region::Left, .size = ui::layout::kSidebarWidth });
     m_Workspace.add(std::make_unique<VisualizationPanel>(), { .region = Region::Fill });
 
     auto dock = std::make_unique<DockPanel>();
@@ -82,6 +86,7 @@ void Shell::drawWorkspace(UiContext& ctx)
     drawBackground(viewport->Pos, viewport->Size);
 
     m_Workspace.draw(ctx);
+    ctx.state.compact = ctx.compact; // Commands run before the next layout.
 
     ImGui::End();
 }
@@ -93,6 +98,10 @@ void Shell::drawFloating(UiContext& ctx)
 
     // Speed and size need no window of their own once they fit in the playback bar.
     if (ctx.state.section == ui::Section::Playback && m_Dock->mode() == ui::layout::DockMode::Full)
+        ctx.state.closeSection();
+    // Nor do the algorithms while the column lists them.
+    if (ctx.state.section == ui::Section::Algorithms &&
+        ui::layout::distributionFor(ctx.compact, ctx.state.sidebarOpen).sidebarAlgorithms)
         ctx.state.closeSection();
 
     const ui::Section open     = ctx.state.section;

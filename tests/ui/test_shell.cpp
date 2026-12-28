@@ -147,7 +147,7 @@ TEST_F(ShellTest, TheRailOpensAndClosesASection)
     const float y = rail->Pos.y + 34.0f; // Its first button.
 
     click(x, y);
-    EXPECT_EQ(m_State.section, ui::Section::Algorithms);
+    EXPECT_EQ(m_State.section, ui::Section::Results);
 
     click(x, y);
     EXPECT_EQ(m_State.section, ui::Section::None);
@@ -162,7 +162,7 @@ TEST_F(ShellTest, MoreAtTheFootOfTheRailListsTheTools)
     click(rail->Pos.x + rail->Size.x * 0.5f, rail->Pos.y + rail->Size.y - 36.0f);
 
     EXPECT_EQ(m_State.section, ui::Section::Menu);
-    EXPECT_EQ(m_State.railShown, 3u); // Algorithms, results and appearance.
+    EXPECT_EQ(m_State.railShown, 2u); // Results and appearance: the column lists the algorithms.
 }
 
 TEST_F(ShellTest, TheRailFloatsInTheMiddleOfItsColumn)
@@ -175,13 +175,13 @@ TEST_F(ShellTest, TheRailFloatsInTheMiddleOfItsColumn)
 
     const float top    = ui::layout::kTopBarHeight + ui::layout::kContentMargin;
     const float bottom = dock->Pos.y - ui::layout::kPanelGap;
-    EXPECT_FLOAT_EQ(rail->Size.y, ui::railHeight(3));
+    EXPECT_FLOAT_EQ(rail->Size.y, ui::railHeight(2));
     EXPECT_NEAR(rail->Pos.y + rail->Size.y * 0.5f, (top + bottom) * 0.5f, 1.0f);
 }
 
 TEST_F(ShellTest, AWindowKeepsApartFromTheRail)
 {
-    open(ui::Section::Algorithms);
+    open(ui::Section::Appearance);
     const ImGuiWindow* rail = child("##Rail");
     ASSERT_NE(rail, nullptr);
     ASSERT_NE(window("##Sections"), nullptr);
@@ -191,7 +191,7 @@ TEST_F(ShellTest, AWindowKeepsApartFromTheRail)
 
 TEST_F(ShellTest, PressingTheCardsClosesIt)
 {
-    open(ui::Section::Algorithms);
+    open(ui::Section::Results);
     ASSERT_NE(window("##Sections"), nullptr);
 
     click(900.0f, 300.0f);
@@ -203,7 +203,9 @@ TEST_F(ShellTest, ReleasingADragOverTheCardsKeepsTheWindowOpen)
 {
     open(ui::Section::Results);
 
-    mouse(100.0f, 100.0f); // Inside the window.
+    const ImGuiWindow* page = window("##Sections");
+    ASSERT_NE(page, nullptr);
+    mouse(page->Pos.x + 20.0f, page->Pos.y + 20.0f); // Inside the window.
     button(true);
     mouse(900.0f, 300.0f);
     button(false);
@@ -213,13 +215,13 @@ TEST_F(ShellTest, ReleasingADragOverTheCardsKeepsTheWindowOpen)
 
 TEST_F(ShellTest, UsingThePlaybackBarKeepsItOpen)
 {
-    open(ui::Section::Algorithms);
+    open(ui::Section::Results);
     const ImGuiWindow* dock = child("##Dock");
     ASSERT_NE(dock, nullptr);
 
     click(dock->Pos.x + dock->Size.x * 0.4f, dock->Pos.y + dock->Size.y * 0.5f);
 
-    EXPECT_EQ(m_State.section, ui::Section::Algorithms);
+    EXPECT_EQ(m_State.section, ui::Section::Results);
 }
 
 TEST_F(ShellTest, ChoosingFromADropdownKeepsTheWindowOpen)
@@ -260,6 +262,80 @@ TEST_F(ShellTest, ResizingKeepsTheSectionOpen)
     EXPECT_EQ(m_State.section, ui::Section::Results);
     ASSERT_NE(window("##Sections"), nullptr);
     EXPECT_FLOAT_EQ(window("##Sections")->Size.x, 390.0f); // Now a sheet across the window.
+}
+
+TEST_F(ShellTest, TheSideColumnStandsBetweenTheRailAndTheCards)
+{
+    frames();
+    const ImGuiWindow* rail   = child("##Rail");
+    const ImGuiWindow* column = child("##Sidebar");
+    ASSERT_NE(rail, nullptr);
+    ASSERT_NE(column, nullptr);
+
+    EXPECT_FLOAT_EQ(column->Size.x, ui::layout::kSidebarWidth);
+    EXPECT_GT(column->Pos.x, rail->Pos.x + rail->Size.x);
+    EXPECT_EQ(m_State.railShown, 2u);
+}
+
+TEST_F(ShellTest, TheShadeOfTheColumnShowsThroughItsParts)
+{
+    ImGui::GetStyle().Colors[ImGuiCol_ChildBg] = ImVec4(1.0f, 0.0f, 0.0f, 1.0f); // Easy to tell apart.
+    frames();
+
+    int parts = 0;
+    for (const ImGuiWindow* found : ImGui::GetCurrentContext()->Windows)
+    {
+        if (!found->WasActive || std::strstr(found->Name, "##Sidebar") == nullptr)
+            continue;
+        ++parts;
+        for (const ImDrawVert& vertex : found->DrawList->VtxBuffer)
+            ASSERT_NE(vertex.col, IM_COL32(255, 0, 0, 255)) << found->Name;
+    }
+    EXPECT_GE(parts, 3); // The column, the list and the array settings.
+}
+
+TEST_F(ShellTest, ClosingTheColumnGivesAlgorithmsBackToTheRail)
+{
+    m_State.sidebarOpen = false;
+    frames();
+
+    EXPECT_EQ(child("##Sidebar"), nullptr);
+    EXPECT_EQ(m_State.railShown, 3u);
+}
+
+TEST_F(ShellTest, ANarrowWindowHasNoColumn)
+{
+    ImGui::GetIO().DisplaySize = ImVec2(390.0f, 700.0f);
+    frames();
+
+    EXPECT_EQ(child("##Sidebar"), nullptr);
+    EXPECT_TRUE(m_State.compact);
+}
+
+TEST_F(ShellTest, AnAlgorithmsWindowClosesWhenTheColumnShows)
+{
+    ImGui::GetIO().DisplaySize = ImVec2(390.0f, 700.0f);
+    open(ui::Section::Algorithms);
+    ASSERT_EQ(m_State.section, ui::Section::Algorithms);
+
+    ImGui::GetIO().DisplaySize = ImVec2(1280.0f, 720.0f);
+    frames();
+
+    EXPECT_EQ(m_State.section, ui::Section::None);
+}
+
+TEST_F(ShellTest, AShortWindowKeepsNewArrayInView)
+{
+    ImGui::GetIO().DisplaySize = ImVec2(1000.0f, 500.0f);
+    frames();
+    const ImGuiWindow* column = child("##Sidebar");
+    const ImGuiWindow* array  = child("##ArraySettings");
+    ASSERT_NE(column, nullptr);
+    ASSERT_NE(array, nullptr);
+
+    EXPECT_LE(array->Pos.y + array->Size.y, column->Pos.y + column->Size.y);
+    EXPECT_GE(array->ContentSize.y, 1.0f);
+    EXPECT_LE(array->ContentSize.y, array->Size.y); // Nothing of it is scrolled away.
 }
 
 TEST_F(ShellTest, PlaybackSettingsCloseWhenTheyFitInTheBar)

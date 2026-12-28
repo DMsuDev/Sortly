@@ -3,6 +3,8 @@
 
 #pragma once
 
+#include "Sortly/Layout/Distribution.hpp"
+
 #include <cstddef>
 #include <cstdint>
 #include <span>
@@ -34,6 +36,9 @@ struct SectionInfo
 
 /// @brief Every section, most important first. Add one here and it appears in the rail and the menu.
 [[nodiscard]] std::span<const SectionInfo> sections();
+
+/// @brief The sections the rail and the menu offer: those @p distribution does not already show.
+[[nodiscard]] std::span<const SectionInfo> sections(const layout::Distribution& distribution);
 
 /// @return The entry of @p section, or nullptr for None, Menu and Playback.
 [[nodiscard]] const SectionInfo* findSection(Section section);

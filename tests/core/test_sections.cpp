@@ -1,6 +1,7 @@
 // Copyright (c) 2026 Dayron Mustelier (@DMsuDev)
 // SPDX-License-Identifier: MIT
 
+#include "Sortly/Layout/Distribution.hpp"
 #include "Sortly/Menu/Sections.hpp"
 
 #include <gtest/gtest.h>
@@ -21,6 +22,13 @@ TEST(SectionsTest, EverySectionHasALabelAndAnIcon)
     EXPECT_EQ(findSection(Section::None), nullptr);
     EXPECT_EQ(findSection(Section::Menu), nullptr);
     EXPECT_EQ(findSection(Section::Playback), nullptr);
+}
+
+TEST(SectionsTest, TheSideColumnTakesAlgorithmsOffTheList)
+{
+    EXPECT_EQ(sections(layout::kSidebar).size(), 5u);
+    EXPECT_EQ(sections(layout::kSidebar).front().id, Section::Results);
+    EXPECT_EQ(sections(layout::kRailOnly).front().id, Section::Algorithms);
 }
 
 TEST(SectionsTest, ToolsComeAfterTheRest)

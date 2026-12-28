@@ -29,6 +29,13 @@ std::span<const SectionInfo> sections()
     return kSections;
 }
 
+std::span<const SectionInfo> sections(const layout::Distribution& distribution)
+{
+    // Algorithms is the first entry, so leaving it out is a shorter span.
+    static_assert(kSections.front().id == Section::Algorithms);
+    return sections().subspan(distribution.sidebarAlgorithms ? 1 : 0);
+}
+
 const SectionInfo* findSection(Section section)
 {
     const auto found = std::ranges::find(kSections, section, &SectionInfo::id);

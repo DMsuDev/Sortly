@@ -33,6 +33,7 @@ struct UiState
     std::size_t railShown   = 0;                       ///< Sections the rail has room for; the menu lists the rest.
     float       anchorY     = 0.0f;                    ///< Screen height of the rail icon of the open section.
     bool        sidebarOpen = true;                    ///< Whether a wide window shows its side column.
+    bool        compact     = false; ///< Whether the last frame was too narrow for the column.
     std::string notice;             ///< Shown under the header while noticeSeconds lasts.
     float       noticeSeconds = 0.0f;
 
@@ -61,7 +62,9 @@ struct UiState
         switch (command)
         {
             case AppCommand::TogglePanel:
-                if (section == ui::Section::None)
+                if (!compact) // A wide window has a side column to show or hide.
+                    sidebarOpen = !sidebarOpen;
+                else if (section == ui::Section::None)
                     toggleSection(lastSection);
                 else
                     closeSection();
