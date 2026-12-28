@@ -8,9 +8,11 @@
 #include "Sortly/Kit/UiKit.hpp"
 #include "Sortly/Layout/Metrics.hpp"
 #include "Sortly/Layout/TopBarLayout.hpp"
+#include "Sortly/Model/Cycle.hpp"
 #include "Sortly/Platform.hpp"
 #include "Sortly/Scaling.hpp"
 #include "Sortly/Shortcuts.hpp"
+#include "Sortly/Theme/ThemeManager.hpp"
 #include "Sortly/Theme/Palette.hpp"
 #include "Sortly/Theme/UiTextures.hpp"
 #include "Sortly/Theme/UiTheme.hpp"
@@ -52,6 +54,19 @@ void drawLogo(const ImVec2& min, float size)
         ImGui::GetWindowDrawList()->AddImage(ui::textures::Logo.id(), min, max);
     else
         ui::drawCenteredIcon(ICON_CHART, min, max, palette::getColorU32(palette::Color::Accent), ui::fonts::Title);
+}
+
+// The logo is also the quick way to the next theme.
+void drawLogoButton(UiState& state, float size)
+{
+    const ImVec2 min = ImGui::GetCursorScreenPos();
+    if (ImGui::InvisibleButton("##Logo", ImVec2(size, size)))
+        state.post(AppCommand::ApplyTheme, nextInCycle(ui::ThemeManager::getThemeNames(),
+                                                       ui::ThemeManager::getCurrentThemeName()));
+    if (ImGui::IsItemHovered(ImGuiHoveredFlags_ForTooltip))
+        ui::setTooltip("Next theme: %s", nextInCycle(ui::ThemeManager::getThemeNames(),
+                                                     ui::ThemeManager::getCurrentThemeName()).c_str());
+    drawLogo(min, size);
 }
 
 // A button of the bar: an icon alone, or an icon and its name.
@@ -156,7 +171,7 @@ void TopBarPanel::draw(UiContext& ctx)
     };
 
     at(margin, logo);
-    drawLogo(ImGui::GetCursorScreenPos(), logo);
+    drawLogoButton(ctx.state, logo);
     const float left = margin + logo + gap;
 
     // From the right edge inwards.
