@@ -244,8 +244,6 @@ $RECYCLE.BIN/
 /CLAUDE.md
 
 # AI tools, skills and local caches
-/.claude/
 /.superpowers/
-/specs/
 /.cache/
 /.clangd/
