@@ -13,7 +13,7 @@ Sortly is a sorting algorithm visualizer for desktop (Windows, Linux, macOS) and
 
 The code is split into two static libraries. `libs/core` (`Sortly::Core`) holds logic and models and links no ImGui, GLFW or OpenGL. `libs/ui` (`Sortly::Ui`) holds the interface and builds on it.
 
-Frame order (`GuiApplication::tickFrame()`): poll events → rescale if the display scale changed → theme update → execute posted commands → `RunController::update()` → visuals update → `renderFrame()`.
+Frame order (`GuiApplication::tickFrame()`): poll events → rescale if the display scale changed → execute posted commands → theme update → `RunController::update()` → visuals update → `renderFrame()`.
 
 Rules that hold the design together:
 
