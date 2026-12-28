@@ -26,16 +26,18 @@ public:
     };
 
     /// @return What fits in @p width. On @p touch speed and size are always folded.
-    [[nodiscard]] static layout::DockMode mode(float width, bool touch);
+    /// @param withArray False where the array size and New array are shown elsewhere.
+    [[nodiscard]] static layout::DockMode mode(float width, bool touch, bool withArray = true);
 
     /// @return Height draw() takes in @p width.
-    [[nodiscard]] static float height(float width, bool touch);
+    [[nodiscard]] static float height(float width, bool touch, bool withArray = true);
 
     /// @return The bar in @p width, leaving room after it for the counter of @p steps.
-    [[nodiscard]] static Bar bar(float width, std::size_t steps, bool touch);
+    [[nodiscard]] static Bar bar(float width, std::size_t steps, bool touch, bool withArray = true);
 
     /// @brief Draws it at the cursor.
-    void draw(const RunController& run, RunSettings& settings, UiState& state, float width, bool touch);
+    void draw(const RunController& run, RunSettings& settings, UiState& state, float width, bool touch,
+              bool withArray = true);
 
 private:
     void drawBar(const RunController& run, const RunSettings& settings, UiState& state, float width, float height);

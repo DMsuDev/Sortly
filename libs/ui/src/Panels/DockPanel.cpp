@@ -4,6 +4,7 @@
 #include "DockPanel.hpp"
 
 #include "Sortly/Kit/Cards.hpp"
+#include "Sortly/Layout/Distribution.hpp"
 #include "Sortly/Scaling.hpp"
 
 #include <imgui.h>
@@ -27,8 +28,9 @@ void DockPanel::draw(UiContext& ctx)
     ui::beginPanel("##Dock", ImVec2(ctx.width, ctx.height), ui::scaled(kPadX, kPadY));
 
     const float width = ImGui::GetContentRegionAvail().x;
-    m_Mode            = ui::Timeline::mode(width, ctx.compact);
-    m_Timeline.draw(ctx.run, ctx.settings, ctx.state, width, ctx.compact);
+    const bool  array = !ui::layout::distributionFor(ctx.compact, ctx.state.sidebarOpen).sidebarArray;
+    m_Mode            = ui::Timeline::mode(width, ctx.compact, array);
+    m_Timeline.draw(ctx.run, ctx.settings, ctx.state, width, ctx.compact, array);
 
     ImGui::EndChild();
 }

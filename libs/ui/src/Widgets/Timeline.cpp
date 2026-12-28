@@ -63,15 +63,17 @@ struct Layout
     return labelWidth(longest) + scaled(kButtonGap) + scaled(kSliderWidth);
 }
 
-[[nodiscard]] Layout layoutFor(float width, bool touch)
+[[nodiscard]] Layout layoutFor(float width, bool touch, bool withArray)
 {
     const float side  = controlHeight(touch);
     const float gap   = scaled(kButtonGap);
     const float group = scaled(kGroupGap);
 
     const float buttons = side * (3.0f + kPlayWidth) + gap * 3.0f;
-    const float full    = group * 3.0f + settingWidth("Speed 100") + settingWidth("Size 1024") + side;
-    const float folded  = group + side * 2.0f + gap;
+    // Without the array, speed alone follows the bar and there is nothing to fold.
+    const float speed   = group + settingWidth("Speed 100");
+    const float full    = withArray ? speed + group * 2.0f + settingWidth("Size 1024") + side : speed;
+    const float folded  = withArray ? group + side * 2.0f + gap : speed;
     // With the counter at its longest, so nothing moves when a longer recording arrives.
     const float before = buttons + group * 2.0f + labelWidth(counterText(999'999, 999'999).c_str());
 
@@ -164,7 +166,7 @@ void settingLabel(const char* name, int value, float labelSpace, float height)
 }
 
 // Speed and size beside the bar, with New array at the right end.
-void drawSettings(RunSettings& settings, UiState& state, const ImVec2& at, float side)
+void drawSettings(RunSettings& settings, UiState& state, const ImVec2& at, float side, bool withArray)
 {
     const float speed = labelWidth("Speed 100");
     const float size  = labelWidth("Size 1024");
@@ -175,6 +177,11 @@ void drawSettings(RunSettings& settings, UiState& state, const ImVec2& at, float
     ImGui::SetCursorScreenPos(at);
     settingLabel("Speed", settings.speed, speed, side);
     drawSpeedSlider(settings);
+    if (!withArray)
+    {
+        ImGui::PopStyleVar();
+        return;
+    }
 
     const float second = at.x + settingWidth("Speed 100") + group;
     ImGui::SetCursorScreenPos(ImVec2(second, at.y));
@@ -188,19 +195,19 @@ void drawSettings(RunSettings& settings, UiState& state, const ImVec2& at, float
 
 } // namespace
 
-layout::DockMode Timeline::mode(float width, bool touch)
+layout::DockMode Timeline::mode(float width, bool touch, bool withArray)
 {
-    return layoutFor(width, touch).mode;
+    return layoutFor(width, touch, withArray).mode;
 }
 
-float Timeline::height(float width, bool touch)
+float Timeline::height(float width, bool touch, bool withArray)
 {
-    return layoutFor(width, touch).height;
+    return layoutFor(width, touch, withArray).height;
 }
 
-Timeline::Bar Timeline::bar(float width, std::size_t steps, bool touch)
+Timeline::Bar Timeline::bar(float width, std::size_t steps, bool touch, bool withArray)
 {
-    const Layout layout = layoutFor(width, touch);
+    const Layout layout = layoutFor(width, touch, withArray);
     return { .x     = layout.mode == DockMode::TwoRows ? 0.0f : layout.buttons + scaled(kGroupGap),
              .width = barLength(barArea(layout, width), steps), };
 }
@@ -291,9 +298,10 @@ void Timeline::drawBar(const RunController& run, const RunSettings& settings, Ui
     ImGui::TextColored(palette::getColor(palette::Color::Muted), "%s", counter.c_str());
 }
 
-void Timeline::draw(const RunController& run, RunSettings& settings, UiState& state, float width, bool touch)
+void Timeline::draw(const RunController& run, RunSettings& settings, UiState& state, float width, bool touch,
+                    bool withArray)
 {
-    const Layout layout = layoutFor(width, touch);
+    const Layout layout = layoutFor(width, touch, withArray);
     const float  side   = layout.side;
     const float  gap    = scaled(kButtonGap);
     const ImVec2 start  = ImGui::GetCursorScreenPos();
@@ -326,7 +334,7 @@ void Timeline::draw(const RunController& run, RunSettings& settings, UiState& st
         const ImVec2 trail(start.x + width - layout.trail + scaled(kGroupGap), start.y);
         if (layout.mode == DockMode::Full)
         {
-            drawSettings(settings, state, trail, side);
+            drawSettings(settings, state, trail, side, withArray);
         }
         else
         {

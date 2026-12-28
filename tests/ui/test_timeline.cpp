@@ -66,13 +66,13 @@ protected:
         ImGui::Begin("Test", nullptr, ImGuiWindowFlags_NoDecoration);
         m_Window = ImGui::GetCurrentWindow();
         m_Start  = ImGui::GetCursorScreenPos();
-        m_Timeline.draw(m_Run, m_Settings, m_State, m_Width, m_Touch);
+        m_Timeline.draw(m_Run, m_Settings, m_State, m_Width, m_Touch, m_WithArray);
         // Measured with the fonts of a frame, which there is none of outside one.
-        m_Bar    = ui::Timeline::bar(m_Width, m_Run.stepCount(), m_Touch);
+        m_Bar    = ui::Timeline::bar(m_Width, m_Run.stepCount(), m_Touch, m_WithArray);
         m_Narrow = ui::Timeline::height(260.0f, false);
         m_Wide   = ui::Timeline::height(kWidth, false);
         m_Row    = ui::compactButtonHeight();
-        m_Mode   = ui::Timeline::mode(m_Width, m_Touch);
+        m_Mode   = ui::Timeline::mode(m_Width, m_Touch, m_WithArray);
         m_Height = ui::Timeline::height(m_Width, m_Touch);
         ImGui::End();
         ImGui::Render();
@@ -176,6 +176,7 @@ protected:
     float                m_Row    = 0.0f;
     float                m_Width  = kWidth;
     bool                 m_Touch  = false;
+    bool                 m_WithArray = true;
     float                m_Height = 0.0f;
     ui::layout::DockMode m_Mode   = ui::layout::DockMode::Full;
     ImGuiWindow*         m_Window = nullptr;
@@ -252,6 +253,22 @@ TEST_F(TimelineTest, AWideOneShowsSpeedAndSize)
     EXPECT_GT(rowsOver("##Speed"), 0);
     EXPECT_GT(rowsOver("##Elements"), 0);
     EXPECT_EQ(rowsOver(ICON_SLIDERS "##Playback"), 0);
+}
+
+TEST_F(TimelineTest, WithTheArraySettingsElsewhereOnlySpeedStays)
+{
+    m_Width = 1100.0f;
+    build();
+    frame();
+    const float before = m_Bar.width;
+
+    m_WithArray = false;
+    frame();
+
+    EXPECT_GT(rowsOver("##Speed"), 0);
+    EXPECT_EQ(rowsOver("##Elements"), 0);
+    EXPECT_EQ(rowsOver(ICON_SHUFFLE "##NewArray"), 0);
+    EXPECT_GT(m_Bar.width, before);
 }
 
 TEST_F(TimelineTest, APhoneUsesTwoRowsAndFoldsSpeedAndSize)
