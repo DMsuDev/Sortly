@@ -4,6 +4,32 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Conventional Commits](https://www.conventionalcommits.org/) and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [0.10.0] - 2026-12-28
+
+### 🚀 Features
+
+- Cycle themes from the logo ([b90aa01](https://github.com/DMsuDev/Sortly/commit/b90aa0196f7886f515aa8c7144df926f83d29532))
+
+- Add the side column with algorithms and array size ([edf6950](https://github.com/DMsuDev/Sortly/commit/edf6950082e20b3748de633266a77cdd2ac07cba))
+
+- Leave only speed in the playback bar beside the column ([bab1c86](https://github.com/DMsuDev/Sortly/commit/bab1c869826d20572c84b22d34e9e4689d7571bf))
+
+- Show each run's figures on its card ([871755d](https://github.com/DMsuDev/Sortly/commit/871755d0f18003acbb7823bf257a0c2b907b1c1c))
+
+- Run the rail down the whole left edge ([2752410](https://github.com/DMsuDev/Sortly/commit/2752410a66019b7af891dee1714551c293d1ecbe))
+
+### 🚜 Refactor
+
+- Describe the distribution in one table ([0e1513b](https://github.com/DMsuDev/Sortly/commit/0e1513be9c0877c0963ebb6c0c2919f98ea06605))
+
+### 🔧 Maintenance
+
+- Let .claude ignore itself ([6800844](https://github.com/DMsuDev/Sortly/commit/6800844d5074d0b2c0e2ac01388773d09bdf7484))
+
+  The local .claude folder has its own .gitignore, so the root rules for .claude and specs are no longer needed.
+
+- Merge the graphify graph with its driver ([858e88e](https://github.com/DMsuDev/Sortly/commit/858e88e4f0f576bfce2de189701d8c9b82f19a6c))
+
 ## [0.9.0] - 2026-12-25
 
 ### 💥 Breaking Changes
